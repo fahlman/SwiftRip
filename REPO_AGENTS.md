@@ -1,0 +1,66 @@
+# SwiftRip — Repository Instructions
+
+Read the shared `AGENTS.md` first. `README.md` is the product overview;
+`RELEASE_CHECKLIST.md` owns the public-release process.
+
+## Application and tool ownership
+
+- SwiftRip is a macOS DVD-to-M4V app. It detects VIDEO_TS volumes, runs bundled
+  HandBrakeCLI, presents progress, and records logs.
+- Preserve rip lifecycle semantics: cancellation deletes incomplete output;
+  completed and failed output and diagnostic logs remain available.
+- Bundled tool maintenance belongs to three repositories: SwiftRip-Tools builds
+  and packages the tools; SwiftRip-HandBrake carries SwiftRip's HandBrake patch
+  (app-bundle libdvdcss loading) in tagged source; SwiftRip-libdvdcss holds the
+  tagged VideoLAN libdvdcss source. Follow `Docs/BundledTools.md` when consuming
+  updates; do not patch
+  downloaded binaries or introduce undeclared Homebrew/MacPorts runtime libraries.
+- Tool manifests, package checksums, `THIRD_PARTY_NOTICES.md`, `SOURCE_OFFER.md`,
+  and matching source tags must describe the binaries actually shipped.
+- Read `SECURITY.md` for vulnerability reporting and `LEGAL.md` for the project's
+  existing distribution constraints. Preserve bundled notices and source offers.
+
+## Project and verification
+
+- `SwiftRip.xcodeproj` uses scheme `SwiftRip`; unit tests are `SwiftRipTests`.
+- `Scripts/ci-validate-repo.zsh` is the repository validation command. The release
+  checklist documents tool restoration and this unit-test command:
+
+  ```sh
+  SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
+  ```
+
+- Interactive UI, actual DVDs, sandbox permissions, signing, and updates need
+  the separate smoke checks in `RELEASE_CHECKLIST.md` when relevant. A successful
+  unit test does not establish those checks.
+
+## Distribution
+
+- Follow `Docs/GitHubActionsRelease.md` for the dedicated tag-triggered publisher.
+  Public releases are signed, notarized Apple silicon (arm64-only) ZIPs with
+  Sparkle appcasts.
+- SwiftRip ships for Apple silicon only (fahlman/AgentGuidelines#3): macOS 27
+  doesn't run on Intel. Don't reintroduce x86_64 builds, tool packages, or
+  `appcast-x86_64.xml` updates.
+- Increment Sparkle build numbers; never reuse a published build number. Pin
+  Sparkle and tool versions.
+- Preserve source tags, tool packages, and release evidence for shipped builds.
+  Release scripts and tags publish artifacts and are not routine local checks.
+
+## Toolchain and platforms
+
+Settings inspected on 2026-12-10 in `SwiftRip.xcodeproj/project.pbxproj` and
+`.github/workflows/`.
+
+- Selected local tools: Xcode 27.2 (`27B52`), Apple Swift 6.4.2
+  (`swiftlang-6.4.2.1.9`). These exact versions are not pinned by the project.
+  GitHub Actions workflows run on the `xcode-27` runner.
+- Swift language mode: 6.0 (`SWIFT_VERSION`) for all Swift targets.
+- SDK: `SDKROOT = macosx`, with no SDK version pin; the selected macOS SDK is 27.2.
+- Deployment target: macOS 27.0, set at the project level (used by the app and
+  UI tests) and on `SwiftRipTests`.
+- Architecture: Apple silicon (arm64) only.
+
+The selected local tools are a dated snapshot. Existing project settings describe
+current configuration; they do not override the shared latest-stable policy.
+Handle upgrades as separate tasks.
