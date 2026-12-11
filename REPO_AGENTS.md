@@ -9,8 +9,11 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   HandBrakeCLI, presents progress, and records logs.
 - Preserve rip lifecycle semantics: cancellation deletes incomplete output;
   completed and failed output and diagnostic logs remain available.
-- Bundled tool maintenance belongs to the SwiftRip-Tools and SwiftRip-HandBrake
-  repositories. Follow `Docs/BundledTools.md` when consuming updates; do not patch
+- Bundled tool maintenance belongs to three repositories: SwiftRip-Tools builds
+  and packages the tools; SwiftRip-HandBrake carries SwiftRip's HandBrake patch
+  (app-bundle libdvdcss loading) in tagged source; SwiftRip-libdvdcss holds the
+  tagged VideoLAN libdvdcss source. Follow `Docs/BundledTools.md` when consuming
+  updates; do not patch
   downloaded binaries or introduce undeclared Homebrew/MacPorts runtime libraries.
 - Tool manifests, package checksums, `THIRD_PARTY_NOTICES.md`, `SOURCE_OFFER.md`,
   and matching source tags must describe the binaries actually shipped.
