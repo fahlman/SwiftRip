@@ -34,21 +34,29 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
 ## Distribution
 
 - Follow `Docs/GitHubActionsRelease.md` for the dedicated tag-triggered publisher.
-  Public releases are signed, notarized universal ZIPs with Sparkle appcasts.
+  Public releases are signed, notarized Apple silicon (arm64-only) ZIPs with
+  Sparkle appcasts.
+- SwiftRip ships for Apple silicon only (fahlman/AgentGuidelines#3): macOS 27
+  doesn't run on Intel. Don't reintroduce x86_64 builds, tool packages, or
+  `appcast-x86_64.xml` updates.
 - Increment Sparkle build numbers; never reuse a published build number. Pin
-  Sparkle and tool versions and validate both architectures when affected.
+  Sparkle and tool versions.
 - Preserve source tags, tool packages, and release evidence for shipped builds.
   Release scripts and tags publish artifacts and are not routine local checks.
 
 ## Toolchain and platforms
 
-Settings inspected on 2026-09-25 in `SwiftRip.xcodeproj/project.pbxproj`.
+Settings inspected on 2026-12-10 in `SwiftRip.xcodeproj/project.pbxproj` and
+`.github/workflows/`.
 
-- Selected local tools: Xcode 27.0 (`27A266a`), Apple Swift 6.4
-  (`swiftlang-6.4.0.34.1`). These exact versions are not pinned by the project.
+- Selected local tools: Xcode 27.2 (`27B52`), Apple Swift 6.4.2
+  (`swiftlang-6.4.2.1.9`). These exact versions are not pinned by the project.
+  GitHub Actions workflows run on the `xcode-27` runner.
 - Swift language mode: 6.0 (`SWIFT_VERSION`) for all Swift targets.
-- SDK: `SDKROOT = macosx`, with no SDK version pin; the selected macOS SDK is 27.0.
-- Deployment targets: macOS 15.7 for the app and both test targets.
+- SDK: `SDKROOT = macosx`, with no SDK version pin; the selected macOS SDK is 27.2.
+- Deployment target: macOS 27.0, set at the project level (used by the app and
+  UI tests) and on `SwiftRipTests`.
+- Architecture: Apple silicon (arm64) only.
 
 The selected local tools are a dated snapshot. Existing project settings describe
 current configuration; they do not override the shared latest-stable policy.
