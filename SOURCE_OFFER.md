@@ -61,7 +61,7 @@ Generated source archives, extracted source trees, build folders, and binary art
 SwiftRip uses HandBrakeCLI as the encoding backend. SwiftRip's app-specific HandBrake source pin is tracked in:
 
 ```text
-https://github.com/fahlman/SwiftRip-HandBrake/tree/swiftrip-handbrake-1.11.1
+https://github.com/fahlman/SwiftRip-HandBrake/tree/swiftrip-handbrake-1.11.2
 ```
 
 The exact HandBrake source version, project patch set, build script, configuration, and packaged artifacts are maintained in the public SwiftRip-Tools repository.

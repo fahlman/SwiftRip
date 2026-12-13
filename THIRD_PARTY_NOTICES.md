@@ -10,8 +10,8 @@ This file is intended to document the major third-party components used by Swift
 - Project: HandBrake
 - Website: https://handbrake.fr/
 - Source: https://github.com/HandBrake/HandBrake
-- SwiftRip source pin: https://github.com/fahlman/SwiftRip-HandBrake/tree/swiftrip-handbrake-1.11.1
-- Current SwiftRip-Tools target version: 1.11.1
+- SwiftRip source pin: https://github.com/fahlman/SwiftRip-HandBrake/tree/swiftrip-handbrake-1.11.2
+- Current SwiftRip-Tools target version: 1.11.2
 - License: GNU General Public License version 2
 - Use in SwiftRip: SwiftRip invokes HandBrakeCLI to scan and encode DVD/video sources.
 
