@@ -20,7 +20,7 @@ The bundled tool source/build workspace is maintained separately. The exact Swif
 https://github.com/fahlman/SwiftRip-Tools/tree/11a279262d223ac65476a1372116a45f5c343ff2
 ```
 
-This link names a fixed commit, so it does not move when SwiftRip-Tools changes. SwiftRip's tool-update script rewrites it whenever SwiftRip consumes a new tool package. For an older SwiftRip release, read `SwiftRip-Tools/Manifest/swiftrip-tools.json` at that release's app tag, which names the tool package and its checksum, and the tool-update release notes where they exist; only the 1.3 notes also name a SwiftRip-Tools revision.
+This link names a fixed commit, so it does not move when SwiftRip-Tools changes. SwiftRip's tool-update script rewrites it whenever SwiftRip consumes a new tool package. For older releases, check the app tag's `SwiftRipTools/Manifest/` directory for v1.0, or `SwiftRip-Tools/Manifest/` for v1.1 onward. Use `swiftrip-tools.json` for Apple silicon, or `swiftrip-tools-x86_64.json` for Intel where present (through v1.5). Each records the tool package and its checksum. Tool-update release notes, such as those for v1.3, also identify the SwiftRip-Tools revision.
 
 ## Third-party source code
 
