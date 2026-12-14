@@ -20,7 +20,7 @@ The bundled tool source/build workspace is maintained separately. The exact Swif
 https://github.com/fahlman/SwiftRip-Tools/tree/11a279262d223ac65476a1372116a45f5c343ff2
 ```
 
-This link names a fixed commit, so it does not move when SwiftRip-Tools changes. SwiftRip's tool-update script rewrites it whenever SwiftRip consumes a new tool package. Older SwiftRip releases name their own SwiftRip-Tools revision in their release notes.
+This link names a fixed commit, so it does not move when SwiftRip-Tools changes. SwiftRip's tool-update script rewrites it whenever SwiftRip consumes a new tool package. For an older SwiftRip release, read `SwiftRip-Tools/Manifest/swiftrip-tools.json` at that release's app tag, which names the tool package and its checksum, and the tool-update release notes where they exist; only the 1.3 notes also name a SwiftRip-Tools revision.
 
 ## Third-party source code
 
@@ -66,7 +66,7 @@ SwiftRip uses HandBrakeCLI as the encoding backend. SwiftRip's app-specific Hand
 https://github.com/fahlman/SwiftRip-HandBrake/tree/swiftrip-handbrake-1.11.2
 ```
 
-The HandBrake build script, configuration, and packaged artifacts for the bundled build are in the SwiftRip-Tools revision named above; the patched HandBrake source is at the SwiftRip-HandBrake tag above.
+The HandBrake build script and configuration for the bundled build are in the SwiftRip-Tools revision named above. That revision's `Manifest/swiftrip-tools.json` gives the URL and SHA-256 checksum of the packaged tools, which are published as a SwiftRip-Tools GitHub release asset rather than stored in the repository. The patched HandBrake source is at the SwiftRip-HandBrake tag above.
 
 ## Binary distribution requirement
 
