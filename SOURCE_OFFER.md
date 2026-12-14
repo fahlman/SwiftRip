@@ -14,11 +14,13 @@ https://github.com/fahlman/SwiftRip
 
 The repository is intended to include the Swift application source, Xcode project files, configuration files, build scripts, legal notices, and documentation needed to inspect, modify, and rebuild SwiftRip.
 
-The bundled tool source/build workspace is maintained separately:
+The bundled tool source/build workspace is maintained separately. The exact SwiftRip-Tools revision whose build scripts and manifest match the tools bundled in the current SwiftRip build is:
 
 ```text
-https://github.com/fahlman/SwiftRip-Tools
+https://github.com/fahlman/SwiftRip-Tools/tree/11a279262d223ac65476a1372116a45f5c343ff2
 ```
+
+This link names a fixed commit, so it does not move when SwiftRip-Tools changes. SwiftRip's tool-update script rewrites it whenever SwiftRip consumes a new tool package. Older SwiftRip releases name their own SwiftRip-Tools revision in their release notes.
 
 ## Third-party source code
 
@@ -39,13 +41,13 @@ https://github.com/fahlman/SwiftRip-libdvdcss/tree/swiftrip-libdvdcss-1.6.0
 The build script is:
 
 ```text
-Scripts/build-libdvdcss.zsh in https://github.com/fahlman/SwiftRip-Tools
+https://github.com/fahlman/SwiftRip-Tools/blob/11a279262d223ac65476a1372116a45f5c343ff2/Scripts/build-libdvdcss.zsh
 ```
 
 The top-level tools build script is:
 
 ```text
-Scripts/build-swiftrip-tools.zsh in https://github.com/fahlman/SwiftRip-Tools
+https://github.com/fahlman/SwiftRip-Tools/blob/11a279262d223ac65476a1372116a45f5c343ff2/Scripts/build-swiftrip-tools.zsh
 ```
 
 The intended generated artifact is:
@@ -64,7 +66,7 @@ SwiftRip uses HandBrakeCLI as the encoding backend. SwiftRip's app-specific Hand
 https://github.com/fahlman/SwiftRip-HandBrake/tree/swiftrip-handbrake-1.11.2
 ```
 
-The exact HandBrake source version, project patch set, build script, configuration, and packaged artifacts are maintained in the public SwiftRip-Tools repository.
+The HandBrake build script, configuration, and packaged artifacts for the bundled build are in the SwiftRip-Tools revision named above; the patched HandBrake source is at the SwiftRip-HandBrake tag above.
 
 ## Binary distribution requirement
 

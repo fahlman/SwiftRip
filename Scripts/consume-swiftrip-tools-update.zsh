@@ -151,20 +151,33 @@ fi
 
 /bin/cp "$WORK_DIR/swiftrip-tools.json" "$ROOT_DIR/SwiftRip-Tools/Manifest/swiftrip-tools.json"
 
-/usr/bin/python3 - "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$ROOT_DIR/SOURCE_OFFER.md" "$HANDBRAKE_SOURCE_TAG" "$LIBDVDCSS_SOURCE_TAG" "$HANDBRAKE_VERSION" "$LIBDVDCSS_VERSION" <<'PY'
+/usr/bin/python3 - "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$ROOT_DIR/SOURCE_OFFER.md" "$HANDBRAKE_SOURCE_TAG" "$LIBDVDCSS_SOURCE_TAG" "$HANDBRAKE_VERSION" "$LIBDVDCSS_VERSION" "$TOOLS_REPOSITORY" "$TOOLS_REVISION" <<'PY'
 from pathlib import Path
 import re
 import sys
 
 third_party_path = Path(sys.argv[1])
 source_offer_path = Path(sys.argv[2])
-handbrake_tag, libdvdcss_tag, handbrake_version, libdvdcss_version = sys.argv[3:]
+handbrake_tag, libdvdcss_tag, handbrake_version, libdvdcss_version, tools_repository, tools_revision = sys.argv[3:]
 
 for path in (third_party_path, source_offer_path):
     text = path.read_text(encoding="utf-8")
     text = re.sub(r"swiftrip-handbrake-[0-9.]+", handbrake_tag, text)
     text = re.sub(r"swiftrip-libdvdcss-[0-9.]+", libdvdcss_tag, text)
     path.write_text(text, encoding="utf-8")
+
+# The source offer must name the exact SwiftRip-Tools commit that matches the
+# consumed package, never the moving repository. Every pinned link moves to the
+# new revision together; finding none means the offer lost its pin.
+text = source_offer_path.read_text(encoding="utf-8")
+text, tools_link_count = re.subn(
+    rf"(https://github\.com/{re.escape(tools_repository)}/(?:tree|blob)/)[0-9a-f]{{40}}",
+    rf"\g<1>{tools_revision.lower()}",
+    text,
+)
+if tools_link_count == 0:
+    raise SystemExit("Could not update the SwiftRip-Tools revision links in SOURCE_OFFER.md")
+source_offer_path.write_text(text, encoding="utf-8")
 
 def set_target_version(text, heading, version):
     # Each component has its own "Current SwiftRip-Tools target version" line.
