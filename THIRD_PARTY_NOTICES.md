@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-SwiftRip includes, builds, bundles, or invokes third-party software components. Those components are copyrighted by their respective authors and are licensed under their own license terms.
+SwiftRip's own code is licensed under the MIT License (see `LICENSE`). SwiftRip also includes, builds, bundles, or invokes third-party software components. Those components are copyrighted by their respective authors and are licensed under their own license terms, not SwiftRip's MIT License.
 
 This file is intended to document the major third-party components used by SwiftRip. It may not be exhaustive yet.
 

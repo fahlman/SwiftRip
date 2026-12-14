@@ -1,6 +1,8 @@
 # SwiftRip Legal Notes
 
-SwiftRip is free software distributed under the GNU General Public License version 2. See `LICENSE` for the full license text.
+SwiftRip's own source code and documentation are licensed under the MIT License. See `LICENSE` for the full text.
+
+The HandBrakeCLI and libdvdcss binaries bundled in SwiftRip.app are separate programs, not part of SwiftRip's own code. They remain licensed under the GNU General Public License version 2. SwiftRip runs HandBrakeCLI as a separate process and does not link either component into the SwiftRip app itself. Their license texts (`HandBrake_COPYING`, `libdvdcss_COPYING`) ship in the app's resources, which the app's **Show Licenses** command opens.
 
 ## Purpose
 
@@ -14,16 +16,16 @@ This project does not provide legal advice. Nothing in this repository should be
 
 ## Third-party components
 
-SwiftRip may build, bundle, or invoke third-party GPL components, including HandBrakeCLI and libdvdcss. Those components remain under their own copyright notices and license terms.
+SwiftRip bundles and invokes third-party GPL components, HandBrakeCLI and libdvdcss. Those components remain under their own copyright notices and license terms; SwiftRip's MIT License does not apply to them.
 
 See `THIRD_PARTY_NOTICES.md` for third-party component information.
 
 ## Source availability
 
-SwiftRip is intended to be distributed with corresponding source code and build scripts sufficient to rebuild the GPL-covered components used by the app.
+SwiftRip's own source code is public. SwiftRip is distributed with corresponding source code and build scripts sufficient to rebuild the GPL-covered components bundled in the app.
 
 See `SOURCE_OFFER.md` for source availability information.
 
 ## Distribution note
 
-Before distributing SwiftRip binaries, confirm that the app bundle, bundled command-line tools, bundled dynamic libraries, source code, build scripts, license text, and notices are all included or made available in a GPL-compliant way.
+Before distributing SwiftRip binaries, confirm that the bundled GPL command-line tools and dynamic libraries, their source code, build scripts, license texts, and notices are all included or made available in a GPL-compliant way.

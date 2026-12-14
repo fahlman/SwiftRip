@@ -1,8 +1,8 @@
 # Source Offer
 
-SwiftRip is free software distributed under the GNU General Public License version 2. See `LICENSE` for the full license text.
+SwiftRip's own source code is licensed under the MIT License (see `LICENSE`). The HandBrakeCLI and libdvdcss components bundled in SwiftRip.app are licensed under the GNU General Public License version 2.
 
-This file explains how SwiftRip intends to provide corresponding source code for SwiftRip itself and for GPL-covered third-party components that SwiftRip builds, bundles, or invokes.
+This file explains how SwiftRip provides its own source code and the corresponding source code for the GPL-covered third-party components that SwiftRip builds, bundles, or invokes.
 
 ## SwiftRip source code
 
@@ -76,8 +76,8 @@ The preferred approach for this project is to make the corresponding app source 
 
 If a SwiftRip binary is distributed without complete corresponding source accompanying it, the distributor should provide a written GPL source offer valid for the period required by the GPL.
 
-That offer should provide the complete corresponding machine-readable source code for SwiftRip and bundled GPL-covered components, including build scripts and any project-specific modifications.
+That offer should provide the complete corresponding machine-readable source code for the bundled GPL-covered components, including build scripts and any project-specific modifications. SwiftRip's own source code remains available from the SwiftRip repository.
 
 ## No warranty
 
-SwiftRip and its bundled GPL-covered components are provided without warranty. See `LICENSE` for the full GPLv2 warranty disclaimer.
+SwiftRip and its bundled GPL-covered components are provided without warranty. See `LICENSE` for SwiftRip's MIT warranty disclaimer, and the bundled `HandBrake_COPYING` and `libdvdcss_COPYING` files for the GPLv2 warranty disclaimer that covers those components.
