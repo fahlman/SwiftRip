@@ -36,4 +36,4 @@ Process details intentionally live in one place: release steps in the release ch
 
 ## License notes
 
-SwiftRip includes bundled third-party tools. Review the included COPYING files and license obligations before distributing the app.
+SwiftRip's own code is licensed under the MIT License; see [LICENSE](LICENSE). The bundled HandBrakeCLI remains under the GNU General Public License version 2, libdvdcss under the GPL version 2 or later, and the linked Sparkle framework under its own license; see [LEGAL.md](LEGAL.md). Review the included COPYING files, [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and [SOURCE_OFFER.md](SOURCE_OFFER.md) before distributing the app.

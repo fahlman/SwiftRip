@@ -1,6 +1,16 @@
 # SwiftRip Legal Notes
 
-SwiftRip is free software distributed under the GNU General Public License version 2. See `LICENSE` for the full license text.
+SwiftRip's own source code and documentation are licensed under the MIT License. See `LICENSE` for the full text.
+
+SwiftRip.app also bundles third-party components that are not part of SwiftRip's own code, and the MIT License does not apply to them:
+
+- **HandBrakeCLI** is licensed under the GNU General Public License version 2. SwiftRip launches it as a separate process, passing arguments and reading its output through pipes; the SwiftRip binary does not link it.
+- **libdvdcss** is licensed under the GNU General Public License version 2 or (at your option) any later version. HandBrakeCLI loads it at run time from the app bundle; the SwiftRip binary does not link it.
+- **Sparkle** is linked into the SwiftRip app for software updates and is licensed under its own MIT-style license, with its own copyright and notices.
+
+The GPL license texts (`HandBrake_COPYING`, `libdvdcss_COPYING`) ship in the app's resources, which the app's **Show Licenses** command opens.
+
+Releases published before this license change keep the license they shipped with; the MIT License applies to SwiftRip's own code from this change forward.
 
 ## Purpose
 
@@ -14,16 +24,23 @@ This project does not provide legal advice. Nothing in this repository should be
 
 ## Third-party components
 
-SwiftRip may build, bundle, or invoke third-party GPL components, including HandBrakeCLI and libdvdcss. Those components remain under their own copyright notices and license terms.
+HandBrakeCLI, libdvdcss and Sparkle remain under their own copyright notices and license terms, described above. SwiftRip's MIT License does not apply to them.
 
 See `THIRD_PARTY_NOTICES.md` for third-party component information.
 
 ## Source availability
 
-SwiftRip is intended to be distributed with corresponding source code and build scripts sufficient to rebuild the GPL-covered components used by the app.
+SwiftRip's own source code is public in the SwiftRip repository. Whoever distributes a SwiftRip binary must make the complete corresponding source code for the bundled GPL components available as GPLv2 section 3 requires, including the scripts used to build them. Describing a written offer in this repository does not by itself make one.
 
 See `SOURCE_OFFER.md` for source availability information.
 
 ## Distribution note
 
-Before distributing SwiftRip binaries, confirm that the app bundle, bundled command-line tools, bundled dynamic libraries, source code, build scripts, license text, and notices are all included or made available in a GPL-compliant way.
+Before distributing a SwiftRip binary, confirm in the final release ZIP that:
+
+- SwiftRip's MIT copyright and permission notice is included;
+- Sparkle's copyright, permission and other required notices are included;
+- the HandBrakeCLI and libdvdcss license texts are included; and
+- the complete corresponding source for the exact bundled HandBrakeCLI and libdvdcss builds, including their build scripts, is available as GPLv2 requires.
+
+Known gap: as of this license change, the release packaging puts only the two GPL license texts in the ZIP. It does not yet include SwiftRip's MIT notice or Sparkle's notices. That gap must be closed, and checked in the final ZIP, before the first MIT-licensed binary ships.
