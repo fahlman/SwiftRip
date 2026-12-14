@@ -166,10 +166,19 @@ for path in (third_party_path, source_offer_path):
     text = re.sub(r"swiftrip-libdvdcss-[0-9.]+", libdvdcss_tag, text)
     path.write_text(text, encoding="utf-8")
 
+def set_target_version(text, heading, version):
+    # Each component has its own "Current SwiftRip-Tools target version" line.
+    # Match only the line inside that component's "## " section, so one
+    # component's version can never land on another component's line.
+    pattern = re.compile(
+        rf"(^## {re.escape(heading)}\n(?:(?!## ).*\n)*?- Current SwiftRip-Tools target version: )[0-9.]+",
+        re.MULTILINE,
+    )
+    return pattern.subn(rf"\g<1>{version}", text, count=1)
+
 text = third_party_path.read_text(encoding="utf-8")
-target_version_pattern = re.compile(r"(- Current SwiftRip-Tools target version: )[0-9.]+")
-text, handbrake_count = target_version_pattern.subn(rf"\g<1>{handbrake_version}", text, count=1)
-text, libdvdcss_count = target_version_pattern.subn(rf"\g<1>{libdvdcss_version}", text, count=1)
+text, handbrake_count = set_target_version(text, "HandBrake / HandBrakeCLI", handbrake_version)
+text, libdvdcss_count = set_target_version(text, "libdvdcss", libdvdcss_version)
 if handbrake_count != 1 or libdvdcss_count != 1:
     raise SystemExit(
         f"Could not update third-party target versions: HandBrake={handbrake_count}, "
