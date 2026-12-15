@@ -3,12 +3,12 @@
     <channel>
         <title>SwiftRip</title>
         <item>
-            <title>1.6</title>
-            <pubDate>Mon, 26 Oct 2026 20:04:46 +0000</pubDate>
-            <sparkle:version>13</sparkle:version>
-            <sparkle:shortVersionString>1.6</sparkle:shortVersionString>
+            <title>1.7</title>
+            <pubDate>Tue, 15 Dec 2026 11:42:16 +0000</pubDate>
+            <sparkle:version>14</sparkle:version>
+            <sparkle:shortVersionString>1.7</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/fahlman/SwiftRip/releases/download/v1.6/SwiftRip-1.6.zip" length="14931911" type="application/octet-stream" sparkle:edSignature="P6nKD9Rls4+1CJje6P2IocWLqrPik6K/G4r+Mu4mzSkheGuw1bTr9hPvsNJD+BCGTDob1u+bAR98BBS9Jp/mBw=="/>
+            <enclosure url="https://github.com/fahlman/SwiftRip/releases/download/v1.7/SwiftRip-1.7.zip" length="14939159" type="application/octet-stream" sparkle:edSignature="+bDEKdxQgDLjbeqb90ozvJpj2O7dUJIIJMog5Q9zNZX0SF00BPo5hg7DFTB0ivWbsBzkRCSGcFRDES3DCmSaAA=="/>
         </item>
     </channel>
 </rss>
