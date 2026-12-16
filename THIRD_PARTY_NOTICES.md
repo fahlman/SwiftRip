@@ -34,6 +34,16 @@ libdvdcss is not authored by the SwiftRip project. libdvdcss remains under the c
 
 When SwiftRip distributes a bundled libdvdcss binary, SwiftRip must also provide the corresponding source code or a valid GPL source offer for the exact bundled version/build.
 
+## Sparkle
+
+- Component: Sparkle
+- Project: Sparkle
+- Website: https://sparkle-project.org/
+- Source: https://github.com/sparkle-project/Sparkle
+- SwiftRip pin: the exact release tag commit recorded in `SwiftRip.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
+- License: Sparkle's own MIT-style license, with additional notices for code it includes; the full text ships in the app as `Sparkle_LICENSE`
+- Use in SwiftRip: SwiftRip links the Sparkle framework to check for and install app updates.
+
 ## Apple system frameworks and tools
 
 SwiftRip is a macOS application built with Apple development tools and links against Apple-provided system frameworks made available as part of macOS and Xcode.

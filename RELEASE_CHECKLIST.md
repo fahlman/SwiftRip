@@ -99,7 +99,8 @@ The expected public artifacts are:
 ## 8. Check Source and License Availability
 
 - If HandBrakeCLI or libdvdcss changed, follow [`Docs/BundledTools.md`](Docs/BundledTools.md).
-- If Sparkle changed, confirm `Package.resolved` points to the exact official Sparkle release tag commit and that the release workflow can access the Sparkle signing key.
+- If Sparkle changed, confirm `Package.resolved` points to the exact official Sparkle release tag commit, that `SwiftRip/Resources/Licenses/Sparkle_LICENSE` matches that commit's `LICENSE`, and that the release workflow can access the Sparkle signing key.
+- Confirm the release ZIP's `SwiftRip.app/Contents/Resources` contains `LICENSE` (SwiftRip's MIT notice), `Sparkle_LICENSE`, `HandBrake_COPYING`, and `libdvdcss_COPYING`.
 - Confirm `THIRD_PARTY_NOTICES.md` lists the exact HandBrake and libdvdcss versions shipped.
 - Confirm `SOURCE_OFFER.md` points to the matching SwiftRip, SwiftRip-Tools, SwiftRip-HandBrake, and SwiftRip-libdvdcss sources.
 - Confirm SwiftRip-Tools release assets and checksums match the manifests consumed by this repository.

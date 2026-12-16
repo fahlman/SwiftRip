@@ -370,9 +370,19 @@ if [[ "$DRY_RUN" == true ]]; then
     exit 0
 fi
 
+# The app bundles Sparkle's license text; take it from the exact Sparkle
+# commit being pinned so the notice always matches the linked framework.
+SPARKLE_LICENSE_PATH="$ROOT_DIR/SwiftRip/Resources/Licenses/Sparkle_LICENSE"
+curl -fsSL "https://raw.githubusercontent.com/sparkle-project/Sparkle/$SPARKLE_COMMIT/LICENSE" -o "$SPARKLE_LICENSE_PATH"
+if [[ ! -s "$SPARKLE_LICENSE_PATH" ]]; then
+    echo "ERROR: Could not fetch Sparkle's LICENSE for $SPARKLE_COMMIT." >&2
+    exit 1
+fi
+
 git -C "$ROOT_DIR" add \
     SwiftRip.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved \
     SwiftRip.xcodeproj/project.pbxproj \
+    "$SPARKLE_LICENSE_PATH" \
     "$RELEASE_NOTES_PATH"
 git -C "$ROOT_DIR" config user.name "SwiftRip Sparkle release automation"
 git -C "$ROOT_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
