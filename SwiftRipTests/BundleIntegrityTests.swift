@@ -104,6 +104,9 @@ struct BundleIntegrityTests {
 
         #expect(license.hasPrefix("MIT License"))
         #expect(license.contains("Copyright (c) 2026 Ryan Fahlsing"))
+        #expect(license.contains("Permission is hereby granted, free of charge"))
+        #expect(license.contains("The above copyright notice and this permission notice shall be included"))
+        #expect(license.contains("WITHOUT WARRANTY OF ANY KIND"))
     }
 
     private func bundledPreset() throws -> [String: Any] {
