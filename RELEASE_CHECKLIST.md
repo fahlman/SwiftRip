@@ -65,6 +65,11 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 
 ## 6. Build and Publish Release Artifacts
 
+Before publishing, and before any tag that triggers publishing:
+
+- If Sparkle changed, confirm `Package.resolved` points to the exact official Sparkle release tag commit and that `SwiftRip/Resources/Licenses/Sparkle_LICENSE` matches that commit's `LICENSE`.
+- The publisher (`Scripts/release-sparkle.zsh`) expands the final ZIP after notarization and stops before uploading unless `SwiftRip.app/Contents/Resources` holds `LICENSE` (SwiftRip's MIT notice), `Sparkle_LICENSE`, `HandBrake_COPYING`, and `libdvdcss_COPYING`, each byte-for-byte identical to the copy at the release commit. Publication stays blocked whenever that check cannot run or fails; never publish a ZIP by another route around it.
+
 Prerequisites:
 
 - GitHub Actions release workflow builds a Developer ID signed macOS app.
@@ -99,7 +104,8 @@ The expected public artifacts are:
 ## 8. Check Source and License Availability
 
 - If HandBrakeCLI or libdvdcss changed, follow [`Docs/BundledTools.md`](Docs/BundledTools.md).
-- If Sparkle changed, confirm `Package.resolved` points to the exact official Sparkle release tag commit and that the release workflow can access the Sparkle signing key.
+- If Sparkle changed, confirm the release workflow can access the Sparkle signing key.
+- Confirm the published ZIP still contains the four license notices that step 6 checked before upload.
 - Confirm `THIRD_PARTY_NOTICES.md` lists the exact HandBrake and libdvdcss versions shipped.
 - Confirm `SOURCE_OFFER.md` points to the matching SwiftRip, SwiftRip-Tools, SwiftRip-HandBrake, and SwiftRip-libdvdcss sources.
 - Confirm SwiftRip-Tools release assets and checksums match the manifests consumed by this repository.

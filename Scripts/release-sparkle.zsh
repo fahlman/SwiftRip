@@ -414,6 +414,36 @@ create_or_update_release() {
     gh "${release_args[@]}"
 }
 
+# Publication is blocked unless the final ZIP carries the reviewed license
+# notices byte-for-byte: SwiftRip's MIT LICENSE and the files in
+# SwiftRip/Resources/Licenses at this commit.
+verify_zip_license_notices() {
+    local zip="$1"
+    local expanded
+    expanded="$(/usr/bin/mktemp -d)"
+    /usr/bin/ditto -x -k "$zip" "$expanded"
+    local resources="$expanded/$APP_NAME.app/Contents/Resources"
+    local -A sources=(
+        LICENSE "$ROOT_DIR/LICENSE"
+        Sparkle_LICENSE "$ROOT_DIR/SwiftRip/Resources/Licenses/Sparkle_LICENSE"
+        HandBrake_COPYING "$ROOT_DIR/SwiftRip/Resources/Licenses/HandBrake_COPYING"
+        libdvdcss_COPYING "$ROOT_DIR/SwiftRip/Resources/Licenses/libdvdcss_COPYING"
+    )
+    local name failed=false
+    for name in ${(ko)sources}; do
+        if ! /usr/bin/cmp -s "$resources/$name" "${sources[$name]}"; then
+            echo "ERROR: $name in $zip is missing or differs from ${sources[$name]}."
+            failed=true
+        fi
+    done
+    /bin/rm -rf "$expanded"
+    if [[ "$failed" == true ]]; then
+        echo "ERROR: Not publishing: the release ZIP lacks the reviewed license notices."
+        exit 1
+    fi
+    echo "License notices in the release ZIP match the reviewed sources."
+}
+
 require_command git
 require_executable "$RELEASE_ZIP_SCRIPT"
 
@@ -464,6 +494,8 @@ if [[ ! -f "$zip_path" ]]; then
     echo "ERROR: Expected ZIP was not created: $zip_path"
     exit 1
 fi
+
+verify_zip_license_notices "$zip_path"
 
 RELEASE_ASSET_PATHS+=("$zip_path")
 

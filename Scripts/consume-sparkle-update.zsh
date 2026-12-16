@@ -100,6 +100,39 @@ print(pin["state"][field])
 PY
 }
 
+# The app bundles Sparkle's license text. Take it verbatim from the exact
+# Sparkle commit being pinned so the notice always matches the linked
+# framework. Fetch to a temporary file so a failed or empty download leaves
+# the current notice untouched.
+SPARKLE_LICENSE_PATH="$ROOT_DIR/SwiftRip/Resources/Licenses/Sparkle_LICENSE"
+SPARKLE_LICENSE_SOURCE_COMMIT=""
+
+refresh_sparkle_license() {
+    local commit="$1"
+    local destination="$2"
+    local download
+    download="$(/usr/bin/mktemp)"
+    if ! curl -fsSL "https://raw.githubusercontent.com/sparkle-project/Sparkle/$commit/LICENSE" -o "$download" \
+        || [[ ! -s "$download" ]]; then
+        /bin/rm -f "$download"
+        echo "ERROR: Could not fetch a non-empty Sparkle LICENSE for $commit." >&2
+        return 1
+    fi
+    /bin/mv -f "$download" "$destination"
+    /bin/chmod 644 "$destination"
+    SPARKLE_LICENSE_SOURCE_COMMIT="$commit"
+}
+
+# The resolved pin must still be the commit the notice came from.
+require_sparkle_pin_matches_notice() {
+    local pinned
+    pinned="$(read_sparkle_pin revision)"
+    if [[ "$pinned" != "$SPARKLE_LICENSE_SOURCE_COMMIT" ]]; then
+        echo "ERROR: Sparkle pin $pinned does not match the notice source $SPARKLE_LICENSE_SOURCE_COMMIT." >&2
+        exit 1
+    fi
+}
+
 read_build_setting() {
     local setting_name="$1"
     /usr/bin/awk -F'= ' -v name="$setting_name" \
@@ -331,6 +364,11 @@ This release updates the bundled Sparkle framework from its official upstream re
 - SwiftRip build: $NEXT_PROJECT_VERSION
 EOF
 
+# Refresh the bundled notice before validation and tests, so a dry run and
+# the tests both see the exact bytes that would be committed.
+refresh_sparkle_license "$SPARKLE_COMMIT" "$SPARKLE_LICENSE_PATH"
+require_sparkle_pin_matches_notice
+
 echo "Validating SwiftRip Sparkle update..."
 "$SCRIPT_DIR/ci-validate-repo.zsh"
 
@@ -365,6 +403,10 @@ if [[ "$SKIP_TESTS" != "1" && "$SKIP_TESTS" != "true" ]]; then
     fi
 fi
 
+# Xcode may re-resolve Package.resolved during analyze/test; both the dry
+# run and the live update must end with the pin still matching the notice.
+require_sparkle_pin_matches_notice
+
 if [[ "$DRY_RUN" == true ]]; then
     echo "Dry run complete; no commit or release tag was created."
     exit 0
@@ -373,6 +415,7 @@ fi
 git -C "$ROOT_DIR" add \
     SwiftRip.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved \
     SwiftRip.xcodeproj/project.pbxproj \
+    "$SPARKLE_LICENSE_PATH" \
     "$RELEASE_NOTES_PATH"
 git -C "$ROOT_DIR" config user.name "SwiftRip Sparkle release automation"
 git -C "$ROOT_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		94176DDC2FC66D2800F570D2 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 94176DDB2FC66D2800F570D2 /* Sparkle */; };
+		94D0C0012FD0000000000001 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 94FC32272FBA3D3700B23D1F /* LICENSE */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -296,6 +297,7 @@
 		9412AF022FB9503F004E17B6 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				94D0C0012FD0000000000001 /* LICENSE in Resources */,
 			);
 		};
 		9412AF0F2FB95040004E17B6 /* Resources */ = {

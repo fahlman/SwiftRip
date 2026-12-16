@@ -81,8 +81,10 @@ struct BundleIntegrityTests {
         #expect(audioList.last?["AudioEncoder"] as? String == "copy:ac3")
     }
 
-    @Test func bundledThirdPartyLicenseNoticesExistAndAreNonEmpty() throws {
+    @Test func bundledLicenseNoticesExistAndAreNonEmpty() throws {
         let licenseNames = [
+            "LICENSE",
+            "Sparkle_LICENSE",
             "HandBrake_COPYING",
             "libdvdcss_COPYING"
         ]
@@ -94,6 +96,17 @@ struct BundleIntegrityTests {
 
             #expect(fileSize > 0)
         }
+    }
+
+    @Test func bundledSwiftRipLicenseIsTheMITNotice() throws {
+        let licenseURL = try #require(Bundle.main.url(forResource: "LICENSE", withExtension: nil))
+        let license = try String(contentsOf: licenseURL, encoding: .utf8)
+
+        #expect(license.hasPrefix("MIT License"))
+        #expect(license.contains("Copyright (c) 2026 Ryan Fahlsing"))
+        #expect(license.contains("Permission is hereby granted, free of charge"))
+        #expect(license.contains("The above copyright notice and this permission notice shall be included"))
+        #expect(license.contains("WITHOUT WARRANTY OF ANY KIND"))
     }
 
     private func bundledPreset() throws -> [String: Any] {
