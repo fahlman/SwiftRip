@@ -403,12 +403,14 @@ if [[ "$SKIP_TESTS" != "1" && "$SKIP_TESTS" != "true" ]]; then
     fi
 fi
 
+# Xcode may re-resolve Package.resolved during analyze/test; both the dry
+# run and the live update must end with the pin still matching the notice.
+require_sparkle_pin_matches_notice
+
 if [[ "$DRY_RUN" == true ]]; then
     echo "Dry run complete; no commit or release tag was created."
     exit 0
 fi
-
-require_sparkle_pin_matches_notice
 
 git -C "$ROOT_DIR" add \
     SwiftRip.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved \
