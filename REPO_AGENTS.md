@@ -103,6 +103,19 @@ Only when the change touches them, and record each result separately:
 - Sparkle update from the previous release: for changes to updating, the
   appcast, or the Sparkle signing key. Ryan runs it on the Mac.
 
+## Distribution
+
+- Follow `Docs/GitHubActionsRelease.md` for the dedicated tag-triggered publisher.
+  Public releases are signed, notarized Apple silicon (arm64-only) ZIPs with
+  Sparkle appcasts.
+- SwiftRip ships for Apple silicon only (fahlman/AgentGuidelines#3): macOS 27
+  doesn't run on Intel. Don't reintroduce x86_64 builds, tool packages, or
+  `appcast-x86_64.xml` updates.
+- Increment Sparkle build numbers; never reuse a published build number. Pin
+  Sparkle and tool versions.
+- Preserve source tags, tool packages, and release evidence for shipped builds.
+  Release scripts and tags publish artifacts and are not routine local checks.
+
 ## Toolchain and platforms
 
 Settings inspected on 2026-12-15 in `SwiftRip.xcodeproj/project.pbxproj`,
