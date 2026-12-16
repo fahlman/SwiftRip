@@ -49,14 +49,21 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
 
 ## Toolchain and platforms
 
-Settings inspected on 2026-12-10 in `SwiftRip.xcodeproj/project.pbxproj` and
-`.github/workflows/`.
+Settings inspected on 2026-12-15 in `SwiftRip.xcodeproj/project.pbxproj`,
+`.github/workflows/`, and GitHub Actions logs.
 
-- Selected local tools: Xcode 27.2 (`27B52`), Apple Swift 6.4.2
-  (`swiftlang-6.4.2.1.9`). These exact versions are not pinned by the project.
-  GitHub Actions workflows run on the `xcode-27` runner.
+- Selected local tools on the shared Mac: Xcode 27.3 (`27C47`), Apple Swift
+  6.4.4 (`swiftlang-6.4.4.3.6`), macOS SDK 27.3 (`26C57`). These exact versions
+  are not pinned by the project.
+- GitHub Actions: CI and release workflows run on the `xcode-27` runner and
+  select no Xcode, so they build with the runner image's default Xcode, not the
+  local one. On 2026-12-15 the image (`xcode-27-arm64` 20261123.0387) defaulted
+  to Xcode 27.1 (`27A9275`) and also carried 27.0 and 27.2; CI printed
+  `Xcode 27.1`. The release workflow does not print its Xcode version. Record
+  the version a run actually used from its log, and see #27 for moving to 27.3.
 - Swift language mode: 6.0 (`SWIFT_VERSION`) for all Swift targets.
-- SDK: `SDKROOT = macosx`, with no SDK version pin; the selected macOS SDK is 27.2.
+- SDK: `SDKROOT = macosx`, with no SDK version pin; builds use the selected
+  Xcode's macOS SDK.
 - Deployment target: macOS 27.0, set at the project level (used by the app and
   UI tests) and on `SwiftRipTests`.
 - Architecture: Apple silicon (arm64) only.
