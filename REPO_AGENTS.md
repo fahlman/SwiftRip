@@ -34,6 +34,46 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   the separate smoke checks in `RELEASE_CHECKLIST.md` when relevant. A successful
   unit test does not establish those checks.
 
+### Choosing checks for a change
+
+Match the checks to what the change touches:
+
+- **Documentation only** (Markdown, release notes, legal text; not files the
+  app bundles, such as `SwiftRip/Resources/Licenses/`): run
+  `Scripts/ci-validate-repo.zsh`. No build.
+- **Settings, toolchain, minimum macOS, dependency pins, workflows, or scripts
+  that don't change app behavior:** run the fast check below once on the final
+  commit. That's one build with the unit tests, and no UI tests, app launches,
+  repeat runs or DVD rips.
+- **App code:** run the fast check, with unit tests covering the change. Add
+  the screen or hands-on checks below only when the change touches that
+  behavior.
+- **A public release:** follow `RELEASE_CHECKLIST.md` in full.
+
+The fast check is exactly what CI runs:
+
+```sh
+Scripts/ci-validate-repo.zsh
+SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
+xcodebuild analyze -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
+SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
+```
+
+A passing GitHub CI run on a PR's exact head is a valid fast-check result for
+that commit. Reuse it rather than repeating it on the shared Mac. A local run
+needs a booked time on the shared Mac.
+
+Screen and hands-on checks, only when the change touches them:
+
+- `SwiftRipUITests`: for changes to windows, menus, controls, the About or
+  Licenses commands, or other on-screen behavior. These drive the screen, so
+  the Mac must be hands-off while they run.
+- Real-DVD rips and `Scripts/signed-sandbox-rip-smoke.zsh`: for changes to
+  ripping, HandBrake arguments, bundled tools, sandbox or volume access, or
+  signing. They need a mounted DVD, so Ryan runs them.
+- Sparkle update from the previous release: for changes to updating, the
+  appcast, or the Sparkle signing key. Ryan runs it on the Mac.
+
 ## Distribution
 
 - Follow `Docs/GitHubActionsRelease.md` for the dedicated tag-triggered publisher.
