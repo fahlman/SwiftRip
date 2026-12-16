@@ -34,6 +34,75 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   the separate smoke checks in `RELEASE_CHECKLIST.md` when relevant. A successful
   unit test does not establish those checks.
 
+### Choosing checks for a change
+
+Match the checks to what the change touches. Every PR still gets GitHub CI
+automatically; the lists below say what to run or credit beyond that.
+
+- **Documentation only** (Markdown, release notes, legal text; not files the
+  app bundles, such as `SwiftRip/Resources/Licenses/` or the root `LICENSE`):
+  run `Scripts/ci-validate-repo.zsh`. No additional local build.
+- **Settings, toolchain, minimum macOS, dependency pins, workflows, or scripts
+  that don't change app behavior:** one fast-check result on the final commit.
+  No UI tests, separate manual app launches, repeat runs or DVD rips.
+- **App code:** the fast check, with unit tests covering the change, plus the
+  screen or hands-on checks below only when the change touches that behavior.
+- **A public release:** follow `RELEASE_CHECKLIST.md` in full.
+
+#### The fast check
+
+CI (`.github/workflows/ci.yml`) runs these on the hosted runner:
+
+```sh
+Scripts/ci-validate-repo.zsh
+SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
+xcodebuild analyze -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
+SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
+```
+
+If the tool fetch fails, CI still continues: it builds without the bundled
+tools and skips `BundleIntegrityTests`, and the job can still pass. That reduced
+run does not check the bundled tools, preset, license notices or Sparkle
+configuration. Before crediting a CI run as the fast check, read its log and
+confirm:
+
+- the "Fetch bundled tools" step succeeded and `BundleIntegrityTests` ran;
+- the tested revision: CI on a PR checks out GitHub's merge of the head into
+  the base (`HEAD is now at <sha> Merge <head> into <base>`). If the base has
+  moved since, the result counts only if merging the head into the current base
+  gives the same tree; otherwise rerun CI;
+- the Xcode it printed. A result shows only that Xcode version; it is not
+  evidence for a different Xcode, such as the one recorded below.
+
+If anything is missing, record the reduced coverage on the PR, name the
+evidence still needed, and reuse only what actually passed.
+
+Running the fast check locally is extra work, not a substitute for CI: book a
+time on the shared Mac first, and add an explicit
+`-derivedDataPath .build/DerivedData` (inside the task checkout, ignored by Git)
+to both `xcodebuild` commands. The unit tests run inside the app as their test
+host, so a local run starts SwiftRip under XCTest; that is not a separate
+manual launch.
+
+#### Screen and hands-on checks
+
+Only when the change touches them, and record each result separately:
+
+- `SwiftRipUITests`: for changes to windows, menus, controls, the About or
+  Licenses commands, or other on-screen behavior. These drive the screen, so
+  the Mac must be hands-off while they run. The shared `SwiftRip` scheme lists
+  only `SwiftRipTests`, so select the UI test target explicitly and confirm in
+  the results that its cases ran before claiming UI coverage.
+- `Scripts/signed-sandbox-rip-smoke.zsh --app PATH`: signed-app preflight for
+  changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
+  access, or signing. It needs a signed app; the DVD and output paths are
+  optional. An agent can run the preflight in a booked slot.
+- Real-DVD rips (encrypted and unencrypted, as the script and
+  `RELEASE_CHECKLIST.md` describe): for the same kinds of change. They need a
+  mounted disc and interaction, so Ryan runs them.
+- Sparkle update from the previous release: for changes to updating, the
+  appcast, or the Sparkle signing key. Ryan runs it on the Mac.
+
 ## Distribution
 
 - Follow `Docs/GitHubActionsRelease.md` for the dedicated tag-triggered publisher.

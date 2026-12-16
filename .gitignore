@@ -12,3 +12,6 @@ SwiftRip-Tools/Packages/
 # App release packaging output
 .release/
 dist/
+
+# Local Xcode build output (-derivedDataPath .build/DerivedData)
+.build/
