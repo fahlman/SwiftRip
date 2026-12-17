@@ -124,10 +124,12 @@ Settings inspected on 2026-12-16 in `SwiftRip.xcodeproj/project.pbxproj`,
 - Compiler: Xcode 27.3 (`27C47`) with Apple Swift 6.4.4
   (`swiftlang-6.4.4.3.6`), on the shared Mac and in every GitHub Actions
   workflow. The workflows run on the `xcode-27` runner, whose default Xcode is
-  older, so each job sets `DEVELOPER_DIR` to
-  `/Applications/Xcode_27.3.app/Contents/Developer` and its first step fails
-  unless `xcodebuild -version` reports build `27C47`. Change both together when
-  upgrading.
+  older. `.github/actions/select-xcode` is the one owner of the CI choice: every
+  job runs it right after checkout (Sparkle Updates checks its token first), and
+  before any build, signing or update step. It fails unless
+  `/Applications/Xcode_27.3.app/Contents/Developer` exists and reports build
+  `27C47`, then exports `DEVELOPER_DIR` for the rest of the job. Change that
+  action and this line together when upgrading.
 - Swift language mode: 6.0 (`SWIFT_VERSION`) for all Swift targets.
 - SDK: `SDKROOT = macosx`, with no SDK version pin; builds use Xcode 27.3's
   macOS SDK 27.3 (`26C57` locally).
