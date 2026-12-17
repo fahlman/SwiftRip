@@ -26,6 +26,9 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.SWIFTRIP_AUTOMATION_TOKEN }}
 
+      - name: Select Xcode
+        uses: ./.github/actions/select-xcode
+
       - name: Consume exact SwiftRip-Tools revision
         env:
           SWIFTRIP_RELEASE_BRANCH: main

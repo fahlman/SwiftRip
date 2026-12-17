@@ -1,0 +1,31 @@
+name: Select Xcode
+description: >
+  The one place SwiftRip's GitHub Actions jobs choose their Xcode. Selects the
+  project's Xcode, fails unless it is the expected build, and exports
+  DEVELOPER_DIR so every later step in the job uses it. Change the version here
+  and in REPO_AGENTS.md together.
+
+runs:
+  using: composite
+  steps:
+    - name: Select Xcode 27.3 (27C47)
+      shell: bash
+      env:
+        SWIFTRIP_XCODE_DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+        SWIFTRIP_XCODE_BUILD: 27C47
+      run: |
+        set -euo pipefail
+        if [[ ! -d "$SWIFTRIP_XCODE_DEVELOPER_DIR" ]]; then
+          echo "::error::This runner image has no Xcode at $SWIFTRIP_XCODE_DEVELOPER_DIR."
+          exit 1
+        fi
+        if ! version="$(DEVELOPER_DIR="$SWIFTRIP_XCODE_DEVELOPER_DIR" xcodebuild -version)"; then
+          echo "::error::xcodebuild failed for $SWIFTRIP_XCODE_DEVELOPER_DIR."
+          exit 1
+        fi
+        echo "$version"
+        if ! grep -qx "Build version $SWIFTRIP_XCODE_BUILD" <<< "$version"; then
+          echo "::error::Expected Xcode build $SWIFTRIP_XCODE_BUILD at $SWIFTRIP_XCODE_DEVELOPER_DIR."
+          exit 1
+        fi
+        echo "DEVELOPER_DIR=$SWIFTRIP_XCODE_DEVELOPER_DIR" >> "$GITHUB_ENV"

@@ -22,8 +22,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Select Xcode
+        uses: ./.github/actions/select-xcode
 
       - name: Validate repository
         run: Scripts/ci-validate-repo.zsh

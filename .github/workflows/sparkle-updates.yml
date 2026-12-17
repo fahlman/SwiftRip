@@ -35,8 +35,8 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.SWIFTRIP_AUTOMATION_TOKEN }}
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Select Xcode
+        uses: ./.github/actions/select-xcode
 
       - name: Consume latest stable Sparkle release
         env:
