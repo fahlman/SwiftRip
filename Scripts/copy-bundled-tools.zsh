@@ -1,4 +1,8 @@
 #!/bin/zsh
+# Xcode build phase that copies and signs the bundled tools into every app build.
+# It stays shell because it runs inside xcodebuild: starting a nested SwiftPM
+# build there would inherit the app build's SDK, architecture and sandbox
+# settings and add a package build to every app build.
 set -euo pipefail
 
 # SwiftRip requires macOS 27, which runs only on Apple silicon, so the app and

@@ -33,7 +33,7 @@ jobs:
         env:
           SWIFTRIP_RELEASE_BRANCH: main
         run: |
-          Scripts/consume-swiftrip-tools-update.zsh \
+          Scripts/swiftrip-script consume-tools-update \
             --tools-repository "${{ github.event.client_payload.tools_repository }}" \
             --tools-revision "${{ github.event.client_payload.tools_revision }}" \
             --package-version "${{ github.event.client_payload.package_version }}" \

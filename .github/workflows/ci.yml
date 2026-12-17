@@ -26,7 +26,10 @@ jobs:
         uses: ./.github/actions/select-xcode
 
       - name: Validate repository
-        run: Scripts/ci-validate-repo.zsh
+        run: Scripts/swiftrip-script validate-repo
+
+      - name: Test release scripts
+        run: xcrun swift test --package-path Scripts
 
       - name: Fetch bundled tools
         id: bundled-tools
