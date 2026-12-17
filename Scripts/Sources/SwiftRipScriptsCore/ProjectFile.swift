@@ -53,6 +53,11 @@ public enum PackageResolved {
     public struct Pin: Equatable, Sendable {
         public var revision: String
         public var version: String
+
+        public init(revision: String, version: String) {
+            self.revision = revision
+            self.version = version
+        }
     }
 
     public static func sparklePin(in text: String) throws -> Pin {

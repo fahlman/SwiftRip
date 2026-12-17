@@ -139,6 +139,24 @@ public struct ZipReleaseManifest: Codable, Equatable {
     public var notarized: Bool
     public var generatedAt: String
 
+    public init(
+        appName: String, version: String, bundleIdentifier: String, architecture: String,
+        sparkleFeedURL: String, appPath: String, zipName: String, zipPath: String,
+        zipSHA256: String, notarized: Bool, generatedAt: String
+    ) {
+        self.appName = appName
+        self.version = version
+        self.bundleIdentifier = bundleIdentifier
+        self.architecture = architecture
+        self.sparkleFeedURL = sparkleFeedURL
+        self.appPath = appPath
+        self.zipName = zipName
+        self.zipPath = zipPath
+        self.zipSHA256 = zipSHA256
+        self.notarized = notarized
+        self.generatedAt = generatedAt
+    }
+
     public func write(to url: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
