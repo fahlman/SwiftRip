@@ -23,8 +23,16 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
 ## Project and verification
 
 - `SwiftRip.xcodeproj` uses scheme `SwiftRip`; unit tests are `SwiftRipTests`.
-- `Scripts/ci-validate-repo.zsh` is the repository validation command. The release
-  checklist documents tool restoration and this unit-test command:
+- Release, update and validation scripts are Swift, in the `Scripts/` package
+  (`SwiftRipScriptsCore` holds the file edits and checks; `swiftrip-script`
+  holds the commands). Run them as `Scripts/swiftrip-script COMMAND`; the zsh
+  launcher only builds and starts the package with the selected Xcode. Test the
+  package with `xcrun swift test --package-path Scripts`. Only two shell
+  scripts remain, each saying why at its top: `Scripts/copy-bundled-tools.zsh`
+  (an Xcode build phase) and the launcher. `SwiftRip-Tools/Scripts/` holds
+  consumer copies owned by the SwiftRip-Tools repository.
+- `Scripts/swiftrip-script validate-repo` is the repository validation command.
+  The release checklist documents tool restoration and this unit-test command:
 
   ```sh
   SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
@@ -41,7 +49,7 @@ automatically; the lists below say what to run or credit beyond that.
 
 - **Documentation only** (Markdown, release notes, legal text; not files the
   app bundles, such as `SwiftRip/Resources/Licenses/` or the root `LICENSE`):
-  run `Scripts/ci-validate-repo.zsh`. No additional local build.
+  run `Scripts/swiftrip-script validate-repo`. No additional local build.
 - **Settings, toolchain, minimum macOS, dependency pins, workflows, or scripts
   that don't change app behavior:** one fast-check result on the final commit.
   No UI tests, separate manual app launches, repeat runs or DVD rips.
@@ -54,7 +62,7 @@ automatically; the lists below say what to run or credit beyond that.
 CI (`.github/workflows/ci.yml`) runs these on the hosted runner:
 
 ```sh
-Scripts/ci-validate-repo.zsh
+Scripts/swiftrip-script validate-repo
 SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
 xcodebuild analyze -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
 SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
@@ -93,7 +101,7 @@ Only when the change touches them, and record each result separately:
   the Mac must be hands-off while they run. The shared `SwiftRip` scheme lists
   only `SwiftRipTests`, so select the UI test target explicitly and confirm in
   the results that its cases ran before claiming UI coverage.
-- `Scripts/signed-sandbox-rip-smoke.zsh --app PATH`: signed-app preflight for
+- `Scripts/swiftrip-script signed-sandbox-rip-smoke --app PATH`: signed-app preflight for
   changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
   access, or signing. It needs a signed app; the DVD and output paths are
   optional. An agent can run the preflight in a booked slot.
