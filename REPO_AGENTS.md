@@ -124,6 +124,23 @@ Only when the change touches them, and record each result separately:
 - Preserve source tags, tool packages, and release evidence for shipped builds.
   Release scripts and tags publish artifacts and are not routine local checks.
 
+### Publish paths and release holds
+
+A hold on releasing covers every path below. Before relying on a switch, check
+that it's set (`gh workflow list -R fahlman/SwiftRip --all`) and look for
+queued or running release jobs (`gh run list -R fahlman/SwiftRip --workflow
+release.yml --status in_progress` and `--status queued`), without running a
+release. A switch doesn't stop a run that's already past it. Adding a switch
+is release work and needs Ryan's task. Checked 2026-12-17: no release job was
+queued or running.
+
+| Path | What starts it | Switch the job reads | State on 2026-12-17 |
+|---|---|---|---|
+| Release SwiftRip (`release.yml`) | Any pushed `v*` tag, from a person or from either job below | **None of its own.** Only disabling the workflow (`gh workflow disable release.yml`) stops it; it uses no approval environment | Active; publishes on any `v*` tag |
+| Sparkle Updates (`sparkle-updates.yml`) | Weekly schedule (Mondays 14:30 UTC) or manual run; commits, then pushes a `v*` tag that starts Release SwiftRip | The workflow's enabled state: `gh workflow disable` / `enable sparkle-updates.yml` | **Disabled** since 2026-12-15 (Ryan's decision); stays off until he decides |
+| Consume SwiftRip-Tools Update (`consume-tool-update.yml`) | A `swiftrip-tools-updated` repository dispatch, sent by SwiftRip-Tools' Upstream Updates job or by anyone with a token for this repository; commits, then pushes a `v*` tag | **None in this repository.** Its usual sender, SwiftRip-Tools' Upstream Updates, is disabled, but a manual dispatch still runs it. Only disabling it here (`gh workflow disable consume-tool-update.yml`) stops it | Active |
+| Appcast on GitHub Pages (`gh-pages` branch) | Pushes to `gh-pages`, normally by Release SwiftRip; Sparkle offers whatever the appcast lists | Branch rules on `gh-pages`, a repository setting (Ryan's) | Publishes on push |
+
 ## Toolchain and platforms
 
 Settings inspected on 2026-12-16 in `SwiftRip.xcodeproj/project.pbxproj`,
@@ -151,3 +168,22 @@ Settings inspected on 2026-12-16 in `SwiftRip.xcodeproj/project.pbxproj`,
 The selected local tools are a dated snapshot. Existing project settings describe
 current configuration; they do not override the shared latest-stable policy.
 Handle upgrades as separate tasks.
+
+## Tools and recovery
+
+Where each tool the commands above need comes from, and how to get it back.
+Anything involving a secret, key, certificate or account stays Ryan's to
+restore.
+
+| Tool | Where | If it's missing |
+|---|---|---|
+| Xcode 27.3 (`27C47`), its Swift and SDK | Shared Mac: `/Applications/Xcode.app` (selected by `xcode-select`). CI: `/Applications/Xcode_27.3.app` on the `xcode-27` image, chosen by `.github/actions/select-xcode` | Mac: Ryan reinstalls the release from the Mac App Store or developer.apple.com, then `sudo xcode-select -s` (needs his password). CI: the action fails closed; wait for an image that has it, or update the action and this file together |
+| Swift scripts (`Scripts/swiftrip-script`) | Built from `Scripts/Package.swift` on each run by the launcher | Rebuilt automatically; delete `Scripts/.build` if the build is stale |
+| `gh` (GitHub CLI) | Shared Mac: MacPorts, `/opt/local/bin/gh`. CI: preinstalled on the runner image | `sudo port install gh` (Ryan's password), then `gh auth login` (Ryan's account) |
+| `git`, `zsh`, `ditto`, `codesign`, `spctl`, `xcrun stapler`/`notarytool`, `shasum`, `otool`, `file` | macOS and Xcode (`/usr/bin`, via `xcrun`) | Come back with macOS or Xcode; reinstall Xcode as above |
+| HandBrakeCLI and `libdvdcss.2.dylib` | Checksummed packages from SwiftRip-Tools' GitHub releases, pinned in `SwiftRip-Tools/Manifest/` | `SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh` restores and verifies them; the sources and build scripts are in fahlman/SwiftRip-Tools at the pinned tags |
+| Sparkle framework and `generate_appcast` | Swift package pinned in `Package.resolved`; `generate_appcast` is in Xcode's resolved package artifacts (`SourcePackages/artifacts/sparkle/Sparkle/bin/`) | `xcodebuild -resolvePackageDependencies -project SwiftRip.xcodeproj`, or pass `--generate-appcast PATH` |
+| Developer ID Application certificate | Shared Mac: Ryan's login keychain. CI: secrets `DEVELOPER_ID_APPLICATION_P12_BASE64` and `DEVELOPER_ID_APPLICATION_P12_PASSWORD`, with `SWIFTRIP_KEYCHAIN_PASSWORD` | Ryan only: export or reissue from his Apple Developer account |
+| Notarization credentials | Shared Mac: keychain profile `SwiftRip Notary`. CI: secrets `SWIFTRIP_NOTARY_APPLE_ID` and `SWIFTRIP_NOTARY_PASSWORD` | Ryan only: `xcrun notarytool store-credentials`, or a new app-specific password |
+| Sparkle EdDSA signing key | Shared Mac: Ryan's keychain. CI: secret `SWIFTRIP_SPARKLE_ED_KEY` | Ryan only. It can't be regenerated: a new key breaks updates for every installed copy |
+| Automation token | CI secret `SWIFTRIP_AUTOMATION_TOKEN`, used by both update jobs | Ryan only: issue a new token and update the secret |
