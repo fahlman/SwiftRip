@@ -7,4 +7,8 @@ set -euo pipefail
 
 scripts_dir="${0:A:h}"
 export SWIFTRIP_ROOT="${scripts_dir:h}"
-exec /usr/bin/xcrun swift run --quiet --package-path "$scripts_dir" swiftrip-script "$@"
+# Build output goes to standard error so commands' own output stays clean,
+# while compiler errors stay visible.
+/usr/bin/xcrun swift build --package-path "$scripts_dir" --product swiftrip-script >&2
+bin_dir="$(/usr/bin/xcrun swift build --package-path "$scripts_dir" --show-bin-path)"
+exec "$bin_dir/swiftrip-script" "$@"
