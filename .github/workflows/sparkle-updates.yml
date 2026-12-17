@@ -17,6 +17,8 @@ jobs:
     name: Check, Test, and Release Sparkle Update
     runs-on: xcode-27
     timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
 
     steps:
       - name: Require automation token
@@ -35,8 +37,13 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.SWIFTRIP_AUTOMATION_TOKEN }}
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Require Xcode 27.3
+        run: |
+          xcodebuild -version
+          if ! xcodebuild -version | grep -qx 'Build version 27C47'; then
+            echo "::error::This runner image does not provide Xcode 27.3 (27C47) at $DEVELOPER_DIR."
+            exit 1
+          fi
 
       - name: Consume latest stable Sparkle release
         env:

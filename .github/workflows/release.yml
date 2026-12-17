@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 90
 
     env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       SWIFTRIP_TEAM_ID: PUT2KYMV2W
       SWIFTRIP_SIGNING_IDENTITY: Developer ID Application
       SWIFTRIP_GITHUB_REPO: ${{ github.repository }}
@@ -31,6 +32,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Require Xcode 27.3
+        run: |
+          xcodebuild -version
+          if ! xcodebuild -version | grep -qx 'Build version 27C47'; then
+            echo "::error::This runner image does not provide Xcode 27.3 (27C47) at $DEVELOPER_DIR."
+            exit 1
+          fi
 
       - name: Import Developer ID certificate
         env:

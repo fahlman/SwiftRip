@@ -17,6 +17,8 @@ jobs:
     name: Update SwiftRip and Create Release Tag
     if: github.event.action == 'swiftrip-tools-updated'
     runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
 
     steps:
       - name: Check out SwiftRip main
@@ -25,6 +27,14 @@ jobs:
           ref: main
           fetch-depth: 0
           token: ${{ secrets.SWIFTRIP_AUTOMATION_TOKEN }}
+
+      - name: Require Xcode 27.3
+        run: |
+          xcodebuild -version
+          if ! xcodebuild -version | grep -qx 'Build version 27C47'; then
+            echo "::error::This runner image does not provide Xcode 27.3 (27C47) at $DEVELOPER_DIR."
+            exit 1
+          fi
 
       - name: Consume exact SwiftRip-Tools revision
         env:

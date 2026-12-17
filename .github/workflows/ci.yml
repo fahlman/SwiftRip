@@ -17,13 +17,20 @@ jobs:
   test:
     name: Build, Analyze, and Test
     runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Require Xcode 27.3
+        run: |
+          xcodebuild -version
+          if ! xcodebuild -version | grep -qx 'Build version 27C47'; then
+            echo "::error::This runner image does not provide Xcode 27.3 (27C47) at $DEVELOPER_DIR."
+            exit 1
+          fi
 
       - name: Validate repository
         run: Scripts/ci-validate-repo.zsh
