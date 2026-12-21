@@ -55,8 +55,8 @@ struct OutputDirectoryTests {
         await viewModel.startRip { _ in }
 
         let expectedPath = newDirectory.appendingPathComponent("MY_MOVIE.m4v").path
-        #expect(runner.outputURLs.map { $0.deletingLastPathComponent().path } == [newDirectory.path])
-        #expect(viewModel.outputURL?.path == expectedPath)
+        #expect(runner.outputURLs.map { $0.deletingLastPathComponent().deletingLastPathComponent().path } == [newDirectory.path])
+        #expect(viewModel.movieURL?.path == expectedPath)
         #expect(accessProvider.accesses.map(\.url.path) == [newDirectory.path])
         #expect(accessProvider.accesses.first?.stopCount == 1)
         #expect(try FileManager.default.contentsOfDirectory(atPath: oldDirectory.path).isEmpty)
@@ -131,8 +131,8 @@ struct OutputDirectoryTests {
         accessProvider.deniesAccess = false
         _ = try RipTestSupport.makeOutputDirectory(named: "Drive", in: testEnvironment.rootURL)
         #expect(await viewModel.startRip { _ in } == .ended)
-        #expect(runner.outputURLs.map { $0.deletingLastPathComponent().path } == [drive.path])
-        #expect(viewModel.outputURL?.path == drive.appendingPathComponent("My Movie.m4v").path)
+        #expect(runner.outputURLs.map { $0.deletingLastPathComponent().deletingLastPathComponent().path } == [drive.path])
+        #expect(viewModel.movieURL?.path == drive.appendingPathComponent("My Movie.m4v").path)
     }
 
     @Test func renewalFailureKeepsAStaleBookmarkThatStillOpens() throws {
@@ -173,12 +173,12 @@ struct OutputDirectoryTests {
         try settings.setOutputDirectory(folder)
         await viewModel.startRip { _ in }
         let numberedURL = testEnvironment.rootURL.appendingPathComponent("Movie 2.m4v")
-        #expect(viewModel.outputURL?.path == numberedURL.path)
+        #expect(viewModel.movieURL?.path == numberedURL.path)
 
         try "existing output".write(to: folder.appendingPathComponent("Movie.m4v"), atomically: true, encoding: .utf8)
         try viewModel.setOutputDirectory(folder)
         await viewModel.startRip { _ in }
-        #expect(viewModel.outputURL?.path == folder.appendingPathComponent("Movie 2.m4v").path)
+        #expect(viewModel.movieURL?.path == folder.appendingPathComponent("Movie 2.m4v").path)
     }
 
     @Test func resettingForgetsTheChosenFolder() throws {
