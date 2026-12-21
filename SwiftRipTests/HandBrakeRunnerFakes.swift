@@ -151,19 +151,14 @@ extension RipTestSupport {
     }
 
     /// Stands in for a HandBrake that has written its output and exited by
-    /// itself, but whose end isn't reported until `finishDelivery()`.
+    /// itself, but whose end is only reported after a stop is requested.
     @MainActor
-    final class SlowToDeliverHandBrakeRunner: HandBrakeRunning {
+    final class ExitedBeforeStopHandBrakeRunner: HandBrakeRunning {
         private(set) var hasExited = false
         private let exitCode: Int32
-        private let deliveryGate = AsyncStream<Void>.makeStream()
 
         init(exitCode: Int32) {
             self.exitCode = exitCode
-        }
-
-        func finishDelivery() {
-            deliveryGate.continuation.finish()
         }
 
         nonisolated func events(
@@ -177,7 +172,7 @@ extension RipTestSupport {
                         try? "finished output".write(to: outputURL, atomically: true, encoding: .utf8)
                     }
                     hasExited = true
-                    for await _ in deliveryGate.stream {}
+                    await stopRequest.waitForRequest()
 
                     continuation.yield(.ended(.exited(code: exitCode)))
                     continuation.finish()
