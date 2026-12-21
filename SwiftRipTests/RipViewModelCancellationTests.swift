@@ -237,15 +237,17 @@ struct RipViewModelCancellationTests {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
-        let viewModel = RipTestSupport.makeRunnableViewModel(
-            environment: testEnvironment,
-            runner: RipTestSupport.NeverLaunchedHandBrakeRunner(findsAnotherAppsFile: findsAnotherAppsFile)
+        let runner = RipTestSupport.NeverLaunchedHandBrakeRunner(
+            outcome: .stoppedBeforeLaunch,
+            findsAnotherAppsFile: findsAnotherAppsFile
         )
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
         let ripTask = Task {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.movieURL != nil }
-        let workingMovieURL = try #require(viewModel.movieURL)
+        await RipTestSupport.waitUntil { runner.outputURL != nil }
+        let workingMovieURL = try #require(runner.outputURL)
+        #expect(!viewModel.commandAvailability.canRevealOutput)
 
         try "another app's file".write(to: testEnvironment.outputURL, atomically: true, encoding: .utf8)
         viewModel.cancelRip()
@@ -315,6 +317,82 @@ struct RipViewModelCancellationTests {
         #expect(!viewModel.commandAvailability.canRevealOutput)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains(AppStrings.ripLogDeletedIncompleteOutputFile(workingMovieURL.path)))
+        #expect(logText.contains(AppStrings.workingFolderNotRemoved(
+            path: workingMovieURL.deletingLastPathComponent().path,
+            errorDescription: ""
+        )))
+    }
+
+    /// When it isn't certain what's there, the file stays and the user hears where.
+    @Test func stopKeepsAndReportsAMovieItCannotCheck() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.SlowToExitHandBrakeRunner()
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: runner,
+            fileManager: RipTestSupport.UnreadableOnceFileManager()
+        )
+        let ripTask = Task {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+        let workingMovieURL = try #require(viewModel.movieURL)
+
+        viewModel.cancelRip()
+        runner.finishExiting()
+        await ripTask.value
+
+        #expect(try String(contentsOf: workingMovieURL, encoding: .utf8) == "late output")
+        #expect(viewModel.movieURL == workingMovieURL)
+        #expect(viewModel.commandAvailability.canRevealOutput)
+        #expect(viewModel.primaryAction == .rip)
+        let message = AppStrings.incompleteMovieNotDeleted(path: workingMovieURL.path, errorDescription: "")
+        #expect(viewModel.statusMessage.contains(message))
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains(message))
+        #expect(logText.contains("Outcome: Canceled"))
+        #expect(!logText.contains("Deleted incomplete output file"))
+    }
+
+    /// Quitting asks first only while a rip is active, so it has to count as active
+    /// before there's anything to stop.
+    @Test func aRipIsActiveBeforeHandBrakeLaunches() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.LaunchObservingHandBrakeRunner()
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        runner.viewModel = viewModel
+        await viewModel.startRip { _ in }
+
+        #expect(runner.wasRipActiveAtLaunch == true)
+    }
+
+    /// The disc isn't among the mounted ones, as when it's pulled out mid-rip. The
+    /// rip still has to finish and say what became of its file.
+    @Test func changesToDiscsDuringARipDoNotDropIt() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.WaitingHandBrakeRunner()
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+
+        viewModel.refreshDVDs()
+        viewModel.selectDVD(DVDVolume(id: "/other", name: "Other", path: "/other"))
+        #expect(viewModel.selectedDVD == testEnvironment.dvd)
+        #expect(viewModel.isEncoding)
+
+        viewModel.cancelRip()
+        await ripTask.value
+        #expect(testEnvironment.outputPaths.isEmpty)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains("Outcome: Canceled"))
     }
 
     /// A rip that ends by itself keeps its file, under the next free name.

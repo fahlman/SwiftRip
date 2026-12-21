@@ -2241,134 +2241,6 @@
         }
       }
     },
-    "Could not delete incomplete output file: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not delete incomplete output file: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo eliminar el archivo de salida incompleto: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossible de supprimer le fichier de sortie incomplet : %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unvollständige Ausgabedatei konnte nicht gelöscht werden: %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未完了の出力ファイルを削除できませんでした: %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossibile eliminare il file di output incompleto: %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível apagar o arquivo de saída incompleto: %@"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kan onvolledig uitvoerbestand niet verwijderen: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法删除不完整的输出文件：%@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "불완전한 출력 파일을 삭제할 수 없음: %@"
-          }
-        }
-      }
-    },
-    "Could not move output file: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not move output file: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo mover el archivo de salida: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossible de déplacer le fichier de sortie : %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ausgabedatei konnte nicht bewegt werden: %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "出力ファイルを移動できませんでした: %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossibile spostare il file di output: %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível mover o arquivo de saída: %@"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kan uitvoerbestand niet verplaatsen: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法移动输出文件：%@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "출력 파일을 이동할 수 없음: %@"
-          }
-        }
-      }
-    },
     "Could not read HandBrakeCLI output: %@": {
       "localizations": {
         "en": {
@@ -6717,6 +6589,198 @@
           "stringUnit": {
             "state": "translated",
             "value": "SwiftRip이 %@에 쓸 수 없습니다. %@"
+          }
+        }
+      }
+    },
+    "SwiftRip could not delete the incomplete movie. Look for it at %@. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip could not delete the incomplete movie. Look for it at %@. %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip no pudo eliminar la película incompleta. Búscala en %@. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip n’a pas pu supprimer le film incomplet. Cherchez-le à %@. %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip konnte den unvollständigen Film nicht löschen. Suche ihn unter %@. %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRipは未完了のムービーを削除できませんでした。%@を確認してください。%@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip non ha potuto eliminare il film incompleto. Cercalo in %@. %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O SwiftRip não conseguiu apagar o filme incompleto. Procure-o em %@. %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip kon de onvolledige film niet verwijderen. Zoek de film op %@. %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip 无法删除不完整的影片。请在 %@ 处查找。%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip이 불완전한 동영상을 삭제할 수 없습니다. %@에서 찾아보세요. %@"
+          }
+        }
+      }
+    },
+    "SwiftRip could not move the movie to the output folder. Look for it at %@. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip could not move the movie to the output folder. Look for it at %@. %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip no pudo mover la película a la carpeta de salida. Búscala en %@. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip n’a pas pu déplacer le film vers le dossier de sortie. Cherchez-le à %@. %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip konnte den Film nicht in den Ausgabeordner bewegen. Suche ihn unter %@. %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRipはムービーを出力フォルダに移動できませんでした。%@を確認してください。%@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip non ha potuto spostare il film nella cartella di output. Cercalo in %@. %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O SwiftRip não conseguiu mover o filme para a pasta de saída. Procure-o em %@. %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip kon de film niet naar de uitvoermap verplaatsen. Zoek de film op %@. %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip 无法将影片移到输出文件夹。请在 %@ 处查找。%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip이 동영상을 출력 폴더로 이동할 수 없습니다. %@에서 찾아보세요. %@"
+          }
+        }
+      }
+    },
+    "SwiftRip could not remove its folder at %@. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip could not remove its folder at %@. %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip no pudo eliminar su carpeta en %@. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip n’a pas pu supprimer son dossier à %@. %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip konnte seinen Ordner unter %@ nicht entfernen. %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRipは%@にある自身のフォルダを削除できませんでした。%@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip non ha potuto rimuovere la propria cartella in %@. %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O SwiftRip não conseguiu remover sua pasta em %@. %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip kon zijn map op %@ niet verwijderen. %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip 无法移除位于 %@ 的自有文件夹。%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip이 %@에 있는 자체 폴더를 제거할 수 없습니다. %@"
           }
         }
       }

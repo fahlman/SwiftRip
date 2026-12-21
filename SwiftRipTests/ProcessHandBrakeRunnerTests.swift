@@ -47,7 +47,7 @@ struct ProcessHandBrakeRunnerTests {
             arguments: []
         )
 
-        #expect(outcome == .exited(code: -1))
+        #expect(outcome == .launchFailed)
         #expect(outputs.contains { $0.channel == .standardError && $0.text.contains("Failed to launch HandBrakeCLI") })
     }
 

@@ -88,10 +88,17 @@ struct AppStringsTests {
         #expect(AppStrings.ripLogOutputValidationFailed() == "SwiftRip: Output validation failed")
         #expect(AppStrings.ripLogDeletedIncompleteOutputFile("/tmp/Movie.m4v") == "Deleted incomplete output file: /tmp/Movie.m4v")
         #expect(
-            AppStrings.ripLogCouldNotDeleteIncompleteOutputFile("Denied")
-                == "Could not delete incomplete output file: Denied"
+            AppStrings.movieNotMoved(path: "/tmp/Movie.m4v", errorDescription: "Denied")
+                == "SwiftRip could not move the movie to the output folder. Look for it at /tmp/Movie.m4v. Denied"
         )
-        #expect(AppStrings.ripLogCouldNotMoveOutputFile("Denied") == "Could not move output file: Denied")
+        #expect(
+            AppStrings.incompleteMovieNotDeleted(path: "/tmp/Movie.m4v", errorDescription: "Denied")
+                == "SwiftRip could not delete the incomplete movie. Look for it at /tmp/Movie.m4v. Denied"
+        )
+        #expect(
+            AppStrings.workingFolderNotRemoved(path: "/tmp/Rip", errorDescription: "Denied")
+                == "SwiftRip could not remove its folder at /tmp/Rip. Denied"
+        )
         #expect(AppStrings.ripLogUserRequestedStop() == "SwiftRip: User requested stop")
         #expect(AppStrings.ripLogRipStoppedByUser == "Rip stopped by user.")
     }
