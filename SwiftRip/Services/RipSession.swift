@@ -7,17 +7,17 @@ import Foundation
 
 struct RipSession: Sendable {
     let input: DVDVolume
-    /// Where the movie goes. Another app can take the name during the rip, so this
-    /// changes to where the movie ended up.
-    var outputURL: URL
-    let workingFile: RipWorkingFile
+    /// The name asked for. Another app's file can be there by the time the rip ends.
+    let outputURL: URL
+    /// The file this rip made: where HandBrake is writing it, then where it ended
+    /// up. Nil before HandBrake launches, and if the rip left no file.
+    var movieURL: URL?
     let arguments: [String]
     var log: RipLog
 
     init(
         input: DVDVolume,
         outputURL: URL,
-        workingFile: RipWorkingFile,
         arguments: [String],
         logDirectoryURL: URL,
         executablePath: String,
@@ -26,7 +26,6 @@ struct RipSession: Sendable {
     ) {
         self.input = input
         self.outputURL = outputURL
-        self.workingFile = workingFile
         self.arguments = arguments
 
         let logURL = RipLog.makeFileURL(for: input, in: logDirectoryURL)

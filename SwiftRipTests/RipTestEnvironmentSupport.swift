@@ -123,10 +123,10 @@ extension RipTestSupport {
         let outputURL: URL
         let logDirectory: URL
 
-        /// Every movie in the output folder, whether or not it's finished.
-        var movieFilenames: [String] {
-            let filenames = (try? FileManager.default.contentsOfDirectory(atPath: rootURL.path)) ?? []
-            return filenames.filter { $0.hasSuffix(".m4v") }.sorted()
+        /// Every movie and working folder in the output folder.
+        var outputPaths: [String] {
+            let paths = FileManager.default.subpaths(atPath: rootURL.path) ?? []
+            return paths.filter { $0.hasSuffix(".m4v") || $0.hasPrefix("SwiftRip-") }.sorted()
         }
 
         func cleanup() {
