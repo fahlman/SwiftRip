@@ -96,16 +96,24 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
         Coordinator(interruptionCoordinator: interruptionCoordinator)
     }
 
-    func makeNSView(context: Context) -> NSView {
-        NSView()
+    func makeNSView(context: Context) -> WindowObservingView {
+        let view = WindowObservingView()
+        view.didMoveToWindow = context.coordinator.attach
+        return view
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
-        Task { @MainActor in
-            guard let window = nsView.window, window.delegate !== context.coordinator else { return }
-            context.coordinator.previousDelegate = window.delegate
-            window.delegate = context.coordinator
-            interruptionCoordinator.window = window
+    func updateNSView(_ nsView: WindowObservingView, context: Context) {}
+
+    /// Says when it's in a window. SwiftUI updates a view before that, and might
+    /// not update it again.
+    final class WindowObservingView: NSView {
+        var didMoveToWindow: (@MainActor (NSWindow) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window {
+                didMoveToWindow?(window)
+            }
         }
     }
 
@@ -115,6 +123,17 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
 
         init(interruptionCoordinator: RipInterruptionCoordinator) {
             self.interruptionCoordinator = interruptionCoordinator
+        }
+
+        func attach(to window: NSWindow) {
+            interruptionCoordinator.window = window
+
+            // SwiftUI may still be setting the window up, with its own delegate.
+            Task {
+                guard window.delegate !== self else { return }
+                previousDelegate = window.delegate
+                window.delegate = self
+            }
         }
 
         func windowShouldClose(_ sender: NSWindow) -> Bool {

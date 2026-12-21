@@ -61,7 +61,7 @@ private extension NSWindow {
     /// Returns once no sheet is attached. SwiftUI shows alerts as sheets but
     /// doesn't say when one has left the screen, so this asks AppKit.
     func sheetsDidEnd() async {
-        while attachedSheet != nil {
+        while attachedSheet != nil, !Task.isCancelled {
             let endings = NotificationCenter.default
                 .notifications(named: NSWindow.didEndSheetNotification, object: self)
                 .map { _ in () }
