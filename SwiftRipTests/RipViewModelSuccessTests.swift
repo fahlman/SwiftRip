@@ -16,7 +16,7 @@ struct RipViewModelSuccessTests {
 
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 0,
-            outputURLToCreate: testEnvironment.outputURL
+            writesOutput: true
         )
         let ripNotifier = RipTestSupport.RecordingRipNotifier()
         let viewModel = RipTestSupport.makeRunnableViewModel(
@@ -57,7 +57,7 @@ struct RipViewModelSuccessTests {
             configuration: testEnvironment.configuration,
             handBrakeRunner: RipTestSupport.StubHandBrakeRunner(
                 exitCode: 0,
-                outputURLToCreate: testEnvironment.outputURL
+                writesOutput: true
             ),
             dvdInputAccessProvider: inputAccessProvider,
             logDirectoryOverride: testEnvironment.logDirectory
@@ -85,9 +85,14 @@ struct RipViewModelSuccessTests {
         let originalOutputText = try String(contentsOf: testEnvironment.outputURL, encoding: .utf8)
 
         #expect(viewModel.outputURL == expectedOutputURL)
-        #expect(runner.outputURLs == [expectedOutputURL])
         #expect(originalOutputText == "existing output")
-        #expect(FileManager.default.fileExists(atPath: expectedOutputURL.path))
+        #expect(try String(contentsOf: expectedOutputURL, encoding: .utf8) == "complete output")
+
+        // HandBrake never writes to a name another app could take.
+        let workingURL = try #require(runner.outputURLs.first)
+        #expect(workingURL != expectedOutputURL)
+        #expect(workingURL.deletingLastPathComponent().path == testEnvironment.rootURL.path)
+        #expect(!FileManager.default.fileExists(atPath: workingURL.path))
         #expect(viewModel.primaryAction == .eject)
     }
 
@@ -101,7 +106,7 @@ struct RipViewModelSuccessTests {
         appSettings.shouldRevealCompletedFile = false
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 0,
-            outputURLToCreate: testEnvironment.outputURL
+            writesOutput: true
         )
         let ripNotifier = RipTestSupport.RecordingRipNotifier()
         let viewModel = RipTestSupport.makeRunnableViewModel(
@@ -131,7 +136,7 @@ struct RipViewModelSuccessTests {
         appSettings.shouldAutoEjectAfterSuccessfulRip = true
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 0,
-            outputURLToCreate: testEnvironment.outputURL
+            writesOutput: true
         )
         let dvdDeviceEjector = RipTestSupport.RecordingDVDDeviceEjector()
         let viewModel = RipTestSupport.makeRunnableViewModel(
@@ -156,7 +161,7 @@ struct RipViewModelSuccessTests {
         appSettings.shouldAutoEjectAfterSuccessfulRip = true
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 0,
-            outputURLToCreate: testEnvironment.outputURL
+            writesOutput: true
         )
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,

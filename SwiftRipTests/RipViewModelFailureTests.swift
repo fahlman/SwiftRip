@@ -18,7 +18,7 @@ struct RipViewModelFailureTests {
 
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 4, outputURLToCreate: nil)
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 4, writesOutput: false)
         )
         let firstResult = await viewModel.startRip { _ in }
         #expect(firstResult == .failed(message: viewModel.statusMessage))
@@ -41,7 +41,7 @@ struct RipViewModelFailureTests {
 
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 4, outputURLToCreate: nil)
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 4, writesOutput: false)
         )
         guard case .failed(let message) = await viewModel.startRip(revealOutput: { _ in }) else {
             Issue.record("Expected the rip to fail")
@@ -84,7 +84,7 @@ struct RipViewModelFailureTests {
         let ripNotifier = RipTestSupport.RecordingRipNotifier()
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, outputURLToCreate: nil),
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: false),
             ripNotifier: ripNotifier
         )
 
@@ -104,13 +104,33 @@ struct RipViewModelFailureTests {
         #expect(logText.contains("Exit code: 0"))
     }
 
+    @Test func anotherAppsFileIsNotMistakenForTheMovie() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: 0, writesOutput: false)
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task<Void, Never> {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { runner.hasExited }
+
+        try "another app's file".write(to: testEnvironment.outputURL, atomically: true, encoding: .utf8)
+        viewModel.cancelRip()
+        await ripTask.value
+
+        #expect(viewModel.primaryAction == .rip)
+        #expect(viewModel.statusMessage.contains(AppStrings.outputFileMissing(testEnvironment.outputURL.path)))
+        #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "another app's file")
+    }
+
     @Test func failedRipKeepsOutputFileForInspection() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 4,
-            outputURLToCreate: testEnvironment.outputURL
+            writesOutput: true
         )
         let ripNotifier = RipTestSupport.RecordingRipNotifier()
         let viewModel = RipTestSupport.makeRunnableViewModel(
@@ -141,7 +161,7 @@ struct RipViewModelFailureTests {
 
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 4,
-            outputURLToCreate: testEnvironment.outputURL
+            writesOutput: true
         )
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
         await viewModel.startRip { _ in }
@@ -164,7 +184,7 @@ struct RipViewModelFailureTests {
         appSettings.shouldAutoEjectAfterSuccessfulRip = true
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 4,
-            outputURLToCreate: testEnvironment.outputURL
+            writesOutput: true
         )
         let dvdDeviceEjector = RipTestSupport.RecordingDVDDeviceEjector()
         let viewModel = RipTestSupport.makeRunnableViewModel(
@@ -188,7 +208,7 @@ struct RipViewModelFailureTests {
         appSettings.isCompletionNotificationEnabled = false
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 4,
-            outputURLToCreate: testEnvironment.outputURL
+            writesOutput: true
         )
         let ripNotifier = RipTestSupport.RecordingRipNotifier()
         let viewModel = RipTestSupport.makeRunnableViewModel(

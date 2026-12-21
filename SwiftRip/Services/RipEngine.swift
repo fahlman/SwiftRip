@@ -18,11 +18,10 @@ struct RipPlan: Sendable {
 }
 
 enum RipResult: Sendable {
-    case completed(exitCode: Int32)
-    case failed(exitCode: Int32)
-    case outputValidationFailed(exitCode: Int32, message: String)
-    /// The exit code is nil if HandBrake never launched, so any file at the
-    /// output path is someone else's.
+    case completed(exitCode: Int32, outputURL: URL)
+    case failed(exitCode: Int32, outputURL: URL)
+    case outputValidationFailed(exitCode: Int32, outputURL: URL, message: String)
+    /// The exit code is nil if HandBrake never launched.
     case canceled(exitCode: Int32?)
     case preflightFailed(message: String)
 }
@@ -93,17 +92,19 @@ struct RipEngine: Sendable {
                     }
                 }
 
-                continuation.yield(.finished(result(for: outcome, outputURL: request.outputURL)))
+                continuation.yield(.finished(result(for: outcome, session: plan.session)))
                 continuation.finish()
             }
         }
     }
 
     private func makePlan(for request: RipRequest) -> RipPlan {
-        let arguments = configuration.handBrakeArguments(input: request.input, outputURL: request.outputURL)
+        let workingFile = RipWorkingFile(for: request.outputURL)
+        let arguments = configuration.handBrakeArguments(input: request.input, outputURL: workingFile.url)
         let session = RipSession(
             input: request.input,
             outputURL: request.outputURL,
+            workingFile: workingFile,
             arguments: arguments,
             logDirectoryURL: request.logDirectoryURL,
             executablePath: configuration.handBrakeCLIPath,
@@ -114,10 +115,10 @@ struct RipEngine: Sendable {
         return RipPlan(request: request, session: session, arguments: arguments)
     }
 
-    private func result(for outcome: HandBrakeOutcome, outputURL: URL) -> RipResult {
+    private func result(for outcome: HandBrakeOutcome, session: RipSession) -> RipResult {
         switch outcome {
         case .exited(let code):
-            return result(forExitCode: code, outputURL: outputURL)
+            return result(forExitCode: code, session: session)
         case .stopped(let exitCode):
             return .canceled(exitCode: exitCode)
         case .stoppedBeforeLaunch:
@@ -125,17 +126,29 @@ struct RipEngine: Sendable {
         }
     }
 
-    private func result(forExitCode exitCode: Int32, outputURL: URL) -> RipResult {
+    private func result(forExitCode exitCode: Int32, session: RipSession) -> RipResult {
+        let movedURL = session.workingFile.moveIntoPlace(at: session.outputURL, fileManager: fileManager)
+        let outputURL = movedURL ?? session.outputURL
+
         guard exitCode == 0 else {
-            return .failed(exitCode: exitCode)
+            return .failed(exitCode: exitCode, outputURL: outputURL)
+        }
+
+        // Another app's file can be at the movie's name even if HandBrake made none.
+        guard movedURL != nil else {
+            return .outputValidationFailed(
+                exitCode: exitCode,
+                outputURL: outputURL,
+                message: AppStrings.outputFileMissing(outputURL.path)
+            )
         }
 
         if let postflightFailure = RipPostflightCheck(fileManager: fileManager)
             .failureMessage(outputURL: outputURL) {
-            return .outputValidationFailed(exitCode: exitCode, message: postflightFailure)
+            return .outputValidationFailed(exitCode: exitCode, outputURL: outputURL, message: postflightFailure)
         }
 
-        return .completed(exitCode: exitCode)
+        return .completed(exitCode: exitCode, outputURL: outputURL)
     }
 }
 

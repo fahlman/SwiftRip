@@ -22,7 +22,7 @@ extension RipTestSupport {
     static func makeViewModel(
         configuration: RipConfiguration = .production,
         fileManager: FileManager = .default,
-        handBrakeRunner: HandBrakeRunning = StubHandBrakeRunner(exitCode: 0, outputURLToCreate: nil),
+        handBrakeRunner: HandBrakeRunning = StubHandBrakeRunner(exitCode: 0, writesOutput: false),
         volumeFinder: DVDVolumeFinding = FileSystemDVDVolumeFinder(),
         dvdInputAccessProvider: any DVDInputAccessProviding = NoOpDVDInputAccessProvider(),
         appSettings: AppSettings? = nil,
@@ -122,6 +122,12 @@ extension RipTestSupport {
         let dvd: DVDVolume
         let outputURL: URL
         let logDirectory: URL
+
+        /// Every movie in the output folder, whether or not it's finished.
+        var movieFilenames: [String] {
+            let filenames = (try? FileManager.default.contentsOfDirectory(atPath: rootURL.path)) ?? []
+            return filenames.filter { $0.hasSuffix(".m4v") }.sorted()
+        }
 
         func cleanup() {
             try? FileManager.default.removeItem(at: rootURL)
