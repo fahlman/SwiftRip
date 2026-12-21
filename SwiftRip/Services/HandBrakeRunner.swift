@@ -3,11 +3,8 @@
 //  SwiftRip
 //
 
+import Darwin
 import Foundation
-
-struct HandBrakeResult: Sendable {
-    let exitCode: Int32
-}
 
 enum HandBrakeOutputChannel: Equatable, Sendable {
     case standardOutput
@@ -19,30 +16,30 @@ struct HandBrakeOutput: Sendable {
     let text: String
 }
 
+/// How a HandBrake run ended. It's settled when the process exits, so a stop
+/// that comes while the last output is still being read changes nothing.
+nonisolated enum HandBrakeOutcome: Equatable, Sendable {
+    /// It ended by itself, or couldn't be launched.
+    case exited(code: Int32)
+    /// A stop ended it while it was running.
+    case stopped(exitCode: Int32)
+    /// A stop came first, so it never launched and wrote nothing.
+    case stoppedBeforeLaunch
+}
+
 enum HandBrakeEvent: Sendable {
     case output(HandBrakeOutput)
-    case terminated(exitCode: Int32)
+    case ended(HandBrakeOutcome)
 }
 
 protocol HandBrakeRunning: Sendable {
+    /// Runs HandBrake until it exits by itself or `stopRequest` ends it. The
+    /// stream ends with `.ended`, once no HandBrake process is left.
     nonisolated func events(
         executablePath: String,
-        arguments: [String]
+        arguments: [String],
+        stopRequest: RipStopRequest
     ) -> AsyncStream<HandBrakeEvent>
-}
-
-extension HandBrakeRunning {
-    nonisolated func run(executablePath: String, arguments: [String]) async -> HandBrakeResult {
-        var exitCode: Int32 = -1
-
-        for await event in events(executablePath: executablePath, arguments: arguments) {
-            if case let .terminated(code) = event {
-                exitCode = code
-            }
-        }
-
-        return HandBrakeResult(exitCode: exitCode)
-    }
 }
 
 struct ProcessHandBrakeRunner: HandBrakeRunning {
@@ -57,7 +54,8 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
 
     nonisolated func events(
         executablePath: String,
-        arguments: [String]
+        arguments: [String],
+        stopRequest: RipStopRequest
     ) -> AsyncStream<HandBrakeEvent> {
         let executableURL = URL(fileURLWithPath: executablePath)
         let macOSDirectoryURL = executableURL.deletingLastPathComponent()
@@ -68,7 +66,7 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
         )
         let outputPipes = makeOutputPipes(for: process)
 
-        return run(process, outputPipes: outputPipes)
+        return run(process, outputPipes: outputPipes, stopRequest: stopRequest)
     }
 
     private nonisolated func makeProcess(
@@ -93,49 +91,45 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
 
     private nonisolated func run(
         _ process: Process,
-        outputPipes: OutputPipes
+        outputPipes: OutputPipes,
+        stopRequest: RipStopRequest
     ) -> AsyncStream<HandBrakeEvent> {
         AsyncStream { continuation in
-            let task = Task {
-                await withTaskCancellationHandler {
-                    var outputTasks: [Task<Void, Never>] = []
-                    let result = await launchAndWaitForTermination(
-                        process,
-                        outputPipes: outputPipes,
-                        outputTasks: &outputTasks,
-                        eventContinuation: continuation
-                    )
-                    for outputTask in outputTasks {
-                        await outputTask.value
-                    }
-                    continuation.yield(.terminated(exitCode: result.exitCode))
-                    continuation.finish()
-                } onCancel: {
-                    if process.isRunning {
-                        process.terminate()
-                    }
+            Task {
+                var outputTasks: [Task<Void, Never>] = []
+                let outcome = await launchAndWaitForExit(
+                    process,
+                    outputPipes: outputPipes,
+                    stopRequest: stopRequest,
+                    outputTasks: &outputTasks,
+                    eventContinuation: continuation
+                )
+                for outputTask in outputTasks {
+                    await outputTask.value
                 }
-            }
-
-            continuation.onTermination = { _ in
-                task.cancel()
+                continuation.yield(.ended(outcome))
+                continuation.finish()
             }
         }
     }
 
-    private nonisolated func launchAndWaitForTermination(
+    private nonisolated func launchAndWaitForExit(
         _ process: Process,
         outputPipes: OutputPipes,
+        stopRequest: RipStopRequest,
         outputTasks: inout [Task<Void, Never>],
         eventContinuation: AsyncStream<HandBrakeEvent>.Continuation
-    ) async -> HandBrakeResult {
-        await withCheckedContinuation { processContinuation in
-            process.terminationHandler = { terminatedProcess in
-                processContinuation.resume(returning: HandBrakeResult(exitCode: terminatedProcess.terminationStatus))
+    ) async -> HandBrakeOutcome {
+        guard !stopRequest.isRequested else { return .stoppedBeforeLaunch }
+
+        return await withCheckedContinuation { processContinuation in
+            process.terminationHandler = { exitedProcess in
+                processContinuation.resume(returning: Self.outcome(of: exitedProcess, stopRequest: stopRequest))
             }
 
             do {
                 try process.run()
+                stopRequest.onRequest { process.terminate() }
                 outputTasks = [
                     Task {
                         await Self.forwardOutput(
@@ -158,9 +152,21 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
                     channel: .standardError,
                     text: "\(AppStrings.handBrakeLaunchFailed(error.localizedDescription))\n"
                 )))
-                processContinuation.resume(returning: HandBrakeResult(exitCode: -1))
+                processContinuation.resume(returning: .exited(code: -1))
             }
         }
+    }
+
+    /// macOS reports what ended the process. A stop counts only if its signal
+    /// did, not if HandBrake was already finishing by itself when it arrived.
+    /// HandBrakeCLI doesn't handle this signal, so it can't exit any other way.
+    private nonisolated static func outcome(of process: Process, stopRequest: RipStopRequest) -> HandBrakeOutcome {
+        let code = process.terminationStatus
+        let wasStopped = stopRequest.isRequested
+            && process.terminationReason == .uncaughtSignal
+            && code == SIGTERM
+
+        return wasStopped ? .stopped(exitCode: code) : .exited(code: code)
     }
 
     private nonisolated static func forwardOutput(

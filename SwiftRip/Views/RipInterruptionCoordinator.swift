@@ -25,6 +25,13 @@ final class RipInterruptionCoordinator {
     @ObservationIgnored
     weak var pendingWindow: NSWindow?
 
+    @ObservationIgnored
+    private let quitApp: @MainActor () -> Void
+
+    init(quitApp: @escaping @MainActor () -> Void = { NSApp.terminate(nil) }) {
+        self.quitApp = quitApp
+    }
+
     var hasPendingRequest: Bool {
         pendingRequest != nil
     }
@@ -60,20 +67,28 @@ final class RipInterruptionCoordinator {
         shouldAllowConfirmedWindowClose = false
     }
 
-    func closePendingWindowAfterConfirmation() {
-        shouldAllowConfirmedWindowClose = true
+    /// Closes the window or quits, as the user just confirmed, but only after
+    /// `stopRip` returns. Takes the request first, since the alert clears it.
+    func confirmPendingRequest(stopRip: @escaping @MainActor () async -> Void) {
+        let request = pendingRequest
         let window = pendingWindow
-        pendingRequest = nil
-        pendingWindow = nil
-        window?.performClose(nil)
-        shouldAllowConfirmedWindowClose = false
-    }
+        clearPendingRequest()
 
-    func quitAppAfterConfirmation() {
-        pendingRequest = nil
-        pendingWindow = nil
-        shouldAllowConfirmedAppQuit = true
-        NSApp.terminate(nil)
+        Task {
+            await stopRip()
+
+            switch request {
+            case .windowClose:
+                shouldAllowConfirmedWindowClose = true
+                window?.performClose(nil)
+                shouldAllowConfirmedWindowClose = false
+            case .appQuit:
+                shouldAllowConfirmedAppQuit = true
+                quitApp()
+            case nil:
+                break
+            }
+        }
     }
 }
 

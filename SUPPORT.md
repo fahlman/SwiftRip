@@ -18,7 +18,7 @@ Please include:
 - SwiftRip version and build number from the app or release page.
 - macOS version.
 - Mac model.
-- Whether SwiftRip was installed from a DMG, updated by Sparkle, or built locally.
+- Whether SwiftRip was installed from a downloaded ZIP, updated by Sparkle, or built locally.
 - DVD drive model if known.
 - Whether the disc is encrypted, unencrypted, damaged, homemade, or commercial.
 - What you clicked before the failure.

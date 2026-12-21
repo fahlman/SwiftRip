@@ -21,7 +21,9 @@ enum RipResult: Sendable {
     case completed(exitCode: Int32)
     case failed(exitCode: Int32)
     case outputValidationFailed(exitCode: Int32, message: String)
-    case canceled(exitCode: Int32)
+    /// The exit code is nil if HandBrake never launched, so any file at the
+    /// output path is someone else's.
+    case canceled(exitCode: Int32?)
     case preflightFailed(message: String)
 }
 
@@ -49,11 +51,19 @@ struct RipEngine: Sendable {
     let fileManager: FileManager
     let handBrakeRunner: HandBrakeRunning
 
-    func events(for request: RipRequest) -> AsyncStream<RipEngineEvent> {
+    /// Runs one rip. `.finished` comes only once no HandBrake process is left,
+    /// including after a stop.
+    func events(for request: RipRequest, stopRequest: RipStopRequest) -> AsyncStream<RipEngineEvent> {
         AsyncStream { continuation in
-            let task = Task {
+            Task {
                 let plan = makePlan(for: request)
                 continuation.yield(.sessionPrepared(plan))
+
+                if stopRequest.isRequested {
+                    continuation.yield(.finished(.canceled(exitCode: nil)))
+                    continuation.finish()
+                    return
+                }
 
                 if let preflightFailure = RipPreflightCheck(
                     configuration: configuration,
@@ -67,15 +77,12 @@ struct RipEngine: Sendable {
 
                 continuation.yield(.encodingStarted(request.input))
 
-                var exitCode: Int32 = -1
+                var outcome = HandBrakeOutcome.exited(code: -1)
                 for await event in handBrakeRunner.events(
                     executablePath: configuration.handBrakeCLIPath,
-                    arguments: plan.arguments
+                    arguments: plan.arguments,
+                    stopRequest: stopRequest
                 ) {
-                    if Task.isCancelled {
-                        break
-                    }
-
                     switch event {
                     case .output(let output):
                         let toolOutput = RipToolOutput(handBrakeOutput: output)
@@ -83,23 +90,13 @@ struct RipEngine: Sendable {
                         if let progress = HandBrakeProgressParser.progressUpdate(from: output.text) {
                             continuation.yield(.progressUpdated(progress))
                         }
-                    case .terminated(let terminatedExitCode):
-                        exitCode = terminatedExitCode
+                    case .ended(let handBrakeOutcome):
+                        outcome = handBrakeOutcome
                     }
                 }
 
-                if Task.isCancelled {
-                    continuation.yield(.finished(.canceled(exitCode: exitCode)))
-                    continuation.finish()
-                    return
-                }
-
-                continuation.yield(.finished(result(for: exitCode, outputURL: request.outputURL)))
+                continuation.yield(.finished(result(for: outcome, outputURL: request.outputURL)))
                 continuation.finish()
-            }
-
-            continuation.onTermination = { _ in
-                task.cancel()
             }
         }
     }
@@ -119,7 +116,18 @@ struct RipEngine: Sendable {
         return RipPlan(request: request, session: session, arguments: arguments)
     }
 
-    private func result(for exitCode: Int32, outputURL: URL) -> RipResult {
+    private func result(for outcome: HandBrakeOutcome, outputURL: URL) -> RipResult {
+        switch outcome {
+        case .exited(let code):
+            return result(forExitCode: code, outputURL: outputURL)
+        case .stopped(let exitCode):
+            return .canceled(exitCode: exitCode)
+        case .stoppedBeforeLaunch:
+            return .canceled(exitCode: nil)
+        }
+    }
+
+    private func result(forExitCode exitCode: Int32, outputURL: URL) -> RipResult {
         guard exitCode == 0 else {
             return .failed(exitCode: exitCode)
         }
