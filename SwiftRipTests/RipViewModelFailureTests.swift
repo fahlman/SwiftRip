@@ -43,7 +43,7 @@ struct RipViewModelFailureTests {
             environment: testEnvironment,
             runner: RipTestSupport.StubHandBrakeRunner(exitCode: 4, outputURLToCreate: nil)
         )
-        guard case .failed(let message) = await viewModel.startRip({ _ in }) else {
+        guard case .failed(let message) = await viewModel.startRip(revealOutput: { _ in }) else {
             Issue.record("Expected the rip to fail")
             return
         }
