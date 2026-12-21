@@ -21,7 +21,8 @@ enum RipResult: Sendable {
     case completed(exitCode: Int32)
     case failed(exitCode: Int32)
     case outputValidationFailed(exitCode: Int32, message: String)
-    case canceled(exitCode: Int32)
+    /// The exit code is nil if HandBrake never launched.
+    case canceled(exitCode: Int32?)
     case preflightFailed(message: String)
 }
 
@@ -49,11 +50,19 @@ struct RipEngine: Sendable {
     let fileManager: FileManager
     let handBrakeRunner: HandBrakeRunning
 
-    func events(for request: RipRequest) -> AsyncStream<RipEngineEvent> {
+    /// Runs one rip. `.finished` comes only once no HandBrake process is left,
+    /// including after a stop.
+    func events(for request: RipRequest, stopRequest: RipStopRequest) -> AsyncStream<RipEngineEvent> {
         AsyncStream { continuation in
-            let task = Task {
+            Task {
                 let plan = makePlan(for: request)
                 continuation.yield(.sessionPrepared(plan))
+
+                if stopRequest.isRequested {
+                    continuation.yield(.finished(.canceled(exitCode: nil)))
+                    continuation.finish()
+                    return
+                }
 
                 if let preflightFailure = RipPreflightCheck(
                     configuration: configuration,
@@ -67,15 +76,12 @@ struct RipEngine: Sendable {
 
                 continuation.yield(.encodingStarted(request.input))
 
-                var exitCode: Int32 = -1
+                var exitCode: Int32?
                 for await event in handBrakeRunner.events(
                     executablePath: configuration.handBrakeCLIPath,
-                    arguments: plan.arguments
+                    arguments: plan.arguments,
+                    stopRequest: stopRequest
                 ) {
-                    if Task.isCancelled {
-                        break
-                    }
-
                     switch event {
                     case .output(let output):
                         let toolOutput = RipToolOutput(handBrakeOutput: output)
@@ -88,18 +94,14 @@ struct RipEngine: Sendable {
                     }
                 }
 
-                if Task.isCancelled {
+                if stopRequest.isRequested {
                     continuation.yield(.finished(.canceled(exitCode: exitCode)))
                     continuation.finish()
                     return
                 }
 
-                continuation.yield(.finished(result(for: exitCode, outputURL: request.outputURL)))
+                continuation.yield(.finished(result(for: exitCode ?? -1, outputURL: request.outputURL)))
                 continuation.finish()
-            }
-
-            continuation.onTermination = { _ in
-                task.cancel()
             }
         }
     }
