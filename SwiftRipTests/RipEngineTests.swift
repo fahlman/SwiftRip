@@ -19,7 +19,7 @@ struct RipEngineTests {
             fileManager: .default,
             handBrakeRunner: RipTestSupport.StubHandBrakeRunner(
                 exitCode: 0,
-                outputURLToCreate: testEnvironment.outputURL
+                writesOutput: true
             )
         )
         let request = RipRequest(

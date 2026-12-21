@@ -60,7 +60,7 @@ struct RipViewModelPreflightTests {
 
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, outputURLToCreate: nil)
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: false)
         )
 
         await viewModel.startRip { _ in }
@@ -81,7 +81,7 @@ struct RipViewModelPreflightTests {
 
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, outputURLToCreate: nil)
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: false)
         )
 
         await viewModel.startRip { _ in }
@@ -125,7 +125,7 @@ struct RipViewModelPreflightTests {
         let ripNotifier = RipTestSupport.RecordingRipNotifier()
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, outputURLToCreate: nil),
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: false),
             ripNotifier: ripNotifier
         )
 

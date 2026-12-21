@@ -25,7 +25,7 @@ extension RipTestSupport {
 
     struct StubHandBrakeRunner: HandBrakeRunning {
         let exitCode: Int32
-        let outputURLToCreate: URL?
+        let writesOutput: Bool
 
         nonisolated func events(
             executablePath: String,
@@ -35,8 +35,8 @@ extension RipTestSupport {
             AsyncStream { continuation in
                 continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 100.00 %\n")))
 
-                if let outputURLToCreate {
-                    try? "partial-or-complete output".write(to: outputURLToCreate, atomically: true, encoding: .utf8)
+                if writesOutput, let outputURL = RipTestSupport.outputURL(from: arguments) {
+                    try? "partial-or-complete output".write(to: outputURL, atomically: true, encoding: .utf8)
                 }
 
                 continuation.yield(.ended(.exited(code: exitCode)))
@@ -114,13 +114,19 @@ extension RipTestSupport {
     }
 
     /// Stands in for a HandBrake that is slow to end. Asked to stop, it waits for
-    /// `finishExiting()`, and only then writes its output file and exits.
+    /// `finishExiting()`, and only then writes its output file and exits. Without
+    /// `writesOutput`, it was still scanning the disc and never wrote one.
     @MainActor
     final class SlowToExitHandBrakeRunner: HandBrakeRunning {
         private(set) var runCount = 0
         private(set) var isStopping = false
         private(set) var hasExited = false
+        private let writesOutput: Bool
         private let exitGate = AsyncStream<Void>.makeStream()
+
+        init(writesOutput: Bool = true) {
+            self.writesOutput = writesOutput
+        }
 
         func finishExiting() {
             exitGate.continuation.finish()
@@ -139,7 +145,7 @@ extension RipTestSupport {
                     isStopping = true
                     for await _ in exitGate.stream {}
 
-                    if let outputURL = RipTestSupport.outputURL(from: arguments) {
+                    if writesOutput, let outputURL = RipTestSupport.outputURL(from: arguments) {
                         try? "late output".write(to: outputURL, atomically: true, encoding: .utf8)
                     }
                     hasExited = true
@@ -150,15 +156,17 @@ extension RipTestSupport {
         }
     }
 
-    /// Stands in for a HandBrake that has written its output and exited by
+    /// Stands in for a HandBrake that has written any output and exited by
     /// itself, but whose end is only reported after a stop is requested.
     @MainActor
     final class ExitedBeforeStopHandBrakeRunner: HandBrakeRunning {
         private(set) var hasExited = false
         private let exitCode: Int32
+        private let writesOutput: Bool
 
-        init(exitCode: Int32) {
+        init(exitCode: Int32, writesOutput: Bool = true) {
             self.exitCode = exitCode
+            self.writesOutput = writesOutput
         }
 
         nonisolated func events(
@@ -168,7 +176,7 @@ extension RipTestSupport {
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
                 Task { @MainActor in
-                    if let outputURL = RipTestSupport.outputURL(from: arguments) {
+                    if writesOutput, let outputURL = RipTestSupport.outputURL(from: arguments) {
                         try? "finished output".write(to: outputURL, atomically: true, encoding: .utf8)
                     }
                     hasExited = true
@@ -181,8 +189,7 @@ extension RipTestSupport {
         }
     }
 
-    /// Stands in for a HandBrake that is stopped before it launches, while
-    /// something else writes a file where its output would have gone.
+    /// Stands in for a HandBrake that is stopped before it launches.
     struct NeverLaunchedHandBrakeRunner: HandBrakeRunning {
         nonisolated func events(
             executablePath: String,
@@ -192,10 +199,6 @@ extension RipTestSupport {
             AsyncStream { continuation in
                 Task {
                     await stopRequest.waitForRequest()
-                    if let outputURL = RipTestSupport.outputURL(from: arguments) {
-                        try? "another app's file".write(to: outputURL, atomically: true, encoding: .utf8)
-                    }
-
                     continuation.yield(.ended(.stoppedBeforeLaunch))
                     continuation.finish()
                 }

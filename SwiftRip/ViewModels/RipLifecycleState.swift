@@ -99,6 +99,11 @@ struct RipLifecycleState: Sendable {
         }
     }
 
+    /// Where the movie's file is now, which isn't at its own name during a rip.
+    var outputFileURL: URL? {
+        activeRip?.workingFile.url ?? outputURL
+    }
+
     var statusMessage: String {
         switch phase {
         case let .idle(statusMessage),

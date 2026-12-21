@@ -89,6 +89,7 @@ struct RipLifecycleStateTests {
         RipSession(
             input: dvd,
             outputURL: outputURL,
+            workingFile: RipWorkingFile(for: outputURL),
             arguments: [],
             logDirectoryURL: FileManager.default.temporaryDirectory,
             executablePath: "/tmp/HandBrakeCLI",

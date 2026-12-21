@@ -294,13 +294,12 @@ final class RipCoordinator {
         )
 
         for await event in ripEngine.events(for: request, stopRequest: stopRequest) {
-            await handleRipEngineEvent(event, outputURL: resolvedOutputURL, revealOutput: revealOutput)
+            await handleRipEngineEvent(event, revealOutput: revealOutput)
         }
     }
 
     private func handleRipEngineEvent(
         _ event: RipEngineEvent,
-        outputURL: URL,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch event {
@@ -320,7 +319,7 @@ final class RipCoordinator {
                 ))
             }
         case .finished(let result):
-            await finishRip(result, outputURL: outputURL, revealOutput: revealOutput)
+            await finishRip(result, revealOutput: revealOutput)
         }
     }
 
@@ -357,19 +356,18 @@ final class RipCoordinator {
 
     private func finishRip(
         _ result: RipResult,
-        outputURL: URL,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch result {
-        case .completed(let exitCode):
+        case let .completed(exitCode, outputURL):
             await finishRipWithOutputPreserved(
                 outputURL: outputURL,
                 exitCode: exitCode,
                 outcome: .completed(revealOutput: revealOutput)
             )
-        case .failed(let exitCode):
+        case let .failed(exitCode, outputURL):
             await finishRipWithOutputPreserved(outputURL: outputURL, exitCode: exitCode, outcome: .failed)
-        case let .outputValidationFailed(exitCode, message):
+        case let .outputValidationFailed(exitCode, outputURL, message):
             await finishRipWithOutputPreserved(
                 outputURL: outputURL,
                 exitCode: exitCode,
@@ -387,6 +385,7 @@ final class RipCoordinator {
         exitCode: Int32,
         outcome: RipFinishOutcome
     ) async {
+        updateState { $0.mutateActiveRip { $0.outputURL = outputURL } }
         await appendOutputPreservationLog(outputURL: outputURL, outcome: outcome)
 
         if case .completed = outcome {
@@ -502,12 +501,11 @@ final class RipCoordinator {
         return environment.fileManager.fileExists(atPath: videoTSURL.path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
-    private func deleteIncompleteOutputFile(at url: URL) async {
-        guard environment.fileManager.fileExists(atPath: url.path) else { return }
-
+    private func deleteIncompleteOutputFile(_ workingFile: RipWorkingFile) async {
         do {
-            try environment.fileManager.removeItem(at: url)
-            _ = await appendActiveLogBlankLine(AppStrings.ripLogDeletedIncompleteOutputFile(url.path))
+            guard try workingFile.delete(fileManager: environment.fileManager) else { return }
+
+            _ = await appendActiveLogBlankLine(AppStrings.ripLogDeletedIncompleteOutputFile(workingFile.url.path))
         } catch {
             _ = await appendActiveLogBlankLine(
                 AppStrings.ripLogCouldNotDeleteIncompleteOutputFile(error.localizedDescription)
@@ -516,7 +514,7 @@ final class RipCoordinator {
     }
 
     /// Cleans up after a stopped rip. Runs once HandBrake has exited, so the file
-    /// it deletes can't come back. Without a launch, no file there is this rip's.
+    /// it deletes can't come back.
     private func finishCanceledRip(exitCode: Int32?) async {
         guard let activeRip = state.activeRip else { return }
 
@@ -526,10 +524,7 @@ final class RipCoordinator {
 
         _ = await appendActiveLogBlankLine(AppStrings.ripLogUserRequestedStop())
 
-        if exitCode != nil {
-            await deleteIncompleteOutputFile(at: activeRip.outputURL)
-        }
-
+        await deleteIncompleteOutputFile(activeRip.workingFile)
         _ = await appendActiveLogBlankLine(AppStrings.ripLogRipStoppedByUser)
         _ = await appendActiveLogOutcome(AppStrings.ripLogOutcomeCanceled)
         encodingStartedAt = nil
