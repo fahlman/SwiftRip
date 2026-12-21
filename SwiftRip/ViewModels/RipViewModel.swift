@@ -134,8 +134,8 @@ final class RipViewModel {
         coordinator.cancelRip()
     }
 
-    func cancelRipForWindowCloseOrAppQuit() {
-        coordinator.cancelRipForWindowCloseOrAppQuit()
+    func stopRipForWindowCloseOrAppQuit() async {
+        await coordinator.stopRipForWindowCloseOrAppQuit()
     }
 
     func ejectCompletedDVD() {

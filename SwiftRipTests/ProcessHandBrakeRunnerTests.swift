@@ -3,6 +3,7 @@
 //  SwiftRipTests
 //
 
+import Foundation
 import Testing
 @testable import SwiftRip
 
@@ -12,13 +13,13 @@ struct ProcessHandBrakeRunnerTests {
     @Test func forwardsStandardOutputAndStandardError() async {
         let runner = ProcessHandBrakeRunner()
 
-        let (result, outputs) = await collect(
+        let (exitCode, outputs) = await collect(
             runner,
             executablePath: "/bin/sh",
             arguments: ["-c", "echo standard-output; echo standard-error >&2"]
         )
 
-        #expect(result.exitCode == 0)
+        #expect(exitCode == 0)
         #expect(outputs.contains { $0.channel == .standardOutput && $0.text.contains("standard-output") })
         #expect(outputs.contains { $0.channel == .standardError && $0.text.contains("standard-error") })
     }
@@ -26,54 +27,82 @@ struct ProcessHandBrakeRunnerTests {
     @Test func forwardsOutputWithoutTrailingNewline() async {
         let runner = ProcessHandBrakeRunner()
 
-        let (result, outputs) = await collect(
+        let (exitCode, outputs) = await collect(
             runner,
             executablePath: "/bin/sh",
             arguments: ["-c", "printf partial-output"]
         )
 
-        #expect(result.exitCode == 0)
+        #expect(exitCode == 0)
         #expect(outputs.map(\.text).joined().contains("partial-output"))
     }
 
     @Test func launchFailureReturnsFailureAndReportsOutput() async {
         let runner = ProcessHandBrakeRunner()
 
-        let (result, outputs) = await collect(
+        let (exitCode, outputs) = await collect(
             runner,
             executablePath: "/missing/HandBrakeCLI",
             arguments: []
         )
 
-        #expect(result.exitCode == -1)
+        #expect(exitCode == -1)
         #expect(outputs.contains { $0.channel == .standardError && $0.text.contains("Failed to launch HandBrakeCLI") })
     }
 
-    @Test func cancellationTerminatesRunningProcess() async {
+    @Test func stopEndsARunningProcessAndReportsItsExit() async {
         let runner = ProcessHandBrakeRunner()
-        let task = Task {
-            await runner.run(
-                executablePath: "/bin/sh",
-                arguments: ["-c", "trap 'exit 42' TERM; while true; do sleep 1; done"]
-            )
+        let stopRequest = RipStopRequest()
+        var exitCode: Int32?
+
+        for await event in runner.events(
+            executablePath: "/bin/sh",
+            arguments: ["-c", "trap 'exit 42' TERM; echo ready; while true; do sleep 0.1; done"],
+            stopRequest: stopRequest
+        ) {
+            switch event {
+            case .output:
+                stopRequest.request()
+            case .terminated(let code):
+                exitCode = code
+            }
         }
 
-        try? await Task.sleep(for: .milliseconds(100))
-        task.cancel()
+        #expect(exitCode == 42)
+    }
 
-        let result = await task.value
-        #expect(result.exitCode != 0)
+    @Test func stopBeforeLaunchRunsNothing() async {
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let stopRequest = RipStopRequest()
+        stopRequest.request()
+
+        let (exitCode, outputs) = await collect(
+            ProcessHandBrakeRunner(),
+            executablePath: "/usr/bin/touch",
+            arguments: [fileURL.path],
+            stopRequest: stopRequest
+        )
+
+        #expect(exitCode == nil)
+        #expect(outputs.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path))
     }
 
     private func collect(
         _ runner: ProcessHandBrakeRunner,
         executablePath: String,
-        arguments: [String]
-    ) async -> (HandBrakeResult, [HandBrakeOutput]) {
-        var exitCode: Int32 = -1
+        arguments: [String],
+        stopRequest: RipStopRequest = RipStopRequest()
+    ) async -> (Int32?, [HandBrakeOutput]) {
+        var exitCode: Int32?
         var outputs: [HandBrakeOutput] = []
 
-        for await event in runner.events(executablePath: executablePath, arguments: arguments) {
+        for await event in runner.events(
+            executablePath: executablePath,
+            arguments: arguments,
+            stopRequest: stopRequest
+        ) {
             switch event {
             case .output(let output):
                 outputs.append(output)
@@ -82,6 +111,6 @@ struct ProcessHandBrakeRunnerTests {
             }
         }
 
-        return (HandBrakeResult(exitCode: exitCode), outputs)
+        return (exitCode, outputs)
     }
 }

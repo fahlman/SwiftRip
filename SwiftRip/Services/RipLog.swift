@@ -83,16 +83,6 @@ struct RipLog: Sendable {
         return append(output)
     }
 
-    func save(using fileManager: FileManager) -> Error? {
-        do {
-            try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            return nil
-        } catch {
-            return error
-        }
-    }
-
     private static var displayFormatter: ISO8601DateFormatter {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

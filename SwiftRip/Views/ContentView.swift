@@ -55,7 +55,9 @@ struct ContentView: View {
         .fileDialogConfirmationLabel(AppStrings.chooseOutputFolderPrompt)
         .fileDialogMessage(outputDirectoryPickerMessage.map(Text.init))
         .onDisappear {
-            viewModel.cancelRipForWindowCloseOrAppQuit()
+            Task {
+                await viewModel.stopRipForWindowCloseOrAppQuit()
+            }
         }
         .onAppear {
             viewModel.refreshDVDs()
@@ -283,17 +285,8 @@ struct ContentView: View {
     }
 
     private func confirmStopRipForInterruption() {
-        let pendingRequest = interruptionCoordinator.pendingRequest
-
-        viewModel.cancelRipForWindowCloseOrAppQuit()
-
-        switch pendingRequest {
-        case .windowClose:
-            interruptionCoordinator.closePendingWindowAfterConfirmation()
-        case .appQuit:
-            interruptionCoordinator.quitAppAfterConfirmation()
-        case nil:
-            interruptionCoordinator.clearPendingRequest()
+        interruptionCoordinator.confirmPendingRequest {
+            await viewModel.stopRipForWindowCloseOrAppQuit()
         }
     }
 
