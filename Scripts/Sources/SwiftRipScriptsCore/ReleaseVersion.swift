@@ -1,3 +1,5 @@
+import Foundation
+
 /// The version, build number and tag of a release an update job is preparing,
 /// read from the project file or requested on the command line.
 public struct ReleaseVersion: Sendable {
@@ -15,7 +17,7 @@ public struct ReleaseVersion: Sendable {
         guard let currentBuild = ProjectFile.setting("CURRENT_PROJECT_VERSION", in: projectText).flatMap({ Int($0) }) else {
             throw ScriptFailure("ERROR: Current project version is not numeric.")
         }
-        let planned = requested.map(DottedVersion.init) ?? next(current)
+        let planned: DottedVersion? = if let requested { DottedVersion(requested) } else { next(current) }
         guard let planned, planned.isAppVersion else {
             throw ScriptFailure.usage("ERROR: Invalid SwiftRip release version: \(requested ?? current.description)")
         }
