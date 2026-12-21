@@ -161,6 +161,7 @@ extension RipTestSupport {
     @MainActor
     final class ExitedBeforeStopHandBrakeRunner: HandBrakeRunning {
         private(set) var hasExited = false
+        private(set) var outputURL: URL?
         private let exitCode: Int32
         private let writesOutput: Bool
 
@@ -176,7 +177,8 @@ extension RipTestSupport {
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
                 Task { @MainActor in
-                    if writesOutput, let outputURL = RipTestSupport.outputURL(from: arguments) {
+                    outputURL = RipTestSupport.outputURL(from: arguments)
+                    if writesOutput, let outputURL {
                         try? "finished output".write(to: outputURL, atomically: true, encoding: .utf8)
                     }
                     hasExited = true

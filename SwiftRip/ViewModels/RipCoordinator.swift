@@ -318,6 +318,8 @@ final class RipCoordinator {
                     remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
                 ))
             }
+        case .movieNotMoved(let errorDescription):
+            _ = await appendActiveLogBlankLine(AppStrings.ripLogCouldNotMoveOutputFile(errorDescription))
         case .finished(let result):
             await finishRip(result, revealOutput: revealOutput)
         }
@@ -516,7 +518,7 @@ final class RipCoordinator {
         _ = await appendActiveLogBlankLine(AppStrings.ripLogUserRequestedStop())
 
         switch cleanup {
-        case .nothingToDelete:
+        case .noMovie:
             updateState { $0.mutateActiveRip { $0.movieURL = nil } }
         case .deletedMovie(let movieURL):
             updateState { $0.mutateActiveRip { $0.movieURL = nil } }

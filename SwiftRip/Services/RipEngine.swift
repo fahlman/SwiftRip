@@ -45,6 +45,7 @@ enum RipEngineEvent: Sendable {
     case encodingStarted(DVDVolume, movieURL: URL)
     case toolOutput(RipToolOutput)
     case progressUpdated(HandBrakeProgressUpdate)
+    case movieNotMoved(errorDescription: String)
     case finished(RipResult)
 }
 
@@ -66,7 +67,7 @@ struct RipEngine: Sendable {
                 continuation.yield(.sessionPrepared(plan))
 
                 if stopRequest.isRequested {
-                    continuation.yield(.finished(.canceled(exitCode: nil, cleanup: .nothingToDelete)))
+                    continuation.yield(.finished(.canceled(exitCode: nil, cleanup: .noMovie)))
                     continuation.finish()
                     return
                 }
@@ -102,7 +103,23 @@ struct RipEngine: Sendable {
                     }
                 }
 
-                continuation.yield(.finished(result(for: outcome, request: request, workingFolder: workingFolder)))
+                switch outcome {
+                case .exited(let exitCode):
+                    let placement = workingFolder.moveMovie(to: request.outputURL)
+                    if case .notMoved(_, let errorDescription) = placement {
+                        continuation.yield(.movieNotMoved(errorDescription: errorDescription))
+                    }
+                    continuation.yield(.finished(result(
+                        forExitCode: exitCode,
+                        movieURL: placement.movieURL,
+                        requestedURL: request.outputURL
+                    )))
+                case .stopped(let exitCode):
+                    continuation.yield(.finished(.canceled(exitCode: exitCode, cleanup: workingFolder.deleteMovie())))
+                case .stoppedBeforeLaunch:
+                    workingFolder.deleteIfEmpty()
+                    continuation.yield(.finished(.canceled(exitCode: nil, cleanup: .noMovie)))
+                }
                 continuation.finish()
             }
         }
@@ -142,29 +159,7 @@ struct RipEngine: Sendable {
         }
     }
 
-    private func result(
-        for outcome: HandBrakeOutcome,
-        request: RipRequest,
-        workingFolder: RipWorkingFolder
-    ) -> RipResult {
-        switch outcome {
-        case .exited(let code):
-            return result(forExitCode: code, request: request, workingFolder: workingFolder)
-        case .stopped(let exitCode):
-            return .canceled(exitCode: exitCode, cleanup: workingFolder.delete())
-        case .stoppedBeforeLaunch:
-            workingFolder.deleteIfEmpty()
-            return .canceled(exitCode: nil, cleanup: .nothingToDelete)
-        }
-    }
-
-    private func result(
-        forExitCode exitCode: Int32,
-        request: RipRequest,
-        workingFolder: RipWorkingFolder
-    ) -> RipResult {
-        let movieURL = workingFolder.moveMovie(to: request.outputURL)
-
+    private func result(forExitCode exitCode: Int32, movieURL: URL?, requestedURL: URL) -> RipResult {
         guard exitCode == 0 else {
             return .failed(exitCode: exitCode, movieURL: movieURL)
         }
@@ -173,7 +168,7 @@ struct RipEngine: Sendable {
             return .outputValidationFailed(
                 exitCode: exitCode,
                 movieURL: nil,
-                message: AppStrings.outputFileMissing(request.outputURL.path)
+                message: AppStrings.outputFileMissing(requestedURL.path)
             )
         }
 

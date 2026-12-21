@@ -271,6 +271,10 @@ enum AppStrings {
         String(format: localized("Could not delete incomplete output file: %@"), errorDescription)
     }
 
+    nonisolated static func ripLogCouldNotMoveOutputFile(_ errorDescription: String) -> String {
+        String(format: localized("Could not move output file: %@"), errorDescription)
+    }
+
     nonisolated static func ripLogUserRequestedStop() -> String {
         String(format: localized("%@: User requested stop"), RipConfiguration.appName)
     }

@@ -91,6 +91,7 @@ struct AppStringsTests {
             AppStrings.ripLogCouldNotDeleteIncompleteOutputFile("Denied")
                 == "Could not delete incomplete output file: Denied"
         )
+        #expect(AppStrings.ripLogCouldNotMoveOutputFile("Denied") == "Could not move output file: Denied")
         #expect(AppStrings.ripLogUserRequestedStop() == "SwiftRip: User requested stop")
         #expect(AppStrings.ripLogRipStoppedByUser == "Rip stopped by user.")
     }

@@ -290,6 +290,33 @@ struct RipViewModelCancellationTests {
         #expect(logText.contains("Deleted incomplete output file") == hasWrittenOutput)
     }
 
+    /// The incomplete movie goes, but a file someone put beside it doesn't. Its
+    /// folder stays for that file, and there's no movie left to reveal.
+    @Test func stopDeletesOnlyTheIncompleteMovie() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.SlowToExitHandBrakeRunner()
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+
+        let workingMovieURL = try #require(viewModel.movieURL)
+        let otherURL = workingMovieURL.deletingLastPathComponent().appendingPathComponent("Notes.txt")
+        try "someone's file".write(to: otherURL, atomically: true, encoding: .utf8)
+        viewModel.cancelRip()
+        runner.finishExiting()
+        await ripTask.value
+
+        #expect(try String(contentsOf: otherURL, encoding: .utf8) == "someone's file")
+        #expect(!FileManager.default.fileExists(atPath: workingMovieURL.path))
+        #expect(!viewModel.commandAvailability.canRevealOutput)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains(AppStrings.ripLogDeletedIncompleteOutputFile(workingMovieURL.path)))
+    }
+
     /// A rip that ends by itself keeps its file, under the next free name.
     @Test(arguments: [0, 3] as [Int32])
     func finishedRipDoesNotReplaceAnotherAppsFile(_ exitCode: Int32) async throws {

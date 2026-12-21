@@ -64,6 +64,59 @@ struct RipViewModelFailureTests {
         #expect(!logText.contains("preserved for inspection"))
     }
 
+    /// Not being able to read a file isn't the same as it not being there.
+    @Test(arguments: [0, 3] as [Int32])
+    func anUnreadableMovieIsKept(_ exitCode: Int32) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: exitCode, writesOutput: true),
+            fileManager: RipTestSupport.UnreadableOnceFileManager()
+        )
+        await viewModel.startRip { _ in }
+
+        #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "partial-or-complete output")
+        #expect(testEnvironment.outputPaths == ["Movie.m4v"])
+        #expect(viewModel.primaryAction == .rip)
+        #expect(viewModel.movieURL == testEnvironment.outputURL)
+        #expect(viewModel.commandAvailability.canRevealOutput)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(!logText.contains("no output file was created"))
+    }
+
+    @Test(arguments: [0, 3] as [Int32])
+    func aMovieThatCannotBeMovedIsKeptAndReported(_ exitCode: Int32) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: exitCode)
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { runner.hasExited }
+        let workingMovieURL = try #require(runner.outputURL)
+
+        let rootPath = testEnvironment.rootURL.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: rootPath)
+        viewModel.cancelRip()
+        await ripTask.value
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: rootPath)
+
+        #expect(try String(contentsOf: workingMovieURL, encoding: .utf8) == "finished output")
+        #expect(viewModel.movieURL?.path == workingMovieURL.path)
+        #expect(viewModel.commandAvailability.canRevealOutput)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains(AppStrings.ripLogCouldNotMoveOutputFile("")))
+        #expect(logText.contains(
+            exitCode == 0
+                ? AppStrings.ripLogCompletedOutputProtected(workingMovieURL.path)
+                : AppStrings.ripLogOutputPreserved(workingMovieURL.path)
+        ))
+    }
+
     @Test func failedRipKeepsOutputFileForInspection() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
