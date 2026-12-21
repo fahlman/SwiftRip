@@ -41,16 +41,7 @@ struct RipPreflightCheck {
             return AppStrings.outputDirectoryNotFolder
         }
 
-        let probeURL = directoryURL.appendingPathComponent(".swiftrip-write-test-\(UUID().uuidString)")
-
-        do {
-            try Data().write(to: probeURL, options: .withoutOverwriting)
-            try fileManager.removeItem(at: probeURL)
-            return nil
-        } catch {
-            try? fileManager.removeItem(at: probeURL)
-            return AppStrings.outputDirectoryNotWritable(directoryURL.path, errorDescription: error.localizedDescription)
-        }
+        return nil
     }
 }
 

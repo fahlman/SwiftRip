@@ -258,8 +258,8 @@ struct ContentView: View {
     }
 
     private func revealOutput() {
-        guard let outputFileURL = viewModel.outputFileURL else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([outputFileURL])
+        guard let movieURL = viewModel.movieURL else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([movieURL])
     }
 
     private func revealLog() {

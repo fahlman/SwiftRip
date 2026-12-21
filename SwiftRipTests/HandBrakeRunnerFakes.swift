@@ -189,8 +189,11 @@ extension RipTestSupport {
         }
     }
 
-    /// Stands in for a HandBrake that is stopped before it launches.
+    /// Stands in for a HandBrake that is stopped before it launches, so a file
+    /// where it would have written is someone else's.
     struct NeverLaunchedHandBrakeRunner: HandBrakeRunning {
+        let findsAnotherAppsFile: Bool
+
         nonisolated func events(
             executablePath: String,
             arguments: [String],
@@ -199,6 +202,10 @@ extension RipTestSupport {
             AsyncStream { continuation in
                 Task {
                     await stopRequest.waitForRequest()
+                    if findsAnotherAppsFile, let outputURL = RipTestSupport.outputURL(from: arguments) {
+                        try? "another app's file".write(to: outputURL, atomically: true, encoding: .utf8)
+                    }
+
                     continuation.yield(.ended(.stoppedBeforeLaunch))
                     continuation.finish()
                 }
