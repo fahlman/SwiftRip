@@ -53,6 +53,10 @@ final class RipViewModel {
         state.statusMessage
     }
 
+    var failureMessage: String? {
+        state.failureMessage
+    }
+
     var logFileURL: URL? {
         state.logFileURL
     }
