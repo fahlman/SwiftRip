@@ -70,17 +70,16 @@ struct ReleaseZip {
     let options: Options
     let repository: Repository
 
-    /// Builds the ZIP and returns its path.
-    func run() throws -> URL {
+    /// Builds the ZIP and returns its path. With `expectedVersion`, stops
+    /// before signing or notarizing an app of any other version.
+    func run(expectedVersion: String? = nil) throws -> URL {
         let teamID = try require(options.teamID, named: "TEAM_ID")
         let notaryArguments = try notarizationArguments(teamID: teamID)
         let outputDirectory = options.outputDirectory ?? repository.path("dist")
         let workDirectory = environmentValue("SWIFTRIP_RELEASE_WORK_DIR").map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory.appending(path: "swiftrip-release-\(environmentValue("USER") ?? "user")-zip")
 
-        try refuseUnsafePath(workDirectory, label: "release work directory", insideOf: repository.root)
-        try? FileManager.default.removeItem(at: workDirectory)
-        try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
+        try createEmptyWorkDirectory(workDirectory, label: "release work directory", outsideOf: repository.root)
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
 
         say("SwiftRip ZIP release")
@@ -108,6 +107,9 @@ struct ReleaseZip {
         try Tool.run("/usr/bin/xattr", ["-cr", app.path])
 
         let info = try appInfo(app)
+        if let expectedVersion, info.version != expectedVersion {
+            throw ScriptFailure("ERROR: The app is version \(info.version), not the \(expectedVersion) being released.")
+        }
         let zip = outputDirectory.appending(path: "\(Self.appName)-\(info.version).zip")
         let notaryZip = workDirectory.appending(path: "\(Self.appName)-\(info.version)-notary.zip")
         let manifest = outputDirectory.appending(path: "\(Self.appName)-\(info.version)-manifest.json")
@@ -121,8 +123,8 @@ struct ReleaseZip {
         }
         try verify(app, bundleIdentifier: info.bundleIdentifier)
 
-        try? FileManager.default.removeItem(at: zip)
-        try? FileManager.default.removeItem(at: notaryZip)
+        try removeIfPresent(zip)
+        try removeIfPresent(notaryZip)
 
         say()
         say("Creating notarization ZIP...")
@@ -296,10 +298,7 @@ struct ReleaseZip {
             let current = sparkle.appending(path: "Versions/Current")
             // SwiftRip has the network client entitlement, so it doesn't ship
             // Sparkle's downloader service, which is for sandboxed apps without it.
-            let downloader = current.appending(path: "XPCServices/Downloader.xpc")
-            if (try? FileManager.default.attributesOfItem(atPath: downloader.path)) != nil {
-                try FileManager.default.removeItem(at: downloader)
-            }
+            try removeIfPresent(current.appending(path: "XPCServices/Downloader.xpc"))
             let installer = current.appending(path: "XPCServices/Installer.xpc")
             if installer.isDirectory { try codesign(installer) }
             let autoupdate = current.appending(path: "Autoupdate")

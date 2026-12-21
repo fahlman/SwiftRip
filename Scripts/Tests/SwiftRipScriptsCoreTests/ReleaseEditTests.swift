@@ -283,4 +283,113 @@ struct ReleaseCheckTests {
         }
         #expect((try? refuseUnsafePath(URL(fileURLWithPath: "/tmp/swiftrip-work"), label: "work", insideOf: root)) != nil)
     }
+
+    /// A link into the checkout must be refused even when the folder named
+    /// after it doesn't exist yet.
+    @Test func refusesWorkDirectoriesReachedThroughALink() throws {
+        let checkout = try TemporaryDirectory(prefix: "checkout")
+        let elsewhere = try TemporaryDirectory(prefix: "elsewhere")
+        let link = elsewhere.url.appending(path: "link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: checkout.url)
+        #expect(throws: ScriptFailure.self) {
+            try refuseUnsafePath(link.appending(path: "new/work"), label: "work", insideOf: checkout.url)
+        }
+        try refuseUnsafePath(elsewhere.url.appending(path: "new/work"), label: "work", insideOf: checkout.url)
+    }
+
+    @Test func workDirectoriesStartEmpty() throws {
+        let checkout = try TemporaryDirectory(prefix: "checkout")
+        let parent = try TemporaryDirectory(prefix: "work")
+        let work = parent.url.appending(path: "release")
+        try createEmptyWorkDirectory(work, label: "work", outsideOf: checkout.url)
+        try Data().write(to: work.appending(path: "stale"))
+        try createEmptyWorkDirectory(work, label: "work", outsideOf: checkout.url)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: work.path).isEmpty)
+    }
+
+    /// Option values can be passwords or tokens, so a failure never shows them.
+    @Test func failuresDoNotShowOptionValues() {
+        #expect(throws: ScriptFailure("/usr/bin/false notarytool submit failed with exit status 1.")) {
+            try Tool.run("/usr/bin/false", ["notarytool", "submit", "--password", "secret"])
+        }
+        #expect(throws: ScriptFailure("/usr/bin/false failed with exit status 1.")) {
+            try Tool.run("/usr/bin/false", ["-c", "header=secret", "push"])
+        }
+    }
+
+    @Test func gitReadsTheTokenHeaderFromTheEnvironment() throws {
+        let header = try Tool.output(
+            "git", ["config", "--get-urlmatch", "http.extraheader", "https://github.com/fahlman/SwiftRip.git"],
+            environment: gitAuthorization(token: "example")
+        )
+        #expect(header == "AUTHORIZATION: basic eC1hY2Nlc3MtdG9rZW46ZXhhbXBsZQ==\n")
+    }
+}
+
+struct ReleaseVersionTests {
+    let project = "\t\tCURRENT_PROJECT_VERSION = 15;\n\t\tMARKETING_VERSION = 1.8;\n"
+
+    @Test func plansTheNextVersionBuildAndTag() throws {
+        let sparkle = try ReleaseVersion(after: project, requested: nil, next: \.nextSparkleRelease)
+        #expect(sparkle.tag == "v1.9")
+        #expect(sparkle.build == 16)
+        #expect(try ReleaseVersion(after: project, requested: nil, next: \.nextToolsRelease).tag == "v1.8.1")
+        #expect(try ReleaseVersion(after: project, requested: "2.0", next: \.nextToolsRelease).tag == "v2.0")
+    }
+
+    @Test func refusesInvalidVersions() {
+        for requested in ["2", "2.0.0.1", "v2.0", ""] {
+            #expect(throws: ScriptFailure.self) {
+                try ReleaseVersion(after: project, requested: requested, next: \.nextToolsRelease)
+            }
+        }
+        #expect(throws: ScriptFailure.self) {
+            try ReleaseVersion(after: "MARKETING_VERSION = 1.8;", requested: nil, next: \.nextToolsRelease)
+        }
+    }
+}
+
+/// Runs the update jobs' real git steps against a throwaway local remote.
+struct ReleaseTaggingTests {
+    let remote: TemporaryDirectory
+    let checkout: TemporaryDirectory
+    let repository: Repository
+    let release: ReleaseVersion
+
+    init() throws {
+        remote = try TemporaryDirectory(prefix: "remote")
+        checkout = try TemporaryDirectory(prefix: "checkout")
+        repository = Repository(root: checkout.url)
+        release = try ReleaseVersion(after: "MARKETING_VERSION = 1.8;\nCURRENT_PROJECT_VERSION = 15;", requested: nil, next: \.nextSparkleRelease)
+        try Tool.run("git", ["init", "--quiet", "--bare", "--initial-branch=main"], in: remote.url)
+        try repository.git(["init", "--quiet", "--initial-branch=main"])
+        try repository.git(["remote", "add", "origin", remote.url.path])
+    }
+
+    @Test func pushesTheCommitAndItsTag() throws {
+        try repository.requireUnusedTag(release)
+        let file = repository.path("notes.md")
+        try file.writeText("Notes\n")
+        try repository.path("unrelated.md").writeText("Not part of the update\n")
+        try repository.commitAndTag(release, files: [file], message: "Update", author: "Test", branch: "main")
+
+        let commit = try repository.gitOutput(["rev-parse", "HEAD"])
+        #expect(try Tool.output("git", ["rev-parse", "main"], in: remote.url) == commit)
+        #expect(try Tool.output("git", ["rev-parse", "v1.9^{commit}"], in: remote.url) == commit)
+        #expect(try Tool.output("git", ["ls-tree", "--name-only", "v1.9"], in: remote.url) == "notes.md\n")
+
+        #expect(throws: ScriptFailure("ERROR: SwiftRip release tag already exists locally: v1.9")) {
+            try repository.requireUnusedTag(release)
+        }
+        try repository.git(["tag", "-d", "v1.9"])
+        #expect(throws: ScriptFailure("ERROR: SwiftRip release tag already exists remotely: v1.9")) {
+            try repository.requireUnusedTag(release)
+        }
+    }
+
+    /// An unreachable remote isn't proof that the tag is free.
+    @Test func failsWhenTheRemoteCannotBeRead() throws {
+        try repository.git(["remote", "set-url", "origin", remote.url.appending(path: "missing").path])
+        #expect(throws: ScriptFailure.self) { try repository.requireUnusedTag(release) }
+    }
 }

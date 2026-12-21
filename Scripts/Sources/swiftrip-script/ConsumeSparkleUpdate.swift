@@ -99,29 +99,11 @@ struct ConsumeSparkleUpdate {
         }
 
         var projectText = try repository.projectFile.readText()
-        guard let marketing = ProjectFile.setting("MARKETING_VERSION", in: projectText).flatMap(DottedVersion.init) else {
-            throw ScriptFailure("ERROR: Could not read MARKETING_VERSION.")
-        }
-        let releaseVersion: DottedVersion
-        if let given = options.releaseVersion {
-            guard let parsed = DottedVersion(given) else {
-                throw ScriptFailure.usage("ERROR: Invalid SwiftRip release version: \(given)")
-            }
-            releaseVersion = parsed
-        } else {
-            releaseVersion = marketing.nextSparkleRelease
-        }
-        guard releaseVersion.isAppVersion else {
-            throw ScriptFailure.usage("ERROR: Invalid SwiftRip release version: \(releaseVersion)")
-        }
-        guard let currentBuild = ProjectFile.setting("CURRENT_PROJECT_VERSION", in: projectText).flatMap({ Int($0) }) else {
-            throw ScriptFailure("ERROR: Current project version is not numeric.")
-        }
-        let nextBuild = currentBuild + 1
-        let releaseTag = "v\(releaseVersion)"
-
-        if Tool.succeeds("git", ["-C", repository.root.path, "ls-remote", "--exit-code", "--tags", "origin", "refs/tags/\(releaseTag)"]) {
-            throw ScriptFailure("ERROR: SwiftRip release tag already exists remotely: \(releaseTag)")
+        let release = try ReleaseVersion(after: projectText, requested: options.releaseVersion, next: \.nextSparkleRelease)
+        try repository.requireUnusedTag(release)
+        let notes = repository.releaseNotesDirectory.appending(path: "\(release.tag).md")
+        if notes.exists {
+            throw ScriptFailure("ERROR: Release notes already exist: \(notes.path)")
         }
 
         let resolved = try PackageResolved.settingSparklePin(
@@ -136,16 +118,12 @@ struct ConsumeSparkleUpdate {
             projectText = try ProjectFile.settingSparkleMinimumVersion(version, in: projectText)
             say("Updated the Sparkle package requirement for major version \(version.components[0]).")
         }
-        projectText = try ProjectFile.settingVersions(marketing: releaseVersion, project: nextBuild, in: projectText)
+        projectText = try ProjectFile.settingVersions(marketing: release.version, project: release.build, in: projectText)
         try repository.projectFile.writeText(projectText)
 
-        let notes = repository.releaseNotesDirectory.appending(path: "\(releaseTag).md")
-        if notes.exists {
-            throw ScriptFailure("ERROR: Release notes already exist: \(notes.path)")
-        }
         try FileManager.default.createDirectory(at: repository.releaseNotesDirectory, withIntermediateDirectories: true)
         try notes.writeText(ReleaseNotes.sparkleUpdate(
-            appVersion: releaseVersion, sparkleVersion: versionText, sparkleTag: sparkleTag, sparkleCommit: commit, build: nextBuild
+            appVersion: release.version, sparkleVersion: versionText, sparkleTag: sparkleTag, sparkleCommit: commit, build: release.build
         ))
 
         // Refresh the bundled notice before validation and tests, so a dry run
@@ -169,19 +147,14 @@ struct ConsumeSparkleUpdate {
             return
         }
 
-        try repository.git(["add",
-            "SwiftRip.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
-            "SwiftRip.xcodeproj/project.pbxproj",
-            repository.sparkleLicense.path,
-            notes.path])
-        try repository.git(["config", "user.name", "SwiftRip Sparkle release automation"])
-        try repository.git(["config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
-        try repository.git(["commit", "-m", "Update Sparkle to \(versionText)"])
-        try repository.git(["push", "origin", "HEAD:\(targetBranch)"])
-        try repository.git(["tag", "-a", releaseTag, "-m", "SwiftRip \(releaseVersion)"])
-        try repository.git(["push", "origin", releaseTag])
-
-        say("SwiftRip Sparkle update committed and release tag pushed: \(releaseTag)")
+        try repository.commitAndTag(
+            release,
+            files: [repository.packageResolved, repository.projectFile, repository.sparkleLicense, notes],
+            message: "Update Sparkle to \(versionText)",
+            author: "SwiftRip Sparkle release automation",
+            branch: targetBranch
+        )
+        say("SwiftRip Sparkle update committed and release tag pushed: \(release.tag)")
     }
 
     private func githubHeaders() -> [String: String] {

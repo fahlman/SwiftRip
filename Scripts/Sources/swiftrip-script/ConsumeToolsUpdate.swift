@@ -107,54 +107,30 @@ struct ConsumeToolsUpdate {
         offer = try ProvenanceDocuments.settingToolsRevision(update.toolsRevision, repository: options.toolsRepository, in: offer)
 
         var projectText = try repository.projectFile.readText()
-        guard let marketing = ProjectFile.setting("MARKETING_VERSION", in: projectText).flatMap(DottedVersion.init) else {
-            throw ScriptFailure("ERROR: Could not read MARKETING_VERSION.")
-        }
-        let releaseVersion: DottedVersion
-        if let given = options.releaseVersion {
-            guard let parsed = DottedVersion(given), parsed.isAppVersion else {
-                throw ScriptFailure.usage("ERROR: Invalid SwiftRip release version: \(given)")
-            }
-            releaseVersion = parsed
-        } else {
-            releaseVersion = marketing.nextToolsRelease
-        }
-        guard let currentBuild = ProjectFile.setting("CURRENT_PROJECT_VERSION", in: projectText).flatMap({ Int($0) }) else {
-            throw ScriptFailure("ERROR: Current project version is not numeric.")
-        }
-        projectText = try ProjectFile.settingVersions(marketing: releaseVersion, project: currentBuild + 1, in: projectText)
+        let release = try ReleaseVersion(after: projectText, requested: options.releaseVersion, next: \.nextToolsRelease)
+        try repository.requireUnusedTag(release)
+        projectText = try ProjectFile.settingVersions(marketing: release.version, project: release.build, in: projectText)
 
         try manifest.write(to: repository.toolsManifest)
         try repository.thirdPartyNotices.writeText(notices)
         try repository.sourceOffer.writeText(offer)
         try repository.projectFile.writeText(projectText)
 
-        let releaseTag = "v\(releaseVersion)"
-        let notes = repository.releaseNotesDirectory.appending(path: "\(releaseTag).md")
+        let notes = repository.releaseNotesDirectory.appending(path: "\(release.tag).md")
         try FileManager.default.createDirectory(at: repository.releaseNotesDirectory, withIntermediateDirectories: true)
-        try notes.writeText(ReleaseNotes.toolsUpdate(appVersion: releaseVersion, update))
+        try notes.writeText(ReleaseNotes.toolsUpdate(appVersion: release.version, update))
 
         say("Validating SwiftRip update before committing...")
         try RepositoryValidation.run(repository)
 
-        if Tool.succeeds("git", ["-C", repository.root.path, "rev-parse", "--verify", "refs/tags/\(releaseTag)"]) {
-            throw ScriptFailure("ERROR: SwiftRip release tag already exists: \(releaseTag)")
-        }
-
-        try repository.git(["add",
-            "SwiftRip-Tools/Manifest/swiftrip-tools.json",
-            "SwiftRip.xcodeproj/project.pbxproj",
-            "THIRD_PARTY_NOTICES.md",
-            "SOURCE_OFFER.md",
-            notes.path])
-        try repository.git(["config", "user.name", "SwiftRip release automation"])
-        try repository.git(["config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
-        try repository.git(["commit", "-m", "Update bundled tools to HandBrake \(update.handBrakeVersion) and libdvdcss \(update.libdvdcssVersion)"])
-        try repository.git(["push", "origin", "HEAD:\(targetBranch)"])
-        try repository.git(["tag", "-a", releaseTag, "-m", "SwiftRip \(releaseVersion)"])
-        try repository.git(["push", "origin", releaseTag])
-
-        say("SwiftRip update committed and release tag pushed: \(releaseTag)")
+        try repository.commitAndTag(
+            release,
+            files: [repository.toolsManifest, repository.projectFile, repository.thirdPartyNotices, repository.sourceOffer, notes],
+            message: "Update bundled tools to HandBrake \(update.handBrakeVersion) and libdvdcss \(update.libdvdcssVersion)",
+            author: "SwiftRip release automation",
+            branch: targetBranch
+        )
+        say("SwiftRip update committed and release tag pushed: \(release.tag)")
     }
 
     private func packageVersion(in manifest: Data, name: String) throws -> String {

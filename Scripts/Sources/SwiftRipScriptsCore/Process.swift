@@ -136,9 +136,22 @@ public enum Tool {
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 
+    /// Names a failed command without its options, whose values can be
+    /// passwords or tokens: `xcrun notarytool submit`, never what follows.
     private static func display(_ executable: String, _ arguments: [String]) -> String {
-        ([executable] + arguments.prefix(3)).joined(separator: " ") + (arguments.count > 3 ? " …" : "")
+        ([executable] + arguments.prefix { !$0.hasPrefix("-") }.prefix(3)).joined(separator: " ")
     }
+}
+
+/// Environment that gives git a GitHub token as an HTTP header, so the token
+/// never lands in a remote URL, an argument list or a log.
+public func gitAuthorization(token: String) -> [String: String] {
+    let credentials = Data("x-access-token:\(token)".utf8).base64EncodedString()
+    return [
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+        "GIT_CONFIG_VALUE_0": "AUTHORIZATION: basic \(credentials)"
+    ]
 }
 
 /// Reads a script's command-line options in order.

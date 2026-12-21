@@ -106,7 +106,7 @@ struct ReleaseSparkle {
         zipOptions.outputDirectory = outputDirectory
         zipOptions.skipNotarization = options.skipNotarization
         zipOptions.notaryProfile = options.notaryProfile
-        let zip = try ReleaseZip(options: zipOptions, repository: repository).run()
+        let zip = try ReleaseZip(options: zipOptions, repository: repository).run(expectedVersion: version)
 
         let generateAppcast = options.generateAppcast ?? findGenerateAppcast()
         guard let generateAppcast, FileManager.default.isExecutableFile(atPath: generateAppcast.path) else {
@@ -118,8 +118,7 @@ struct ReleaseSparkle {
 
         try createOrUpdateRelease(tag: tag, title: title, version: version, assets: [zip])
 
-        try refuseUnsafePath(appcastWorkDirectory, label: "appcast work directory", insideOf: repository.root)
-        try? FileManager.default.removeItem(at: appcastWorkDirectory)
+        try createEmptyWorkDirectory(appcastWorkDirectory, label: "appcast work directory", outsideOf: repository.root)
         let appcastInput = appcastWorkDirectory.appending(path: "release")
         try FileManager.default.createDirectory(at: appcastInput, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: zip, to: appcastInput.appending(path: zip.lastPathComponent))
@@ -197,24 +196,18 @@ struct ReleaseSparkle {
         try Tool.run("gh", arguments)
     }
 
-    /// Git with the token as an HTTP header, so it never lands in a remote URL.
-    private func authenticatedGit(_ arguments: [String]) throws {
-        var prefix: [String] = []
-        if let githubToken {
-            let authorization = Data("x-access-token:\(githubToken)".utf8).base64EncodedString()
-            prefix = ["-c", "http.https://github.com/.extraheader=AUTHORIZATION: basic \(authorization)"]
-        }
-        try Tool.run("git", prefix + arguments)
+    private func authenticatedGit(_ arguments: [String], in directory: URL? = nil) throws {
+        try Tool.run("git", arguments, environment: githubToken.map(gitAuthorization) ?? [:], in: directory)
     }
 
     private func publishAppcast(_ appcast: URL, version: String) throws {
         let pages = options.pagesWorktree
         try refuseUnsafePath(pages, label: "GitHub Pages worktree", insideOf: repository.root)
         if pages.appending(path: ".git").exists {
-            try authenticatedGit(["-C", pages.path, "checkout", "gh-pages"])
-            try authenticatedGit(["-C", pages.path, "pull", "--ff-only", "origin", "gh-pages"])
+            try authenticatedGit(["checkout", "gh-pages"], in: pages)
+            try authenticatedGit(["pull", "--ff-only", "origin", "gh-pages"], in: pages)
         } else {
-            try? FileManager.default.removeItem(at: pages)
+            try removeIfPresent(pages)
             let origin = githubToken != nil
                 ? "https://github.com/\(ownerRepository).git"
                 : try repository.gitOutput(["remote", "get-url", "origin"]).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -225,23 +218,23 @@ struct ReleaseSparkle {
             }
         }
 
-        FileManager.default.createFile(atPath: pages.appending(path: ".nojekyll").path, contents: Data())
+        try Data().write(to: pages.appending(path: ".nojekyll"))
         for name in ["appcast.xml", "appcast-arm64.xml"] {
             // appcast-arm64.xml serves released builds whose SUFeedURL still
             // names the architecture-specific feed; new builds use appcast.xml.
             let destination = pages.appending(path: name)
-            try? FileManager.default.removeItem(at: destination)
+            try removeIfPresent(destination)
             try FileManager.default.copyItem(at: appcast, to: destination)
         }
 
-        try authenticatedGit(["-C", pages.path, "add", ".nojekyll", "appcast.xml", "appcast-arm64.xml"])
-        if Tool.succeeds("git", ["-C", pages.path, "diff", "--cached", "--quiet"]) {
+        try authenticatedGit(["add", ".nojekyll", "appcast.xml", "appcast-arm64.xml"], in: pages)
+        if Tool.succeeds("git", ["diff", "--cached", "--quiet"], in: pages) {
             say("GitHub Pages appcasts are already current.")
             return
         }
-        try authenticatedGit(["-C", pages.path, "config", "user.name", environmentValue("GIT_AUTHOR_NAME") ?? "SwiftRip Release Automation"])
-        try authenticatedGit(["-C", pages.path, "config", "user.email", environmentValue("GIT_AUTHOR_EMAIL") ?? "actions@users.noreply.github.com"])
-        try authenticatedGit(["-C", pages.path, "commit", "-m", "Publish Sparkle appcasts for \(version)"])
-        try authenticatedGit(["-C", pages.path, "push", "origin", "gh-pages"])
+        try authenticatedGit(["config", "user.name", environmentValue("GIT_AUTHOR_NAME") ?? "SwiftRip Release Automation"], in: pages)
+        try authenticatedGit(["config", "user.email", environmentValue("GIT_AUTHOR_EMAIL") ?? "actions@users.noreply.github.com"], in: pages)
+        try authenticatedGit(["commit", "-m", "Publish Sparkle appcasts for \(version)"], in: pages)
+        try authenticatedGit(["push", "origin", "gh-pages"], in: pages)
     }
 }

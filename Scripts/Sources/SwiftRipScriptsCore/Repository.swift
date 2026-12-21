@@ -40,11 +40,11 @@ public struct Repository: Sendable {
 
     /// Runs git in this checkout.
     public func git(_ arguments: [String], environment: [String: String] = [:]) throws {
-        try Tool.run("git", ["-C", root.path] + arguments, environment: environment)
+        try Tool.run("git", arguments, environment: environment, in: root)
     }
 
     public func gitOutput(_ arguments: [String]) throws -> String {
-        try Tool.output("git", ["-C", root.path] + arguments)
+        try Tool.output("git", arguments, in: root)
     }
 }
 
@@ -73,20 +73,52 @@ public extension URL {
     }
 }
 
+/// Creates an empty work directory, replacing what an earlier run left there.
+/// Refuses unsafe places, and fails if the old contents can't be removed, so a
+/// release never picks up stale files.
+public func createEmptyWorkDirectory(_ url: URL, label: String, outsideOf protectedRoot: URL) throws {
+    try refuseUnsafePath(url, label: label, insideOf: protectedRoot)
+    try removeIfPresent(url)
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+}
+
+/// Removes a file or folder, failing only if it's there and can't be removed.
+public func removeIfPresent(_ url: URL) throws {
+    do {
+        try FileManager.default.removeItem(at: url)
+    } catch CocoaError.fileNoSuchFile {
+        return
+    } catch {
+        throw ScriptFailure("ERROR: Could not remove \(url.path): \(error.localizedDescription)")
+    }
+}
+
 /// Refuses work directories that would be dangerous to empty: `/`, the home
 /// folder, or anything inside the checkout.
 public func refuseUnsafePath(_ url: URL, label: String, insideOf protectedRoot: URL? = nil) throws {
-    let path = url.standardizedFileURL.resolvingSymlinksInPath().path
-    let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path
+    let path = canonicalPath(url)
+    let home = canonicalPath(FileManager.default.homeDirectoryForCurrentUser)
     if path == "/" || path == home {
         throw ScriptFailure("ERROR: Refusing to use unsafe \(label): \(path)")
     }
     if let protectedRoot {
-        let root = protectedRoot.standardizedFileURL.resolvingSymlinksInPath().path
+        let root = canonicalPath(protectedRoot)
         if path == root || path.hasPrefix(root + "/") {
             throw ScriptFailure("ERROR: Refusing to use unsafe \(label): \(path)")
         }
     }
+}
+
+/// The path with symbolic links resolved, including those above a last part
+/// that doesn't exist yet, which `resolvingSymlinksInPath` leaves alone.
+private func canonicalPath(_ url: URL) -> String {
+    var existing = url.standardizedFileURL
+    var missing: [String] = []
+    while !existing.exists, existing.path != "/" {
+        missing.insert(existing.lastPathComponent, at: 0)
+        existing.deleteLastPathComponent()
+    }
+    return missing.reduce(existing.resolvingSymlinksInPath()) { $0.appending(path: $1) }.path
 }
 
 /// A new empty temporary directory, removed when the value is released.
