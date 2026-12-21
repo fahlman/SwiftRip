@@ -213,7 +213,7 @@ struct RipViewModelCancellationTests {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
-        let runner = RipTestSupport.SlowToDeliverHandBrakeRunner(exitCode: exitCode)
+        let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: exitCode)
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
         let ripTask = Task {
             await viewModel.startRip { _ in }
@@ -222,7 +222,6 @@ struct RipViewModelCancellationTests {
         #expect(viewModel.commandAvailability.canStop)
 
         viewModel.cancelRip()
-        runner.finishDelivery()
         await ripTask.value
 
         #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "finished output")
