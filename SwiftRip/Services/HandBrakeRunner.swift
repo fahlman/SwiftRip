@@ -19,12 +19,14 @@ struct HandBrakeOutput: Sendable {
 /// How a HandBrake run ended. It's settled when the process exits, so a stop
 /// that comes while the last output is still being read changes nothing.
 nonisolated enum HandBrakeOutcome: Equatable, Sendable {
-    /// It ended by itself, or couldn't be launched.
+    /// It ended by itself.
     case exited(code: Int32)
     /// A stop ended it while it was running.
     case stopped(exitCode: Int32)
     /// A stop came first, so it never launched and wrote nothing.
     case stoppedBeforeLaunch
+    /// It couldn't be launched, so it wrote nothing.
+    case launchFailed
 }
 
 enum HandBrakeEvent: Sendable {
@@ -152,7 +154,7 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
                     channel: .standardError,
                     text: "\(AppStrings.handBrakeLaunchFailed(error.localizedDescription))\n"
                 )))
-                processContinuation.resume(returning: .exited(code: -1))
+                processContinuation.resume(returning: .launchFailed)
             }
         }
     }

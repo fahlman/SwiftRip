@@ -38,6 +38,7 @@ struct RipLog: Sendable {
         )
     }
 
+    /// A name no log has yet, even if the last one began in the same second.
     static func makeFileURL(for dvd: DVDVolume, in directoryURL: URL) -> URL {
         let formatter = DateFormatter()
         formatter.dateFormat = timestampFormat
@@ -48,7 +49,8 @@ struct RipLog: Sendable {
             .joined(separator: "-")
 
         let fileName = "\(safeName.isEmpty ? AppStrings.ripLogFallbackDVDName : safeName)-\(formatter.string(from: Date())).log"
-        return directoryURL.appendingPathComponent(fileName)
+        return OutputURLResolver(fileManager: .default)
+            .availableURL(for: directoryURL.appendingPathComponent(fileName))
     }
 
     @discardableResult

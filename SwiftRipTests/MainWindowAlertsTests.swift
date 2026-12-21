@@ -15,7 +15,7 @@ struct MainWindowAlertsTests {
 
     @Test(.timeLimit(.minutes(1)))
     func aFailureReplacesTheStopQuestion() async {
-        let host = AlertHost()
+        let host = await AlertHost.make()
         defer { host.close() }
 
         host.interruptionCoordinator.updateRipActivity(true)
@@ -41,7 +41,7 @@ struct MainWindowAlertsTests {
 
     @Test(.timeLimit(.minutes(1)))
     func eachFailedAttemptIsShownOnce() async {
-        let host = AlertHost()
+        let host = await AlertHost.make()
         defer { host.close() }
 
         await host.alerts.showRipFailure("First.") { true }
@@ -62,7 +62,7 @@ struct MainWindowAlertsTests {
 
     @Test(.timeLimit(.minutes(1)))
     func aFailureTheUserHasMovedOnFromIsNotShown() async {
-        let host = AlertHost()
+        let host = await AlertHost.make()
         defer { host.close() }
 
         host.interruptionCoordinator.updateRipActivity(true)
@@ -100,7 +100,17 @@ private final class AlertHost: NSObject {
     private let window: NSWindow
     private let sheetEvents = AsyncStream<SheetEvent>.makeStream()
 
-    override init() {
+    /// Returns once the window is up and its alerts know which one it is, as they do
+    /// long before a rip can fail.
+    static func make() async -> AlertHost {
+        let host = AlertHost()
+        while host.interruptionCoordinator.window == nil, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return host
+    }
+
+    private override init() {
         let quits = Quits()
         self.quits = quits
         interruptionCoordinator = RipInterruptionCoordinator { quits.count += 1 }

@@ -161,6 +161,7 @@ extension RipTestSupport {
     @MainActor
     final class ExitedBeforeStopHandBrakeRunner: HandBrakeRunning {
         private(set) var hasExited = false
+        private(set) var outputURL: URL?
         private let exitCode: Int32
         private let writesOutput: Bool
 
@@ -176,7 +177,8 @@ extension RipTestSupport {
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
                 Task { @MainActor in
-                    if writesOutput, let outputURL = RipTestSupport.outputURL(from: arguments) {
+                    outputURL = RipTestSupport.outputURL(from: arguments)
+                    if writesOutput, let outputURL {
                         try? "finished output".write(to: outputURL, atomically: true, encoding: .utf8)
                     }
                     hasExited = true
@@ -189,10 +191,18 @@ extension RipTestSupport {
         }
     }
 
-    /// Stands in for a HandBrake that is stopped before it launches, so a file
-    /// where it would have written is someone else's.
-    struct NeverLaunchedHandBrakeRunner: HandBrakeRunning {
-        let findsAnotherAppsFile: Bool
+    /// Stands in for a HandBrake that never launches, so a file where it would have
+    /// written is someone else's. It says so once a stop is requested.
+    @MainActor
+    final class NeverLaunchedHandBrakeRunner: HandBrakeRunning {
+        private(set) var outputURL: URL?
+        private let outcome: HandBrakeOutcome
+        private let findsAnotherAppsFile: Bool
+
+        init(outcome: HandBrakeOutcome, findsAnotherAppsFile: Bool) {
+            self.outcome = outcome
+            self.findsAnotherAppsFile = findsAnotherAppsFile
+        }
 
         nonisolated func events(
             executablePath: String,
@@ -200,15 +210,38 @@ extension RipTestSupport {
             stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
-                Task {
+                Task { @MainActor in
+                    outputURL = RipTestSupport.outputURL(from: arguments)
                     await stopRequest.waitForRequest()
-                    if findsAnotherAppsFile, let outputURL = RipTestSupport.outputURL(from: arguments) {
+                    if findsAnotherAppsFile, let outputURL {
                         try? "another app's file".write(to: outputURL, atomically: true, encoding: .utf8)
                     }
 
-                    continuation.yield(.ended(.stoppedBeforeLaunch))
+                    continuation.yield(.ended(outcome))
                     continuation.finish()
                 }
+            }
+        }
+    }
+
+    /// Notes whether the app counted the rip as active when HandBrake was about to
+    /// launch.
+    @MainActor
+    final class LaunchObservingHandBrakeRunner: HandBrakeRunning {
+        weak var viewModel: RipViewModel?
+        private(set) var wasRipActiveAtLaunch: Bool?
+
+        nonisolated func events(
+            executablePath: String,
+            arguments: [String],
+            stopRequest: RipStopRequest
+        ) -> AsyncStream<HandBrakeEvent> {
+            MainActor.assumeIsolated {
+                wasRipActiveAtLaunch = viewModel?.isEncoding
+            }
+            return AsyncStream { continuation in
+                continuation.yield(.ended(.exited(code: 0)))
+                continuation.finish()
             }
         }
     }
