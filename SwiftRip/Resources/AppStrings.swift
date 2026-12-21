@@ -17,7 +17,7 @@ enum AppStrings {
     nonisolated static let noValidDVDTitle = localized("No valid DVD")
     nonisolated static let invalidDVDSelectionTitle = localized("Not a Video DVD")
     nonisolated static let ripCompleteNotificationTitle = localized("Rip Complete")
-    nonisolated static let ripFailedNotificationTitle = localized("Rip Failed")
+    nonisolated static let ripFailedTitle = localized("Rip Failed")
     nonisolated static let stopRipConfirmationTitle = localized("Stop Rip?")
     nonisolated static let stopRipConfirmationMessage = localized("Stopping now will terminate HandBrakeCLI and delete the incomplete output file.")
     nonisolated static let keepRippingTitle = localized("Keep Ripping")

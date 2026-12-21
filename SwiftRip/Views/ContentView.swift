@@ -175,6 +175,10 @@ struct ContentView: View {
             await viewModel.startRip { outputURL in
                 NSWorkspace.shared.activateFileViewerSelecting([outputURL])
             }
+
+            if let failureMessage = viewModel.failureMessage {
+                activeAlert = .warning(title: AppStrings.ripFailedTitle, message: failureMessage)
+            }
         }
     }
 

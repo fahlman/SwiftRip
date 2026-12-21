@@ -65,7 +65,7 @@ struct SystemRipNotifier: RipNotifying {
         guard isNotificationEnabled else { return }
 
         showNotification(
-            title: AppStrings.ripFailedNotificationTitle,
+            title: AppStrings.ripFailedTitle,
             body: AppStrings.ripFailedNotificationBody(fileName: outputURL.lastPathComponent, exitCode: exitCode),
             errorPrefix: AppStrings.ripNotificationFailureErrorPrefix,
             logError: logError
@@ -82,7 +82,7 @@ struct SystemRipNotifier: RipNotifying {
         guard isNotificationEnabled else { return }
 
         showNotification(
-            title: AppStrings.ripFailedNotificationTitle,
+            title: AppStrings.ripFailedTitle,
             body: message,
             errorPrefix: AppStrings.ripNotificationFailureErrorPrefix,
             logError: logError

@@ -28,7 +28,7 @@ struct RipViewModelFailureTests {
         let expectedMessage = AppStrings.outputFileMissing(testEnvironment.outputURL.path)
 
         #expect(viewModel.primaryAction == .rip)
-        #expect(viewModel.statusMessage.contains(expectedMessage))
+        #expect(viewModel.failureMessage?.contains(expectedMessage) == true)
         #expect(ripNotifier.failedOutputURLs == [testEnvironment.outputURL])
         #expect(ripNotifier.failureMessages == [expectedMessage])
         #expect(logText.contains("SwiftRip: Output validation failed"))
