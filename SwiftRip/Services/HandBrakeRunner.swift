@@ -135,7 +135,7 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
             }
 
             do {
-                try process.run()
+                try Self.launch(process)
                 outputTasks = [
                     Task {
                         await Self.forwardOutput(
@@ -160,6 +160,17 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
                 )))
                 processContinuation.resume(returning: HandBrakeResult(exitCode: -1))
             }
+        }
+    }
+
+    /// Launches a process for the current task. A cancellation that arrived
+    /// before the launch found nothing to terminate, so this ends the process
+    /// it missed; a later one finds the process running.
+    nonisolated static func launch(_ process: Process) throws {
+        try process.run()
+
+        if Task.isCancelled {
+            process.terminate()
         }
     }
 

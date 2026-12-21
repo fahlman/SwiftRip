@@ -3,6 +3,7 @@
 //  SwiftRipTests
 //
 
+import Foundation
 import Testing
 @testable import SwiftRip
 
@@ -63,6 +64,23 @@ struct ProcessHandBrakeRunnerTests {
 
         let result = await task.value
         #expect(result.exitCode != 0)
+    }
+
+    /// Stop can arrive before HandBrake has launched, when there is no
+    /// running process for the cancellation to terminate.
+    @Test func launchAfterCancellationTerminatesTheProcess() async throws {
+        let terminationReason = try await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+            process.arguments = ["5"]
+            try ProcessHandBrakeRunner.launch(process)
+            process.waitUntilExit()
+            return process.terminationReason
+        }.value
+
+        #expect(terminationReason == .uncaughtSignal)
     }
 
     private func collect(
