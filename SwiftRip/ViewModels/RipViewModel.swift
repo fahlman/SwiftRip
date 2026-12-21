@@ -49,6 +49,10 @@ final class RipViewModel {
         state.outputURL
     }
 
+    var outputFileURL: URL? {
+        state.outputFileURL
+    }
+
     var statusMessage: String {
         state.statusMessage
     }

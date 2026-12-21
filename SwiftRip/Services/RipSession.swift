@@ -7,13 +7,17 @@ import Foundation
 
 struct RipSession: Sendable {
     let input: DVDVolume
-    let outputURL: URL
+    /// Where the movie goes. Another app can take the name during the rip, so this
+    /// changes to where the movie ended up.
+    var outputURL: URL
+    let workingFile: RipWorkingFile
     let arguments: [String]
     var log: RipLog
 
     init(
         input: DVDVolume,
         outputURL: URL,
+        workingFile: RipWorkingFile,
         arguments: [String],
         logDirectoryURL: URL,
         executablePath: String,
@@ -22,6 +26,7 @@ struct RipSession: Sendable {
     ) {
         self.input = input
         self.outputURL = outputURL
+        self.workingFile = workingFile
         self.arguments = arguments
 
         let logURL = RipLog.makeFileURL(for: input, in: logDirectoryURL)
