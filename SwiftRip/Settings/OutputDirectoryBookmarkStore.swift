@@ -55,7 +55,12 @@ final class OutputDirectoryBookmarkStore {
         self.accessProvider = accessProvider
     }
 
+    var hasDirectory: Bool {
+        userDefaults.data(forKey: Self.bookmarkKey) != nil
+    }
+
     /// The chosen folder, or nil if there's none or it can't be found now.
+    /// Finding it doesn't mean it can be opened; only starting access shows that.
     var availableDirectoryURL: URL? {
         resolvedBookmark?.url
     }

@@ -56,6 +56,13 @@ struct RipEnvironment {
     }
 }
 
+enum RipStartResult {
+    /// The rip ran and has ended, or there was nothing to start.
+    case ended
+    /// Nothing started, because there's no output folder that can be opened.
+    case needsOutputDirectory
+}
+
 @MainActor
 final class RipCoordinator {
     static let initialStatusMessage = AppStrings.initialStatusMessage
@@ -85,7 +92,7 @@ final class RipCoordinator {
     private let ripEngine: RipEngine
     private let environment: RipEnvironment
 
-    private var ripTask: Task<Void, Never>?
+    private var ripTask: Task<RipStartResult, Never>?
     private var activeStopRequest: RipStopRequest?
     private var selectedDVDInputAccess: (any DVDInputAccess)?
     private var activeOutputDirectoryAccess: (any SecurityScopedResourceAccess)?
@@ -189,27 +196,28 @@ final class RipCoordinator {
 
     func selectDVD(_ dvd: DVDVolume, outputURL: URL? = nil, statusMessage: String? = nil) {
         requestedOutputURL = outputURL
-        let resolvedOutputURL = availableOutputURL(for: dvd)
+        let resolvedOutputURL = availableOutputURL(for: dvd, in: defaultOutputDirectory)
         let resolvedStatusMessage = statusMessage ?? AppStrings.readyToRip(dvd.name)
         updateState {
             $0.apply(.selectDVD(dvd: dvd, outputURL: resolvedOutputURL, statusMessage: resolvedStatusMessage))
         }
     }
 
-    func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async {
-        guard !state.isEncoding, ripTask == nil else { return }
+    func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async -> RipStartResult {
+        guard !state.isEncoding, ripTask == nil else { return .ended }
 
         let stopRequest = RipStopRequest()
         let task = Task { [weak self] in
-            guard let self else { return }
-            await self.performRip(stopRequest: stopRequest, revealOutput: revealOutput)
+            guard let self else { return RipStartResult.ended }
+            return await self.performRip(stopRequest: stopRequest, revealOutput: revealOutput)
         }
 
         activeStopRequest = stopRequest
         ripTask = task
-        await task.value
+        let result = await task.value
         ripTask = nil
         activeStopRequest = nil
+        return result
     }
 
     /// Asks the active rip to stop. It stays active, holding its disc and output
@@ -222,7 +230,7 @@ final class RipCoordinator {
     /// closing or quitting can't leave HandBrake running.
     func stopRipForWindowCloseOrAppQuit() async {
         cancelRip()
-        await ripTask?.value
+        _ = await ripTask?.value
         clearDVDInputAccess()
     }
 
@@ -247,9 +255,11 @@ final class RipCoordinator {
         onStateChange?(updatedState)
     }
 
-    private func availableOutputURL(for dvd: DVDVolume) -> URL {
+    /// The output file a rip of `dvd` would create now, numbered if that name is
+    /// taken. A file asked for by name goes where it says, not in `directory`.
+    private func availableOutputURL(for dvd: DVDVolume, in directory: URL) -> URL {
         outputURLResolver.availableURL(
-            for: requestedOutputURL ?? defaultOutputDirectory.appendingPathComponent(suggestedOutputName(for: dvd))
+            for: requestedOutputURL ?? directory.appendingPathComponent(suggestedOutputName(for: dvd))
         )
     }
 
@@ -282,8 +292,8 @@ final class RipCoordinator {
     private func performRip(
         stopRequest: RipStopRequest,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
-    ) async {
-        guard let selectedDVD = state.selectedDVD else { return }
+    ) async -> RipStartResult {
+        guard let selectedDVD = state.selectedDVD else { return .ended }
 
         activeOutputDirectoryAccess = environment.appSettings.startAccessingOutputDirectory()
         defer {
@@ -292,8 +302,13 @@ final class RipCoordinator {
             activeLogWriter = nil
         }
 
-        // Opening the folder first makes it the one the output goes to.
-        let outputURL = availableOutputURL(for: selectedDVD)
+        // Only a folder that actually opened will do. The one shown, or Movies,
+        // could be somewhere the user didn't choose.
+        guard let directory = activeOutputDirectoryAccess?.url ?? requestedOutputURL?.deletingLastPathComponent() else {
+            return .needsOutputDirectory
+        }
+
+        let outputURL = availableOutputURL(for: selectedDVD, in: directory)
         let request = RipRequest(
             input: selectedDVD,
             outputURL: outputURL,
@@ -303,6 +318,8 @@ final class RipCoordinator {
         for await event in ripEngine.events(for: request, stopRequest: stopRequest) {
             await handleRipEngineEvent(event, outputURL: outputURL, revealOutput: revealOutput)
         }
+
+        return .ended
     }
 
     private func handleRipEngineEvent(

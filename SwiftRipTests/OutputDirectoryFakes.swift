@@ -10,8 +10,12 @@ extension RipTestSupport {
     /// Bookmarks that hold a plain path, and like real ones can't be resolved
     /// while the folder is missing.
     struct PathBookmarks: DirectoryBookmarking {
+        var isStale = false
+        var canMakeBookmarks = true
+
         func bookmarkData(for url: URL) throws -> Data {
-            Data(url.path.utf8)
+            guard canMakeBookmarks else { throw CocoaError(.fileReadNoPermission) }
+            return Data(url.path.utf8)
         }
 
         func resolve(_ bookmarkData: Data) throws -> (url: URL, isStale: Bool) {
@@ -19,16 +23,18 @@ extension RipTestSupport {
             guard FileManager.default.fileExists(atPath: url.path) else {
                 throw CocoaError(.fileNoSuchFile)
             }
-            return (url, false)
+            return (url, isStale)
         }
     }
 
     @MainActor
     final class RecordingOutputDirectoryAccessProvider: SecurityScopedResourceAccessProviding {
         private(set) var accesses: [RecordingDVDInputAccess] = []
+        /// Folders can be found but not opened, as when the sandbox refuses.
+        var deniesAccess = false
 
         func startAccessing(_ url: URL) -> any SecurityScopedResourceAccess {
-            let access = RecordingDVDInputAccess(url: url)
+            let access = RecordingDVDInputAccess(url: url, isAccessing: !deniesAccess)
             accesses.append(access)
             return access
         }
