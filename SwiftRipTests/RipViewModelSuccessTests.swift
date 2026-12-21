@@ -88,11 +88,12 @@ struct RipViewModelSuccessTests {
         #expect(originalOutputText == "existing output")
         #expect(try String(contentsOf: expectedOutputURL, encoding: .utf8) == "complete output")
 
-        // HandBrake never writes to a name another app could take.
-        let workingURL = try #require(runner.outputURLs.first)
-        #expect(workingURL != expectedOutputURL)
-        #expect(workingURL.deletingLastPathComponent().path == testEnvironment.rootURL.path)
-        #expect(!FileManager.default.fileExists(atPath: workingURL.path))
+        #expect(viewModel.movieURL == expectedOutputURL)
+
+        // HandBrake writes in a folder of its own, which is gone afterwards.
+        let workingFolderURL = try #require(runner.outputURLs.first).deletingLastPathComponent()
+        #expect(workingFolderURL.deletingLastPathComponent().path == testEnvironment.rootURL.path)
+        #expect(testEnvironment.outputPaths == ["Movie 2.m4v", "Movie.m4v"])
         #expect(viewModel.primaryAction == .eject)
     }
 

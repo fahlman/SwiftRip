@@ -57,7 +57,7 @@ struct RipLifecycleStateTests {
             canRip: true,
             canStop: false,
             canEject: false,
-            canRevealOutput: true,
+            canRevealOutput: false,
             canRevealLog: false
         ))
 
@@ -70,9 +70,13 @@ struct RipLifecycleStateTests {
             canRip: false,
             canStop: true,
             canEject: false,
-            canRevealOutput: true,
+            canRevealOutput: false,
             canRevealLog: true
         ))
+
+        // There's nothing to reveal until the rip has a file of its own.
+        state.mutateActiveRip { $0.movieURL = outputURL }
+        #expect(state.commandAvailability.canRevealOutput)
 
         state.beginEncoding(statusMessage: "Ripping")
         #expect(state.commandAvailability.canRip == false)
@@ -83,13 +87,16 @@ struct RipLifecycleStateTests {
         #expect(state.commandAvailability.canRip == false)
         #expect(state.commandAvailability.canStop == false)
         #expect(state.commandAvailability.canEject == true)
+        #expect(state.commandAvailability.canRevealOutput)
+
+        state.selectDVD(dvd, outputURL: outputURL, statusMessage: "Ready")
+        #expect(!state.commandAvailability.canRevealOutput)
     }
 
     private func makeSession(dvd: DVDVolume, outputURL: URL) -> RipSession {
         RipSession(
             input: dvd,
             outputURL: outputURL,
-            workingFile: RipWorkingFile(for: outputURL),
             arguments: [],
             logDirectoryURL: FileManager.default.temporaryDirectory,
             executablePath: "/tmp/HandBrakeCLI",

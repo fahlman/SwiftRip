@@ -110,7 +110,7 @@ struct RipViewModelCancellationTests {
         let logURL = try #require(viewModel.logFileURL)
         let logText = try String(contentsOf: logURL, encoding: .utf8)
 
-        #expect(testEnvironment.movieFilenames.isEmpty)
+        #expect(testEnvironment.outputPaths.isEmpty)
         #expect(logText.contains("Outcome: Canceled"))
         #expect(logText.contains("SwiftRip: User requested stop"))
         #expect(logText.contains("Deleted incomplete output file"))
@@ -132,7 +132,7 @@ struct RipViewModelCancellationTests {
         viewModel.cancelRip()
         await ripTask.value
 
-        #expect(testEnvironment.movieFilenames.isEmpty)
+        #expect(testEnvironment.outputPaths.isEmpty)
         #expect(!viewModel.isEncoding)
     }
 
@@ -188,7 +188,7 @@ struct RipViewModelCancellationTests {
         await ripTask.value
 
         #expect(runner.hasExited)
-        #expect(testEnvironment.movieFilenames.isEmpty)
+        #expect(testEnvironment.outputPaths.isEmpty)
         #expect(inputAccessProvider.accesses.first?.stopCount == 1)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.components(separatedBy: "Outcome: Canceled").count == 2)
@@ -230,25 +230,34 @@ struct RipViewModelCancellationTests {
         #expect(!logText.contains("Outcome: Canceled"))
     }
 
-    /// The output name was free when the rip began, but nothing reserves it.
-    @Test func stopBeforeLaunchLeavesAnotherAppsFile() async throws {
+    /// The movie's name was free when the rip began, but nothing reserves it. And
+    /// without a launch, nothing where HandBrake would have written is this rip's.
+    @Test(arguments: [false, true])
+    func stopBeforeLaunchDeletesNoFiles(_ findsAnotherAppsFile: Bool) async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.NeverLaunchedHandBrakeRunner()
+            runner: RipTestSupport.NeverLaunchedHandBrakeRunner(findsAnotherAppsFile: findsAnotherAppsFile)
         )
         let ripTask = Task {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.isEncoding }
+        await RipTestSupport.waitUntil { viewModel.movieURL != nil }
+        let workingMovieURL = try #require(viewModel.movieURL)
 
         try "another app's file".write(to: testEnvironment.outputURL, atomically: true, encoding: .utf8)
         viewModel.cancelRip()
         await ripTask.value
 
         #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "another app's file")
+        if findsAnotherAppsFile {
+            #expect(try String(contentsOf: workingMovieURL, encoding: .utf8) == "another app's file")
+        } else {
+            #expect(testEnvironment.outputPaths == ["Movie.m4v"])
+        }
+        #expect(!viewModel.commandAvailability.canRevealOutput)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains("Outcome: Canceled"))
         #expect(!logText.contains("Deleted incomplete output file"))
@@ -267,8 +276,6 @@ struct RipViewModelCancellationTests {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
-        let workingFileURL = try #require(viewModel.outputFileURL)
-        #expect(workingFileURL != testEnvironment.outputURL)
 
         try "another app's file".write(to: testEnvironment.outputURL, atomically: true, encoding: .utf8)
         viewModel.cancelRip()
@@ -276,7 +283,8 @@ struct RipViewModelCancellationTests {
         await ripTask.value
 
         #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "another app's file")
-        #expect(testEnvironment.movieFilenames == ["Movie.m4v"])
+        #expect(testEnvironment.outputPaths == ["Movie.m4v"])
+        #expect(!viewModel.commandAvailability.canRevealOutput)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains("Outcome: Canceled"))
         #expect(logText.contains("Deleted incomplete output file") == hasWrittenOutput)
@@ -302,9 +310,14 @@ struct RipViewModelCancellationTests {
         let numberedURL = testEnvironment.rootURL.appendingPathComponent("Movie 2.m4v")
         #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "another app's file")
         #expect(try String(contentsOf: numberedURL, encoding: .utf8) == "finished output")
-        #expect(testEnvironment.movieFilenames == ["Movie 2.m4v", "Movie.m4v"])
-        #expect(viewModel.outputURL == numberedURL)
-        #expect(viewModel.outputFileURL == numberedURL)
+        #expect(testEnvironment.outputPaths == ["Movie 2.m4v", "Movie.m4v"])
+        #expect(viewModel.movieURL == numberedURL)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains(
+            exitCode == 0
+                ? AppStrings.ripLogCompletedOutputProtected(numberedURL.path)
+                : AppStrings.ripLogOutputPreserved(numberedURL.path)
+        ))
     }
 
     @Test func confirmedQuitWaitsForHandBrakeToExit() async throws {
@@ -316,7 +329,7 @@ struct RipViewModelCancellationTests {
         let quits = QuitRecorder()
         let interruptionCoordinator = RipInterruptionCoordinator {
             quits.hadHandBrakeExited.append(runner.hasExited)
-            quits.wasFileLeft.append(!testEnvironment.movieFilenames.isEmpty)
+            quits.wasFileLeft.append(!testEnvironment.outputPaths.isEmpty)
         }
         let ripTask = Task {
             await viewModel.startRip { _ in }
@@ -355,13 +368,13 @@ struct RipViewModelCancellationTests {
 
         await viewModel.stopRipForWindowCloseOrAppQuit()
 
-        #expect(testEnvironment.movieFilenames.isEmpty)
+        #expect(testEnvironment.outputPaths.isEmpty)
         await ripTask.value
 
         let logURL = try #require(viewModel.logFileURL)
         let logText = try String(contentsOf: logURL, encoding: .utf8)
 
-        #expect(testEnvironment.movieFilenames.isEmpty)
+        #expect(testEnvironment.outputPaths.isEmpty)
         #expect(logText.contains("Outcome: Canceled"))
         #expect(!viewModel.isEncoding)
     }

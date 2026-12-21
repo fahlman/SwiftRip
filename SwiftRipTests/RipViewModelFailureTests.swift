@@ -37,11 +37,13 @@ struct RipViewModelFailureTests {
         #expect(logText.contains("Exit code: 0"))
     }
 
-    @Test func anotherAppsFileIsNotMistakenForTheMovie() async throws {
+    /// HandBrake left no file, but another app has put one at the movie's name.
+    @Test(arguments: [0, 3] as [Int32])
+    func anotherAppsFileIsNotMistakenForTheMovie(_ exitCode: Int32) async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
-        let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: 0, writesOutput: false)
+        let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: exitCode, writesOutput: false)
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
         let ripTask = Task {
             await viewModel.startRip { _ in }
@@ -53,8 +55,13 @@ struct RipViewModelFailureTests {
         await ripTask.value
 
         #expect(viewModel.primaryAction == .rip)
-        #expect(viewModel.statusMessage.contains(AppStrings.outputFileMissing(testEnvironment.outputURL.path)))
+        #expect(viewModel.movieURL == nil)
+        #expect(!viewModel.commandAvailability.canRevealOutput)
         #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "another app's file")
+        #expect(testEnvironment.outputPaths == ["Movie.m4v"])
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains(AppStrings.outputFileMissing(testEnvironment.outputURL.path)))
+        #expect(!logText.contains("preserved for inspection"))
     }
 
     @Test func failedRipKeepsOutputFileForInspection() async throws {
@@ -100,7 +107,7 @@ struct RipViewModelFailureTests {
         await viewModel.startRip { _ in }
 
         #expect(FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
-        #expect(viewModel.outputURL == testEnvironment.outputURL)
+        #expect(viewModel.movieURL == testEnvironment.outputURL)
         #expect(viewModel.logFileURL != nil)
         #expect(viewModel.commandAvailability.canRevealOutput)
         #expect(viewModel.commandAvailability.canRevealLog)

@@ -49,8 +49,8 @@ final class RipViewModel {
         state.outputURL
     }
 
-    var outputFileURL: URL? {
-        state.outputFileURL
+    var movieURL: URL? {
+        state.movieURL
     }
 
     var statusMessage: String {
