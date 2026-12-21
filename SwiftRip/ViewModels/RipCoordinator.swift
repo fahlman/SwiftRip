@@ -91,6 +91,9 @@ final class RipCoordinator {
     private var activeLogWriter: (any RipLogWriting)?
     private var didFinalizeCancellation = false
     private var encodingStartedAt: Date?
+    /// An output file asked for by name. Without one, each rip takes its folder
+    /// and filename from the settings in force when it starts.
+    private var requestedOutputURL: URL?
 
     init(environment: RipEnvironment = .production) {
         self.environment = environment
@@ -167,7 +170,9 @@ final class RipCoordinator {
     }
 
     func setOutputURL(_ url: URL) {
-        updateState { $0.apply(.setOutputURL(outputURLResolver.normalizedMovieURL(for: url))) }
+        let outputURL = outputURLResolver.normalizedMovieURL(for: url)
+        requestedOutputURL = outputURL
+        updateState { $0.apply(.setOutputURL(outputURL)) }
     }
 
     func setOutputDirectory(_ url: URL) throws {
@@ -183,9 +188,8 @@ final class RipCoordinator {
     }
 
     func selectDVD(_ dvd: DVDVolume, outputURL: URL? = nil, statusMessage: String? = nil) {
-        let resolvedOutputURL = outputURLResolver.availableURL(
-            for: outputURL ?? defaultOutputDirectory.appendingPathComponent(suggestedOutputName(for: dvd))
-        )
+        requestedOutputURL = outputURL
+        let resolvedOutputURL = availableOutputURL(for: dvd)
         let resolvedStatusMessage = statusMessage ?? AppStrings.readyToRip(dvd.name)
         updateState {
             $0.apply(.selectDVD(dvd: dvd, outputURL: resolvedOutputURL, statusMessage: resolvedStatusMessage))
@@ -238,6 +242,12 @@ final class RipCoordinator {
         onStateChange?(updatedState)
     }
 
+    private func availableOutputURL(for dvd: DVDVolume) -> URL {
+        outputURLResolver.availableURL(
+            for: requestedOutputURL ?? defaultOutputDirectory.appendingPathComponent(suggestedOutputName(for: dvd))
+        )
+    }
+
     private func suggestedOutputName(for dvd: DVDVolume) -> String {
         outputFilenameFormatter.outputName(
             for: dvd.name,
@@ -265,7 +275,7 @@ final class RipCoordinator {
     }
 
     private func performRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async {
-        guard let selectedDVD = state.selectedDVD, let outputURL = state.outputURL else { return }
+        guard let selectedDVD = state.selectedDVD else { return }
 
         didFinalizeCancellation = false
         activeOutputDirectoryAccess = environment.appSettings.startAccessingOutputDirectory()
@@ -275,19 +285,16 @@ final class RipCoordinator {
             activeLogWriter = nil
         }
 
-        let resolvedOutputURL = outputURLResolver.availableURL(for: outputURL)
-        if resolvedOutputURL != outputURL {
-            updateState { $0.apply(.setOutputURL(resolvedOutputURL)) }
-        }
-
+        // Opening the folder first makes it the one the output goes to.
+        let outputURL = availableOutputURL(for: selectedDVD)
         let request = RipRequest(
             input: selectedDVD,
-            outputURL: resolvedOutputURL,
+            outputURL: outputURL,
             logDirectoryURL: defaultLogDirectory
         )
 
         for await event in ripEngine.events(for: request) {
-            await handleRipEngineEvent(event, outputURL: resolvedOutputURL, revealOutput: revealOutput)
+            await handleRipEngineEvent(event, outputURL: outputURL, revealOutput: revealOutput)
         }
     }
 
