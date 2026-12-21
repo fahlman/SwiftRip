@@ -38,6 +38,7 @@ enum RipLifecycleCommand: Sendable {
     case setOutputURL(URL)
     case clearDVDSelection(statusMessage: String)
     case setStatusMessage(String)
+    case beginPreflight(outputURL: URL)
     case prepareRipSession(RipSession, statusMessage: String)
     case beginEncoding(statusMessage: String)
     case updateProgress(value: Double, remainingTime: TimeInterval?)
@@ -200,6 +201,8 @@ struct RipLifecycleState: Sendable {
             clearDVDSelection(statusMessage: statusMessage)
         case .setStatusMessage(let statusMessage):
             setStatusMessage(statusMessage)
+        case .beginPreflight(let outputURL):
+            beginPreflight(outputURL: outputURL)
         case let .prepareRipSession(session, statusMessage):
             prepareRipSession(session, statusMessage: statusMessage)
         case .beginEncoding(let statusMessage):
@@ -262,6 +265,14 @@ struct RipLifecycleState: Sendable {
         case let .canceled(dvd, outputURL, logFileURL, _):
             phase = .canceled(dvd: dvd, outputURL: outputURL, logFileURL: logFileURL, statusMessage: statusMessage)
         }
+    }
+
+    /// Counts the rip as under way before anything is created or launched for it,
+    /// so quitting asks first and the disc can't be changed.
+    mutating func beginPreflight(outputURL: URL) {
+        guard let selectedDVD else { return }
+        movieURL = nil
+        phase = .preflighting(dvd: selectedDVD, outputURL: outputURL, statusMessage: statusMessage)
     }
 
     mutating func prepareRipSession(_ session: RipSession, statusMessage: String) {

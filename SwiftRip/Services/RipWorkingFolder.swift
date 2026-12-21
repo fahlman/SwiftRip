@@ -6,22 +6,42 @@
 import Darwin
 import Foundation
 
-/// What became of an incomplete movie when its rip was stopped.
-enum RipCleanup: Sendable {
-    case nothingToDelete
+/// Where a rip's movie is once HandBrake has ended by itself.
+enum RipPlacement: Equatable, Sendable {
+    case moved(URL)
+    /// It should still be in the working folder. The message says so to the user.
+    case notMoved(URL, message: String)
+    case noMovie
+
+    var movieURL: URL? {
+        switch self {
+        case .moved(let url), .notMoved(let url, _):
+            return url
+        case .noMovie:
+            return nil
+        }
+    }
+}
+
+/// What became of the incomplete movie when a rip was stopped.
+enum RipCleanup: Equatable, Sendable {
+    case noMovie
     case deletedMovie(URL)
-    case failed(errorDescription: String)
+    /// It should still be in the working folder. The message says so to the user.
+    case notDeleted(URL, message: String)
 }
 
 /// A folder that one rip makes for itself, beside where its movie will go.
 ///
 /// Another app can put a file at the movie's own name at any time during a rip,
 /// so HandBrake writes only in here. A value exists only once this rip has
-/// created the folder, which fails if anything has that name. So what's inside is
-/// this rip's, and nothing outside is ever deleted or replaced.
+/// created the folder, which fails if anything has that name.
+///
+/// This is the only code that moves or deletes a rip's files. People can see the
+/// folder and put other files in it, so it only ever touches the movie, and the
+/// folder goes only if it's empty. Anything it can't be sure of stays where it is
+/// and is reported.
 struct RipWorkingFolder {
-    private static let maximumMoveAttempts = 10
-
     let movieURL: URL
     private let folderURL: URL
     private let fileManager: FileManager
@@ -41,66 +61,89 @@ struct RipWorkingFolder {
         try fileManager.createDirectory(at: folderURL, withIntermediateDirectories: false)
     }
 
-    /// Moves the movie to `outputURL`, or to the next free name if that one is
-    /// taken, and removes the folder. Returns where the movie is, which is still
-    /// in here if it couldn't be moved, or nil if HandBrake didn't make one.
-    func moveMovie(to outputURL: URL) -> URL? {
-        guard hasMovie else {
-            try? fileManager.removeItem(at: folderURL)
+    /// Moves the movie to `outputURL`, or to the next free name if that one is taken.
+    func moveMovie(to outputURL: URL) -> RipPlacement {
+        do {
+            guard try hasMovie() else { return .noMovie }
+
+            for candidateURL in OutputURLResolver(fileManager: fileManager).candidateURLs(for: outputURL) {
+                if try renameMovie(to: candidateURL) {
+                    return .moved(candidateURL)
+                }
+            }
+            throw POSIXError(.EEXIST)
+        } catch {
+            return .notMoved(movieURL, message: AppStrings.movieNotMoved(
+                path: movieURL.path,
+                errorDescription: error.localizedDescription
+            ))
+        }
+    }
+
+    /// Deletes the incomplete movie of a rip that was stopped.
+    func deleteMovie() -> RipCleanup {
+        do {
+            guard try hasMovie() else { return .noMovie }
+            guard unlink(movieURL.path) == 0 else { throw Self.lastError }
+            return .deletedMovie(movieURL)
+        } catch {
+            return .notDeleted(movieURL, message: AppStrings.incompleteMovieNotDeleted(
+                path: movieURL.path,
+                errorDescription: error.localizedDescription
+            ))
+        }
+    }
+
+    /// Returns why the folder is still there, if it is.
+    func removeIfEmpty() -> String? {
+        if rmdir(folderURL.path) == 0 || errno == ENOENT {
             return nil
         }
-
-        let outputURLResolver = OutputURLResolver(fileManager: fileManager)
-        for _ in 1...Self.maximumMoveAttempts {
-            let availableURL = outputURLResolver.availableURL(for: outputURL)
-            switch renameMovie(to: availableURL) {
-            case 0:
-                try? fileManager.removeItem(at: folderURL)
-                return availableURL
-            case EEXIST:
-                continue
-            default:
-                return movieURL
-            }
-        }
-
-        return movieURL
+        return AppStrings.workingFolderNotRemoved(
+            path: folderURL.path,
+            errorDescription: Self.lastError.localizedDescription
+        )
     }
 
-    /// Deletes the folder and the incomplete movie in it.
-    func delete() -> RipCleanup {
-        let hadMovie = hasMovie
+    /// False only if the folder is there and the movie isn't. When the folder can't
+    /// be found either, its drive may be unplugged or someone may have moved it, so
+    /// the movie could still exist.
+    private func hasMovie() throws -> Bool {
         do {
-            try fileManager.removeItem(at: folderURL)
-            return hadMovie ? .deletedMovie(movieURL) : .nothingToDelete
-        } catch {
-            return .failed(errorDescription: error.localizedDescription)
+            let attributes = try fileManager.attributesOfItem(atPath: movieURL.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular else { throw POSIXError(.EFTYPE) }
+            return true
+        } catch CocoaError.fileReadNoSuchFile {
+            _ = try fileManager.attributesOfItem(atPath: folderURL.path)
+            return false
         }
     }
 
-    /// For a rip that never launched HandBrake, so it has no file to delete.
-    func deleteIfEmpty() {
-        rmdir(folderURL.path)
-    }
-
-    private var hasMovie: Bool {
-        let attributes = try? fileManager.attributesOfItem(atPath: movieURL.path)
-        return attributes?[.type] as? FileAttributeType == .typeRegular
-    }
-
-    /// Returns 0, or the error number: `EEXIST` if the name is taken.
-    private func renameMovie(to url: URL) -> Int32 {
+    /// Returns false if the name is taken.
+    private func renameMovie(to url: URL) throws -> Bool {
         if renamex_np(movieURL.path, url.path, UInt32(RENAME_EXCL)) == 0 {
-            return 0
+            return true
         }
-        guard errno == ENOTSUP else { return errno }
 
         // FAT and network drives can't refuse to replace a file as they rename one,
         // but they can refuse to create one. Creating an empty file takes the name
-        // for this rip, and the movie then replaces that file.
-        let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o666)
-        guard descriptor >= 0 else { return errno }
-        close(descriptor)
-        return rename(movieURL.path, url.path) == 0 ? 0 : errno
+        // for this rip, and the movie then replaces that file. Anything another app
+        // writes to the empty file in between is lost, and if the movie can't
+        // replace it, it stays, since by then it might not be this rip's.
+        if errno == ENOTSUP {
+            let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o666)
+            if descriptor >= 0 {
+                close(descriptor)
+                guard rename(movieURL.path, url.path) == 0 else { throw Self.lastError }
+                return true
+            }
+        }
+
+        guard errno == EEXIST else { throw Self.lastError }
+        return false
+    }
+
+    private static var lastError: POSIXError {
+        POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
 }

@@ -21,8 +21,8 @@ struct RipPlan: Sendable {
 
 enum RipResult: Sendable {
     case completed(exitCode: Int32, movieURL: URL)
+    case failed(exitCode: Int32, placement: RipPlacement)
     /// The URL is nil if HandBrake left no file.
-    case failed(exitCode: Int32, movieURL: URL?)
     case outputValidationFailed(exitCode: Int32, movieURL: URL?, message: String)
     /// The exit code is nil if HandBrake never launched.
     case canceled(exitCode: Int32?, cleanup: RipCleanup)
@@ -41,9 +41,12 @@ struct RipToolOutput: Sendable {
 
 enum RipEngineEvent: Sendable {
     case sessionPrepared(RipPlan)
-    case encodingStarted(DVDVolume, movieURL: URL)
+    case encodingStarted(DVDVolume)
+    /// HandBrake has scanned the disc and is writing the movie here.
+    case movieStarted(URL)
     case toolOutput(RipToolOutput)
     case progressUpdated(HandBrakeProgressUpdate)
+    case workingFolderKept(message: String)
     case finished(RipResult)
 }
 
@@ -52,6 +55,8 @@ private nonisolated struct RipPreflightFailure: Error {
 }
 
 struct RipEngine: Sendable {
+    private static let unknownExitCode: Int32 = -1
+
     let configuration: RipConfiguration
     let fileManager: FileManager
     let handBrakeRunner: HandBrakeRunning
@@ -65,7 +70,7 @@ struct RipEngine: Sendable {
                 continuation.yield(.sessionPrepared(plan))
 
                 if stopRequest.isRequested {
-                    continuation.yield(.finished(.canceled(exitCode: nil, cleanup: .nothingToDelete)))
+                    continuation.yield(.finished(.canceled(exitCode: nil, cleanup: .noMovie)))
                     continuation.finish()
                     return
                 }
@@ -80,9 +85,10 @@ struct RipEngine: Sendable {
                     return
                 }
 
-                continuation.yield(.encodingStarted(request.input, movieURL: workingFolder.movieURL))
+                continuation.yield(.encodingStarted(request.input))
 
-                var outcome = HandBrakeOutcome.exited(code: -1)
+                var hasStartedMovie = false
+                var outcome = HandBrakeOutcome.exited(code: Self.unknownExitCode)
                 for await event in handBrakeRunner.events(
                     executablePath: configuration.handBrakeCLIPath,
                     arguments: plan.arguments,
@@ -93,6 +99,10 @@ struct RipEngine: Sendable {
                         let toolOutput = RipToolOutput(handBrakeOutput: output)
                         continuation.yield(.toolOutput(toolOutput))
                         if let progress = HandBrakeProgressParser.progressUpdate(from: output.text) {
+                            if !hasStartedMovie {
+                                hasStartedMovie = true
+                                continuation.yield(.movieStarted(workingFolder.movieURL))
+                            }
                             continuation.yield(.progressUpdated(progress))
                         }
                     case .ended(let handBrakeOutcome):
@@ -100,7 +110,11 @@ struct RipEngine: Sendable {
                     }
                 }
 
-                continuation.yield(.finished(result(for: outcome, request: request, workingFolder: workingFolder)))
+                let result = settleMovie(in: workingFolder, after: outcome, requestedURL: request.outputURL)
+                if let message = workingFolder.removeIfEmpty() {
+                    continuation.yield(.workingFolderKept(message: message))
+                }
+                continuation.yield(.finished(result))
                 continuation.finish()
             }
         }
@@ -140,47 +154,49 @@ struct RipEngine: Sendable {
         }
     }
 
-    private func result(
-        for outcome: HandBrakeOutcome,
-        request: RipRequest,
-        workingFolder: RipWorkingFolder
+    /// Moves or deletes the rip's movie, now that no HandBrake process is left. If
+    /// HandBrake never launched, a file where it would have written is someone else's.
+    private func settleMovie(
+        in workingFolder: RipWorkingFolder,
+        after outcome: HandBrakeOutcome,
+        requestedURL: URL
     ) -> RipResult {
         switch outcome {
-        case .exited(let code):
-            return result(forExitCode: code, request: request, workingFolder: workingFolder)
+        case .exited(let exitCode):
+            return result(
+                exitCode: exitCode,
+                placement: workingFolder.moveMovie(to: requestedURL),
+                requestedURL: requestedURL
+            )
         case .stopped(let exitCode):
-            return .canceled(exitCode: exitCode, cleanup: workingFolder.delete())
+            return .canceled(exitCode: exitCode, cleanup: workingFolder.deleteMovie())
         case .stoppedBeforeLaunch:
-            workingFolder.deleteIfEmpty()
-            return .canceled(exitCode: nil, cleanup: .nothingToDelete)
+            return .canceled(exitCode: nil, cleanup: .noMovie)
+        case .launchFailed:
+            return .failed(exitCode: Self.unknownExitCode, placement: .noMovie)
         }
     }
 
-    private func result(
-        forExitCode exitCode: Int32,
-        request: RipRequest,
-        workingFolder: RipWorkingFolder
-    ) -> RipResult {
-        let movieURL = workingFolder.moveMovie(to: request.outputURL)
-
+    private func result(exitCode: Int32, placement: RipPlacement, requestedURL: URL) -> RipResult {
         guard exitCode == 0 else {
-            return .failed(exitCode: exitCode, movieURL: movieURL)
+            return .failed(exitCode: exitCode, placement: placement)
         }
 
-        guard let movieURL else {
+        switch placement {
+        case .moved(let movieURL):
+            if let message = RipPostflightCheck(fileManager: fileManager).failureMessage(outputURL: movieURL) {
+                return .outputValidationFailed(exitCode: exitCode, movieURL: movieURL, message: message)
+            }
+            return .completed(exitCode: exitCode, movieURL: movieURL)
+        case let .notMoved(movieURL, message):
+            return .outputValidationFailed(exitCode: exitCode, movieURL: movieURL, message: message)
+        case .noMovie:
             return .outputValidationFailed(
                 exitCode: exitCode,
                 movieURL: nil,
-                message: AppStrings.outputFileMissing(request.outputURL.path)
+                message: AppStrings.outputFileMissing(requestedURL.path)
             )
         }
-
-        if let postflightFailure = RipPostflightCheck(fileManager: fileManager)
-            .failureMessage(outputURL: movieURL) {
-            return .outputValidationFailed(exitCode: exitCode, movieURL: movieURL, message: postflightFailure)
-        }
-
-        return .completed(exitCode: exitCode, movieURL: movieURL)
     }
 }
 

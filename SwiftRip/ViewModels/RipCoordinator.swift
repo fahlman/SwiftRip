@@ -74,7 +74,7 @@ final class RipCoordinator {
 
     private enum RipFinishOutcome {
         case completed(revealOutput: @MainActor @Sendable (URL) -> Void)
-        case failed
+        case failed(RipPlacement)
         case outputValidationFailed(message: String)
 
         var logOutcome: String {
@@ -153,7 +153,8 @@ final class RipCoordinator {
         let mountedDVDs = environment.volumeFinder.findMountedDVDs()
         updateState { $0.apply(.replaceMountedDVDs(mountedDVDs)) }
 
-        guard let selectedDVD = state.selectedDVD else { return }
+        // An active rip keeps its disc, even one that has just disappeared.
+        guard !state.isEncoding, let selectedDVD = state.selectedDVD else { return }
         guard !mountedDVDs.contains(selectedDVD) else { return }
 
         clearDVDSelection()
@@ -194,6 +195,8 @@ final class RipCoordinator {
     }
 
     func selectDVD(_ dvd: DVDVolume, outputURL: URL? = nil, statusMessage: String? = nil) {
+        guard !state.isEncoding else { return }
+
         let resolvedOutputURL = outputURLResolver.availableURL(
             for: outputURL ?? defaultOutputDirectory.appendingPathComponent(suggestedOutputName(for: dvd))
         )
@@ -303,9 +306,7 @@ final class RipCoordinator {
         }
 
         let resolvedOutputURL = outputURLResolver.availableURL(for: outputURL)
-        if resolvedOutputURL != outputURL {
-            updateState { $0.apply(.setOutputURL(resolvedOutputURL)) }
-        }
+        updateState { $0.apply(.beginPreflight(outputURL: resolvedOutputURL)) }
 
         let request = RipRequest(
             input: selectedDVD,
@@ -332,8 +333,10 @@ final class RipCoordinator {
         switch event {
         case .sessionPrepared(let plan):
             await beginRipSession(plan)
-        case let .encodingStarted(dvd, movieURL):
-            await beginEncoding(dvd, movieURL: movieURL)
+        case .encodingStarted(let dvd):
+            await beginEncoding(dvd)
+        case .movieStarted(let movieURL):
+            updateState { $0.mutateActiveRip { $0.movieURL = movieURL } }
         case .toolOutput(let output):
             await handleToolOutput(output)
         case .progressUpdated(let progress):
@@ -343,6 +346,8 @@ final class RipCoordinator {
                     remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
                 ))
             }
+        case .workingFolderKept(let message):
+            _ = await appendActiveLogBlankLine(message)
         case .finished(let result):
             await finishRip(result, revealOutput: revealOutput)
         }
@@ -360,8 +365,7 @@ final class RipCoordinator {
         _ = await appendActiveLogLine(AppStrings.ripLogOutputFile(plan.request.outputURL.path))
     }
 
-    private func beginEncoding(_ selectedDVD: DVDVolume, movieURL: URL) async {
-        updateState { $0.mutateActiveRip { $0.movieURL = movieURL } }
+    private func beginEncoding(_ selectedDVD: DVDVolume) async {
         _ = await appendActiveLogBlankLine(AppStrings.ripLogStartedRipping(selectedDVD.name))
         encodingStartedAt = environment.dateProvider()
         updateState { $0.apply(.beginEncoding(statusMessage: AppStrings.ripping(selectedDVD.name))) }
@@ -391,8 +395,12 @@ final class RipCoordinator {
                 exitCode: exitCode,
                 outcome: .completed(revealOutput: revealOutput)
             )
-        case let .failed(exitCode, movieURL):
-            await finishRipWithOutputPreserved(movieURL: movieURL, exitCode: exitCode, outcome: .failed)
+        case let .failed(exitCode, placement):
+            await finishRipWithOutputPreserved(
+                movieURL: placement.movieURL,
+                exitCode: exitCode,
+                outcome: .failed(placement)
+            )
         case let .outputValidationFailed(exitCode, movieURL, message):
             await finishRipWithOutputPreserved(
                 movieURL: movieURL,
@@ -416,7 +424,7 @@ final class RipCoordinator {
         // Without a file, all there is to name is the one that was asked for.
         let outputURL = movieURL ?? activeRip.outputURL
         updateState { $0.mutateActiveRip { $0.movieURL = movieURL } }
-        await appendOutputPreservationLog(outputURL: outputURL, isMissing: movieURL == nil, outcome: outcome)
+        await appendOutputPreservationLog(outputURL: outputURL, outcome: outcome)
 
         if case .completed = outcome {
             notifyRipCompleted(outputURL: outputURL)
@@ -435,16 +443,19 @@ final class RipCoordinator {
         )
     }
 
-    private func appendOutputPreservationLog(outputURL: URL, isMissing: Bool, outcome: RipFinishOutcome) async {
+    private func appendOutputPreservationLog(outputURL: URL, outcome: RipFinishOutcome) async {
         switch outcome {
         case .completed:
             _ = await appendActiveLogBlankLine(AppStrings.ripLogRipCompletedSuccessfully())
             _ = await appendActiveLogLine(AppStrings.ripLogCompletedOutputProtected(outputURL.path))
-        case .failed where isMissing:
+        case .failed(.noMovie):
             _ = await appendActiveLogBlankLine(AppStrings.outputFileMissing(outputURL.path))
-        case .failed:
+        case .failed(let placement):
             _ = await appendActiveLogBlankLine(AppStrings.ripLogRipFailedOutputPreserved())
             _ = await appendActiveLogLine(AppStrings.ripLogOutputPreserved(outputURL.path))
+            if case let .notMoved(_, message) = placement {
+                _ = await appendActiveLogLine(message)
+            }
         case .outputValidationFailed(let message):
             _ = await appendActiveLogBlankLine(AppStrings.ripLogOutputValidationFailed())
             _ = await appendActiveLogLine(message)
@@ -475,10 +486,14 @@ final class RipCoordinator {
             if environment.appSettings.shouldAutoEjectAfterSuccessfulRip {
                 ejectCompletedDVD()
             }
-        case .failed:
+        case .failed(let placement):
             notifyRipFailed(outputURL: outputURL, exitCode: exitCode)
+            var statusMessage = AppStrings.handBrakeFailed(exitCode: exitCode)
+            if case let .notMoved(_, message) = placement {
+                statusMessage += " \(message)"
+            }
             encodingStartedAt = nil
-            markFailed(AppStrings.handBrakeFailed(exitCode: exitCode), logWriteError: logWriteError)
+            markFailed(statusMessage, logWriteError: logWriteError)
         case .outputValidationFailed(let message):
             notifyRipFailed(outputURL: outputURL, message: message)
             encodingStartedAt = nil
@@ -536,22 +551,29 @@ final class RipCoordinator {
 
         _ = await appendActiveLogBlankLine(AppStrings.ripLogUserRequestedStop())
 
+        var cleanupFailure: String?
         switch cleanup {
-        case .nothingToDelete:
+        case .noMovie:
             updateState { $0.mutateActiveRip { $0.movieURL = nil } }
         case .deletedMovie(let movieURL):
             updateState { $0.mutateActiveRip { $0.movieURL = nil } }
             _ = await appendActiveLogBlankLine(AppStrings.ripLogDeletedIncompleteOutputFile(movieURL.path))
-        case .failed(let errorDescription):
-            _ = await appendActiveLogBlankLine(
-                AppStrings.ripLogCouldNotDeleteIncompleteOutputFile(errorDescription)
-            )
+        case let .notDeleted(movieURL, message):
+            updateState { $0.mutateActiveRip { $0.movieURL = movieURL } }
+            _ = await appendActiveLogBlankLine(message)
+            cleanupFailure = message
         }
 
         _ = await appendActiveLogBlankLine(AppStrings.ripLogRipStoppedByUser)
-        _ = await appendActiveLogOutcome(AppStrings.ripLogOutcomeCanceled)
+        let logWriteError = await appendActiveLogOutcome(AppStrings.ripLogOutcomeCanceled)
         encodingStartedAt = nil
-        updateState { $0.apply(.markCanceled(statusMessage: AppStrings.ripStopped)) }
+        if let cleanupFailure {
+            // Stopping normally says nothing, but here a file is left that the user
+            // should know about.
+            markFailed("\(AppStrings.ripStopped) \(cleanupFailure)", logWriteError: logWriteError)
+        } else {
+            updateState { $0.apply(.markCanceled(statusMessage: AppStrings.ripStopped)) }
+        }
     }
 
     private var activeLogPath: String {

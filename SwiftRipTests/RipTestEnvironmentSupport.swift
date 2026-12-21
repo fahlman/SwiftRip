@@ -47,13 +47,14 @@ extension RipTestSupport {
     static func makeRunnableViewModel(
         environment: RunnableTestEnvironment,
         runner: HandBrakeRunning,
+        fileManager: FileManager = .default,
         appSettings: AppSettings? = nil,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
         dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector()
     ) -> RipViewModel {
         let viewModel = RipViewModel(environment: RipEnvironment(
             configuration: environment.configuration,
-            fileManager: .default,
+            fileManager: fileManager,
             handBrakeRunner: runner,
             volumeFinder: FileSystemDVDVolumeFinder(),
             dvdInputAccessProvider: NoOpDVDInputAccessProvider(),
@@ -114,6 +115,19 @@ extension RipTestSupport {
             outputURL: outputURL,
             logDirectory: logDirectory
         )
+    }
+
+    /// Can't read a file's attributes the first time it's asked.
+    final class UnreadableOnceFileManager: FileManager, @unchecked Sendable {
+        private var hasFailed = false
+
+        override func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+            guard hasFailed else {
+                hasFailed = true
+                throw CocoaError(.fileReadUnknown)
+            }
+            return try super.attributesOfItem(atPath: path)
+        }
     }
 
     struct RunnableTestEnvironment {
