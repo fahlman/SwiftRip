@@ -65,7 +65,7 @@ struct RipEngineTests {
 
         #expect(runner.runCount == 0)
         #expect(results.count == 1)
-        guard case .canceled(exitCode: nil) = results.first else {
+        guard case .canceled(exitCode: nil, cleanup: .nothingToDelete) = results.first else {
             Issue.record("Expected a canceled rip without an exit code, got \(results)")
             return
         }
