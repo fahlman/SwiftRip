@@ -22,8 +22,9 @@ final class RipInterruptionCoordinator {
     private(set) var shouldAllowConfirmedAppQuit = false
     private(set) var shouldAllowConfirmedWindowClose = false
 
+    /// The main window, which `WindowCloseConfirmationGate` is in.
     @ObservationIgnored
-    weak var pendingWindow: NSWindow?
+    fileprivate(set) weak var window: NSWindow?
 
     @ObservationIgnored
     private let quitApp: @MainActor () -> Void
@@ -48,10 +49,9 @@ final class RipInterruptionCoordinator {
         }
     }
 
-    func shouldConfirmWindowClose(_ window: NSWindow) -> Bool {
+    func shouldConfirmWindowClose() -> Bool {
         guard isRipActive, !shouldAllowConfirmedWindowClose else { return false }
 
-        pendingWindow = window
         pendingRequest = .windowClose
         return true
     }
@@ -62,16 +62,15 @@ final class RipInterruptionCoordinator {
 
     func clearPendingRequest() {
         pendingRequest = nil
-        pendingWindow = nil
         shouldAllowConfirmedAppQuit = false
         shouldAllowConfirmedWindowClose = false
     }
 
     /// Closes the window or quits, as the user just confirmed, but only after
-    /// `stopRip` returns. Takes the request first, since the alert clears it.
+    /// `stopRip` returns. Takes the request first, since the alert clears it. If
+    /// the rip ended before the answer, there's no request left and nothing to stop.
     func confirmPendingRequest(stopRip: @escaping @MainActor () async -> Void) {
-        let request = pendingRequest
-        let window = pendingWindow
+        guard let request = pendingRequest else { return }
         clearPendingRequest()
 
         Task {
@@ -85,17 +84,16 @@ final class RipInterruptionCoordinator {
             case .appQuit:
                 shouldAllowConfirmedAppQuit = true
                 quitApp()
-            case nil:
-                break
             }
         }
     }
 }
 
 struct WindowCloseConfirmationGate: NSViewRepresentable {
+    let interruptionCoordinator: RipInterruptionCoordinator
 
     func makeCoordinator() -> Coordinator {
-        Coordinator()
+        Coordinator(interruptionCoordinator: interruptionCoordinator)
     }
 
     func makeNSView(context: Context) -> NSView {
@@ -107,14 +105,20 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
             guard let window = nsView.window, window.delegate !== context.coordinator else { return }
             context.coordinator.previousDelegate = window.delegate
             window.delegate = context.coordinator
+            interruptionCoordinator.window = window
         }
     }
 
     final class Coordinator: NSObject, NSWindowDelegate {
         weak var previousDelegate: NSWindowDelegate?
+        private let interruptionCoordinator: RipInterruptionCoordinator
+
+        init(interruptionCoordinator: RipInterruptionCoordinator) {
+            self.interruptionCoordinator = interruptionCoordinator
+        }
 
         func windowShouldClose(_ sender: NSWindow) -> Bool {
-            if RipInterruptionCoordinator.shared.shouldConfirmWindowClose(sender) {
+            if interruptionCoordinator.shouldConfirmWindowClose() {
                 return false
             }
 

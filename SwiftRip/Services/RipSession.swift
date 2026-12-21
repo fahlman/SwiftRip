@@ -10,7 +10,6 @@ struct RipSession: Sendable {
     let outputURL: URL
     let arguments: [String]
     var log: RipLog
-    private(set) var shouldDeleteOutputOnCancel = true
 
     init(
         input: DVDVolume,
@@ -36,9 +35,5 @@ struct RipSession: Sendable {
             url: logURL,
             directoryURL: logDirectoryURL
         )
-    }
-
-    mutating func protectCompletedOutput() {
-        shouldDeleteOutputOnCancel = false
     }
 }

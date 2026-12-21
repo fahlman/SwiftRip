@@ -10,45 +10,40 @@ protocol RipLogWriting: Sendable {
     func append(_ text: String) async -> Error?
 }
 
+/// Writes one rip's log. Its first failure is returned from then on, since from
+/// there the file is missing or incomplete, even if later writes succeed.
 actor FileRipLogWriter: RipLogWriting {
+    /// Set once the file exists.
     private var url: URL?
-    private var directoryURL: URL?
-    private var hasStarted = false
+    private var firstFailure: Error?
 
     func start(log: RipLog) async -> Error? {
         do {
-            url = log.url
-            directoryURL = log.directoryURL
             try FileManager.default.createDirectory(at: log.directoryURL, withIntermediateDirectories: true)
             try log.text.write(to: log.url, atomically: true, encoding: .utf8)
-            hasStarted = true
-            return nil
+            url = log.url
         } catch {
-            return error
+            firstFailure = error
         }
+
+        return firstFailure
     }
 
     func append(_ text: String) async -> Error? {
-        guard !text.isEmpty else { return nil }
-
-        if !hasStarted {
-            return nil
-        }
+        guard let url, !text.isEmpty else { return firstFailure }
 
         do {
-            guard let url else { return nil }
             let handle = try FileHandle(forWritingTo: url)
             defer {
                 try? handle.close()
             }
 
             try handle.seekToEnd()
-            if let data = text.data(using: .utf8) {
-                try handle.write(contentsOf: data)
-            }
-            return nil
+            try handle.write(contentsOf: Data(text.utf8))
         } catch {
-            return error
+            firstFailure = firstFailure ?? error
         }
+
+        return firstFailure
     }
 }
