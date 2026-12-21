@@ -409,7 +409,6 @@ final class RipCoordinator {
     private func appendOutputPreservationLog(outputURL: URL, outcome: RipFinishOutcome) async {
         switch outcome {
         case .completed:
-            updateState { $0.mutateActiveRip { $0.protectCompletedOutput() } }
             _ = await appendActiveLogBlankLine(AppStrings.ripLogRipCompletedSuccessfully())
             _ = await appendActiveLogLine(AppStrings.ripLogCompletedOutputProtected(outputURL.path))
         case .failed:
@@ -517,7 +516,7 @@ final class RipCoordinator {
     }
 
     /// Cleans up after a stopped rip. Runs once HandBrake has exited, so the file
-    /// it deletes can't come back.
+    /// it deletes can't come back. Without a launch, no file there is this rip's.
     private func finishCanceledRip(exitCode: Int32?) async {
         guard let activeRip = state.activeRip else { return }
 
@@ -527,7 +526,7 @@ final class RipCoordinator {
 
         _ = await appendActiveLogBlankLine(AppStrings.ripLogUserRequestedStop())
 
-        if activeRip.shouldDeleteOutputOnCancel {
+        if exitCode != nil {
             await deleteIncompleteOutputFile(at: activeRip.outputURL)
         }
 

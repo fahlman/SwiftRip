@@ -3,6 +3,7 @@
 //  SwiftRip
 //
 
+import Darwin
 import Foundation
 
 enum HandBrakeOutputChannel: Equatable, Sendable {
@@ -15,15 +16,25 @@ struct HandBrakeOutput: Sendable {
     let text: String
 }
 
+/// How a HandBrake run ended. It's settled when the process exits, so a stop
+/// that comes while the last output is still being read changes nothing.
+nonisolated enum HandBrakeOutcome: Equatable, Sendable {
+    /// It ended by itself, or couldn't be launched.
+    case exited(code: Int32)
+    /// A stop ended it while it was running.
+    case stopped(exitCode: Int32)
+    /// A stop came first, so it never launched and wrote nothing.
+    case stoppedBeforeLaunch
+}
+
 enum HandBrakeEvent: Sendable {
     case output(HandBrakeOutput)
-    case terminated(exitCode: Int32)
+    case ended(HandBrakeOutcome)
 }
 
 protocol HandBrakeRunning: Sendable {
     /// Runs HandBrake until it exits by itself or `stopRequest` ends it. The
-    /// stream finishes only once no HandBrake process is left: after
-    /// `.terminated`, or without it if the stop came before the launch.
+    /// stream ends with `.ended`, once no HandBrake process is left.
     nonisolated func events(
         executablePath: String,
         arguments: [String],
@@ -86,7 +97,7 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
         AsyncStream { continuation in
             Task {
                 var outputTasks: [Task<Void, Never>] = []
-                let exitCode = await launchAndWaitForExit(
+                let outcome = await launchAndWaitForExit(
                     process,
                     outputPipes: outputPipes,
                     stopRequest: stopRequest,
@@ -96,27 +107,24 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
                 for outputTask in outputTasks {
                     await outputTask.value
                 }
-                if let exitCode {
-                    continuation.yield(.terminated(exitCode: exitCode))
-                }
+                continuation.yield(.ended(outcome))
                 continuation.finish()
             }
         }
     }
 
-    /// Returns the exit code, or nil if a stop came first and nothing launched.
     private nonisolated func launchAndWaitForExit(
         _ process: Process,
         outputPipes: OutputPipes,
         stopRequest: RipStopRequest,
         outputTasks: inout [Task<Void, Never>],
         eventContinuation: AsyncStream<HandBrakeEvent>.Continuation
-    ) async -> Int32? {
-        guard !stopRequest.isRequested else { return nil }
+    ) async -> HandBrakeOutcome {
+        guard !stopRequest.isRequested else { return .stoppedBeforeLaunch }
 
-        return await withCheckedContinuation { (processContinuation: CheckedContinuation<Int32?, Never>) in
-            process.terminationHandler = { terminatedProcess in
-                processContinuation.resume(returning: terminatedProcess.terminationStatus)
+        return await withCheckedContinuation { processContinuation in
+            process.terminationHandler = { exitedProcess in
+                processContinuation.resume(returning: Self.outcome(of: exitedProcess, stopRequest: stopRequest))
             }
 
             do {
@@ -144,9 +152,21 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
                     channel: .standardError,
                     text: "\(AppStrings.handBrakeLaunchFailed(error.localizedDescription))\n"
                 )))
-                processContinuation.resume(returning: -1)
+                processContinuation.resume(returning: .exited(code: -1))
             }
         }
+    }
+
+    /// macOS reports what ended the process. A stop counts only if its signal
+    /// did, not if HandBrake was already finishing by itself when it arrived.
+    /// HandBrakeCLI doesn't handle this signal, so it can't exit any other way.
+    private nonisolated static func outcome(of process: Process, stopRequest: RipStopRequest) -> HandBrakeOutcome {
+        let code = process.terminationStatus
+        let wasStopped = stopRequest.isRequested
+            && process.terminationReason == .uncaughtSignal
+            && code == SIGTERM
+
+        return wasStopped ? .stopped(exitCode: code) : .exited(code: code)
     }
 
     private nonisolated static func forwardOutput(
