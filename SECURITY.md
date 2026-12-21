@@ -1,6 +1,6 @@
 # Security Policy
 
-SwiftRip is a sandboxed macOS app that bundles command-line ripping tools and publishes signed, notarized, architecture-specific DMGs with Sparkle update feeds. Security reports are welcome and should be handled privately until there is a fix or a clear mitigation.
+SwiftRip is a sandboxed macOS app that bundles command-line ripping tools and publishes a signed, notarized Apple silicon ZIP with a Sparkle update feed. Security reports are welcome and should be handled privately until there is a fix or a clear mitigation.
 
 The release checklist is the source of truth for release artifact verification. This policy focuses on vulnerability reporting, security expectations, and secret handling.
 
@@ -57,7 +57,7 @@ SwiftRip should:
 - Bundle the exact `HandBrakeCLI` and `libdvdcss.2.dylib` artifacts selected by the repository manifests.
 - Avoid Homebrew, MacPorts, `/usr/local`, and `/opt/local` runtime dependencies.
 - Sign bundled executable code and the app bundle with Developer ID for release.
-- Notarize, staple, and Gatekeeper-assess release DMGs.
+- Notarize, staple, and Gatekeeper-assess the released app.
 - Publish each Sparkle appcast item with the release's minimum macOS, so Macs that cannot run it are not offered it.
 - Keep source, build scripts, notices, and source-offer documentation aligned with shipped binaries.
 
