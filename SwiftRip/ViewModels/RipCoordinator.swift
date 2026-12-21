@@ -56,6 +56,16 @@ struct RipEnvironment {
     }
 }
 
+/// What came of asking for a rip, for whoever asked.
+enum RipStartResult: Equatable {
+    /// Nothing started: no disc is selected, or another rip is under way.
+    case ignored
+    /// The rip finished, or ended as the user asked.
+    case ended
+    /// The rip couldn't start or failed, and the user should be told why.
+    case failed(message: String)
+}
+
 @MainActor
 final class RipCoordinator {
     static let initialStatusMessage = AppStrings.initialStatusMessage
@@ -85,8 +95,9 @@ final class RipCoordinator {
     private let ripEngine: RipEngine
     private let environment: RipEnvironment
 
-    private var ripTask: Task<Void, Never>?
+    private var ripTask: Task<RipStartResult, Never>?
     private var activeStopRequest: RipStopRequest?
+    private var isClosingOrQuitting = false
     private var selectedDVDInputAccess: (any DVDInputAccess)?
     private var activeOutputDirectoryAccess: (any SecurityScopedResourceAccess)?
     private var activeLogWriter: (any RipLogWriting)?
@@ -192,20 +203,26 @@ final class RipCoordinator {
         }
     }
 
-    func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async {
-        guard !state.isEncoding, ripTask == nil else { return }
+    /// Runs a rip to its end. Only the caller whose request started it hears how
+    /// it went.
+    func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async -> RipStartResult {
+        guard !state.isEncoding, ripTask == nil else { return .ignored }
 
         let stopRequest = RipStopRequest()
         let task = Task { [weak self] in
-            guard let self else { return }
-            await self.performRip(stopRequest: stopRequest, revealOutput: revealOutput)
+            guard let self else { return RipStartResult.ended }
+            return await self.performRip(stopRequest: stopRequest, revealOutput: revealOutput)
         }
 
         activeStopRequest = stopRequest
         ripTask = task
-        await task.value
+        let result = await task.value
+        // Closing or quitting goes ahead, so there's no window to show a failure in.
+        let isAnyoneLeftToTell = !isClosingOrQuitting
         ripTask = nil
         activeStopRequest = nil
+        isClosingOrQuitting = false
+        return isAnyoneLeftToTell ? result : .ended
     }
 
     /// Asks the active rip to stop. It stays active, holding its disc and output
@@ -217,8 +234,11 @@ final class RipCoordinator {
     /// Stops the active rip, if there is one, and returns once it has ended, so
     /// closing or quitting can't leave HandBrake running.
     func stopRipForWindowCloseOrAppQuit() async {
-        cancelRip()
-        await ripTask?.value
+        if let ripTask {
+            isClosingOrQuitting = true
+            cancelRip()
+            _ = await ripTask.value
+        }
         clearDVDInputAccess()
     }
 
@@ -272,8 +292,8 @@ final class RipCoordinator {
     private func performRip(
         stopRequest: RipStopRequest,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
-    ) async {
-        guard let selectedDVD = state.selectedDVD, let outputURL = state.outputURL else { return }
+    ) async -> RipStartResult {
+        guard let selectedDVD = state.selectedDVD, let outputURL = state.outputURL else { return .ignored }
 
         activeOutputDirectoryAccess = environment.appSettings.startAccessingOutputDirectory()
         defer {
@@ -293,9 +313,16 @@ final class RipCoordinator {
             logDirectoryURL: defaultLogDirectory
         )
 
+        var result = RipStartResult.ended
         for await event in ripEngine.events(for: request, stopRequest: stopRequest) {
             await handleRipEngineEvent(event, outputURL: resolvedOutputURL, revealOutput: revealOutput)
+
+            // Read as the rip ends, before the user can choose another disc.
+            if case .finished = event, let failureMessage = state.failureMessage {
+                result = .failed(message: failureMessage)
+            }
         }
+        return result
     }
 
     private func handleRipEngineEvent(
@@ -306,8 +333,6 @@ final class RipCoordinator {
         switch event {
         case .sessionPrepared(let plan):
             await beginRipSession(plan)
-        case .preflightFailed(let message):
-            await savePreflightFailure(message)
         case .encodingStarted(let dvd):
             await beginEncoding(dvd)
         case .toolOutput(let output):
@@ -330,7 +355,7 @@ final class RipCoordinator {
 
         let logWriter = FileRipLogWriter()
         activeLogWriter = logWriter
-        appendLogWriteErrorIfNeeded(await logWriter.start(log: plan.session.log))
+        _ = await logWriter.start(log: plan.session.log)
 
         _ = await appendActiveLogBlankLine(AppStrings.ripLogSelectedDVD(input.name))
         _ = await appendActiveLogLine(AppStrings.ripLogOutputFile(plan.request.outputURL.path))
@@ -377,8 +402,8 @@ final class RipCoordinator {
             )
         case .canceled(let exitCode):
             await finishCanceledRip(exitCode: exitCode)
-        case .preflightFailed:
-            break
+        case .preflightFailed(let message):
+            await savePreflightFailure(message)
         }
     }
 
@@ -434,11 +459,10 @@ final class RipCoordinator {
     ) {
         switch outcome {
         case .completed(let revealOutput):
-            let statusMessage = AppStrings.done(outputPath: outputURL.path, logPath: activeLogPath)
+            let statusMessage = "\(AppStrings.done(outputPath: outputURL.path)) \(logStatus(writeError: logWriteError))"
             encodingStartedAt = nil
             updateState { $0.apply(.markCompleted(statusMessage: statusMessage)) }
             clearDVDInputAccess()
-            appendLogWriteErrorIfNeeded(logWriteError)
             if environment.appSettings.shouldRevealCompletedFile {
                 revealOutput(outputURL)
             }
@@ -447,15 +471,12 @@ final class RipCoordinator {
             }
         case .failed:
             notifyRipFailed(outputURL: outputURL, exitCode: exitCode)
-            let statusMessage = AppStrings.handBrakeFailed(exitCode: exitCode, logPath: activeLogPath)
             encodingStartedAt = nil
-            updateState { $0.apply(.markFailed(statusMessage: statusMessage)) }
-            appendLogWriteErrorIfNeeded(logWriteError)
+            markFailed(AppStrings.handBrakeFailed(exitCode: exitCode), logWriteError: logWriteError)
         case .outputValidationFailed(let message):
             notifyRipFailed(outputURL: outputURL, message: message)
             encodingStartedAt = nil
-            updateState { $0.apply(.markFailed(statusMessage: "\(message) \(AppStrings.logSaved(to: activeLogPath))")) }
-            appendLogWriteErrorIfNeeded(logWriteError)
+            markFailed(message, logWriteError: logWriteError)
         }
     }
 
@@ -540,18 +561,24 @@ final class RipCoordinator {
         state.activeRip?.log.url.path ?? state.logFileURL?.path ?? ""
     }
 
-    private func appendLogWriteErrorIfNeeded(_ error: Error?) {
-        guard let error else { return }
-        updateState {
-            $0.apply(.setStatusMessage("\(state.statusMessage) \(AppStrings.couldNotWriteLog(error.localizedDescription))"))
+    /// Where the log is, or why there isn't a complete one.
+    private func logStatus(writeError: Error?) -> String {
+        if let writeError {
+            return AppStrings.couldNotWriteLog(writeError.localizedDescription)
         }
+
+        return AppStrings.logSaved(to: activeLogPath)
+    }
+
+    private func markFailed(_ reason: String, logWriteError: Error?) {
+        let statusMessage = "\(reason) \(logStatus(writeError: logWriteError))"
+        updateState { $0.apply(.markFailed(statusMessage: statusMessage)) }
     }
 
     private func savePreflightFailure(_ message: String) async {
         let lineError = await appendActiveLogLine(message)
         let outcomeError = await appendActiveLogOutcome(AppStrings.ripLogOutcomePreflightFailed)
-        updateState { $0.apply(.markFailed(statusMessage: "\(message) \(AppStrings.logSaved(to: activeLogPath))")) }
-        appendLogWriteErrorIfNeeded(lineError ?? outcomeError)
+        markFailed(message, logWriteError: lineError ?? outcomeError)
     }
 
     private func appendActiveLog(_ output: String) async -> Error? {

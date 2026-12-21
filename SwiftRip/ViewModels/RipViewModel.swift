@@ -130,7 +130,8 @@ final class RipViewModel {
         coordinator.selectDVD(dvd, outputURL: outputURL, statusMessage: statusMessage)
     }
 
-    func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async {
+    @discardableResult
+    func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async -> RipStartResult {
         await coordinator.startRip(revealOutput: revealOutput)
     }
 

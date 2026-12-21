@@ -39,7 +39,6 @@ struct RipToolOutput: Sendable {
 
 enum RipEngineEvent: Sendable {
     case sessionPrepared(RipPlan)
-    case preflightFailed(message: String)
     case encodingStarted(DVDVolume)
     case toolOutput(RipToolOutput)
     case progressUpdated(HandBrakeProgressUpdate)
@@ -69,7 +68,6 @@ struct RipEngine: Sendable {
                     configuration: configuration,
                     fileManager: fileManager
                 ).failureMessage(outputURL: request.outputURL) {
-                    continuation.yield(.preflightFailed(message: preflightFailure))
                     continuation.yield(.finished(.preflightFailed(message: preflightFailure)))
                     continuation.finish()
                     return
