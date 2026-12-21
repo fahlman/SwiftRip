@@ -90,8 +90,6 @@ private final class AlertHost: NSObject {
     let interruptionCoordinator: RipInterruptionCoordinator
     let alerts: MainWindowAlerts
     private(set) var stopCount = 0
-    var trace: [String] = []
-    let traceStart = ContinuousClock.now
     var quitCount: Int { quits.count }
 
     private final class Quits {
@@ -153,7 +151,6 @@ private final class AlertHost: NSObject {
 
     /// Only one of the two can be asking to be shown as a sheet begins.
     @objc private func sheetWillBegin() {
-        note("willBegin")
         let requested = [
             interruptionCoordinator.hasPendingRequest ? AppStrings.stopRipConfirmationTitle : nil,
             alerts.current.map { "\($0.title): \($0.message)" }
@@ -162,61 +159,6 @@ private final class AlertHost: NSObject {
     }
 
     @objc private func sheetDidEnd() {
-        note("didEnd")
         sheetEvents.continuation.yield(.ended)
-    }
-}
-
-// TEMPORARY: finds where aFailureReplacesTheStopQuestion stalls. Not for merging.
-extension AlertHost {
-    func note(_ what: String) {
-        let ms = (ContinuousClock.now - traceStart) / .milliseconds(1)
-        let sheet = window.attachedSheet.map { "sheet \($0.isVisible ? "visible" : "hidden")" } ?? "no sheet"
-        trace.append("\(Int(ms))ms \(what) [\(sheet), \(window.sheets.count) queued, pending \(interruptionCoordinator.hasPendingRequest), current \(alerts.current != nil)]")
-    }
-}
-
-@MainActor
-struct AlertStallTrace {
-    @Test(arguments: ["as tested", "settle before replacing", "settle before closing"])
-    func trace(_ variant: String) async {
-        let load = (0..<4).map { _ in Thread { while !Thread.current.isCancelled {} } }
-        load.forEach { $0.start() }
-        var stalls: [String] = []
-        for run in 0..<20 {
-            let host = AlertHost()
-            var finished = false
-            let scenario = Task {
-                host.interruptionCoordinator.updateRipActivity(true)
-                host.interruptionCoordinator.requestAppQuitConfirmation()
-                _ = await host.nextSheetEvent()
-                host.note("test saw question begin")
-                if variant == "settle before replacing" { try? await Task.sleep(for: .milliseconds(600)) }
-                host.note("showRipFailure called")
-                await host.alerts.showRipFailure("No output file.") { true }
-                host.note("showRipFailure returned")
-                _ = await host.nextSheetEvent()
-                host.note("test saw question end")
-                _ = await host.nextSheetEvent()
-                host.note("test saw failure begin")
-                if variant == "settle before closing" { try? await Task.sleep(for: .milliseconds(600)) }
-                host.alerts.current = nil
-                host.note("current cleared")
-                _ = await host.nextSheetEvent()
-                host.note("test saw failure end")
-                finished = true
-            }
-            for _ in 0..<60 where !finished { try? await Task.sleep(for: .milliseconds(100)) }
-            if !finished {
-                host.note("STALLED")
-                stalls.append("run \(run): " + host.trace.joined(separator: " | "))
-            } else if run == 0 {
-                stalls.append("run 0 was fine: " + host.trace.joined(separator: " | "))
-            }
-            host.close()
-            if !finished, host.interruptionCoordinator.window?.attachedSheet == nil { scenario.cancel() }
-        }
-        load.forEach { $0.cancel() }
-        Issue.record("TRACE \(variant): \(stalls.joined(separator: " ## "))")
     }
 }

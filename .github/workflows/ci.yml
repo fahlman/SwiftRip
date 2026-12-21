@@ -48,11 +48,3 @@ jobs:
           else
             SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 SWIFTRIP_SKIP_BUNDLED_TOOLS=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests -skip-testing:SwiftRipTests/BundleIntegrityTests
           fi
-
-      # TEMPORARY: prints why tests failed. Not for merging.
-      - name: Show test failures
-        if: failure()
-        run: |
-          for bundle in ~/Library/Developer/Xcode/DerivedData/SwiftRip-*/Logs/Test/*.xcresult; do
-            xcrun xcresulttool get test-results summary --path "$bundle"
-          done
