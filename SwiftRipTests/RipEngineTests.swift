@@ -25,7 +25,7 @@ struct RipEngineTests {
         let plan = await engine.makePlan(for: testEnvironment.dvd, outputURL: testEnvironment.outputURL)
 
         var progressValues: [Double] = []
-        for await event in engine.events(for: plan, stopRequest: RipStopRequest(), isInputStillThere: { true }) {
+        for await event in engine.events(for: plan, stopRequest: RipStopRequest()) {
             if case .progressUpdated(let progress) = event {
                 progressValues.append(progress.value)
             }
@@ -62,7 +62,7 @@ struct RipEngineTests {
         let plan = await engine.makePlan(for: testEnvironment.dvd, outputURL: testEnvironment.outputURL)
         var logged: [String] = []
         var reportCount = 0
-        for await event in engine.events(for: plan, stopRequest: RipStopRequest(), isInputStillThere: { true }) {
+        for await event in engine.events(for: plan, stopRequest: RipStopRequest()) {
             switch event {
             case .toolOutput(let text):
                 logged.append(text)
@@ -99,7 +99,7 @@ struct RipEngineTests {
         stopRequest.request()
 
         var results: [RipResult] = []
-        for await event in engine.events(for: plan, stopRequest: stopRequest, isInputStillThere: { true }) {
+        for await event in engine.events(for: plan, stopRequest: stopRequest) {
             if case .finished(let result) = event {
                 results.append(result)
             }
@@ -132,7 +132,7 @@ struct RipEngineTests {
         )
 
         var failureMessages: [String] = []
-        for await event in engine.events(for: plan, stopRequest: RipStopRequest(), isInputStillThere: { true }) {
+        for await event in engine.events(for: plan, stopRequest: RipStopRequest()) {
             if case .finished(.preflightFailed(let failure)) = event {
                 failureMessages.append(failure.message)
             }
@@ -154,7 +154,7 @@ struct RipEngineTests {
             handBrakeRunner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: true)
         )
         let plan = await engine.makePlan(for: testEnvironment.dvd, outputURL: testEnvironment.outputURL)
-        for await _ in engine.events(for: plan, stopRequest: RipStopRequest(), isInputStillThere: { true }) {}
+        for await _ in engine.events(for: plan, stopRequest: RipStopRequest()) {}
 
         #expect(testEnvironment.outputPaths == ["Movie.m4v"])
         #expect(fileManager.callCount > 0)

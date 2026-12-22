@@ -26,6 +26,8 @@ nonisolated enum HandBrakeOutcome: Equatable, Sendable {
     case stopped(exitCode: Int32)
     /// A stop came first, so it never launched and wrote nothing.
     case stoppedBeforeLaunch
+    /// The disc was gone before it launched, so it wrote nothing.
+    case discGoneBeforeLaunch
     /// It couldn't be launched, so it wrote nothing.
     case launchFailed
 }
@@ -36,8 +38,9 @@ nonisolated enum HandBrakeEvent: Sendable {
 }
 
 protocol HandBrakeRunning: Sendable {
-    /// Runs HandBrake until it exits by itself or `stopRequest` ends it. The
-    /// stream ends with `.ended`, once no HandBrake process is left.
+    /// Runs HandBrake until it exits by itself or `stopRequest` ends it, or doesn't
+    /// launch it if `stopRequest` says so. The stream ends with `.ended`, once no
+    /// HandBrake process is left.
     nonisolated func events(
         executablePath: String,
         arguments: [String],
@@ -123,7 +126,8 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
         outputTasks: inout [Task<Void, Never>],
         eventContinuation: AsyncStream<HandBrakeEvent>.Continuation
     ) async -> HandBrakeOutcome {
-        guard !stopRequest.isRequested else { return .stoppedBeforeLaunch }
+        // Nothing below waits for anything before the launch.
+        if let outcome = stopRequest.outcomeInsteadOfLaunch { return outcome }
 
         return await withCheckedContinuation { processContinuation in
             process.terminationHandler = { exitedProcess in

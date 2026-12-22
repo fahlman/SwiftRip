@@ -114,9 +114,11 @@ struct RipViewModelPreflightTests {
         #expect(viewModel.commandAvailability.canRevealLog)
     }
 
-    /// Another disc can be in the drive by the time a slow output folder has opened. Its
-    /// place looks the same, but nobody chose it.
-    @Test func aDiscSwappedWhileARipGetsReadyIsNotRipped() async throws {
+    /// Getting ready can take a while on a slow drive, and HandBrake launches a moment
+    /// after that. Another disc can be in the drive by then. Its place looks the same, but
+    /// nobody chose it.
+    @Test(arguments: [true, false], [true, false])
+    func aDiscSwappedBeforeHandBrakeLaunchesIsNotRipped(isGettingReady: Bool, isItsOwnDrive: Bool) async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
         let slowFolder = testEnvironment.rootURL.appendingPathComponent("Slow", isDirectory: true)
@@ -125,7 +127,7 @@ struct RipViewModelPreflightTests {
 
         let fileManager = RipTestSupport.SlowDriveFileManager(slowDrive: slowFolder)
         let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
-        let runner = RipTestSupport.RecordingHandBrakeRunner()
+        let runner = RipTestSupport.HeldHandBrakeRunner()
         let viewModel = RipTestSupport.makeViewModel(
             configuration: testEnvironment.configuration,
             fileManager: fileManager,
@@ -137,19 +139,30 @@ struct RipViewModelPreflightTests {
         #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .selected)
         let ripTask = Task { await viewModel.startRip { _ in } }
         await RipTestSupport.waitUntil { fileManager.isWaitingForDrive }
+        if !isGettingReady {
+            fileManager.finishWaitingForDrive()
+            await RipTestSupport.waitUntil { runner.isHolding }
+        }
 
         // The folder is still there, as another disc's would be.
-        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
+        let otherDrive = testEnvironment.rootURL.appendingPathComponent("Other", isDirectory: true)
+        viewModel.volumeDidUnmount(at: isItsOwnDrive ? testEnvironment.dvd.url : otherDrive)
         fileManager.finishWaitingForDrive()
+        runner.letGo()
         let result = await ripTask.value
 
-        #expect(runner.runCount == 0)
-        let message = try #require(viewModel.failureMessage)
-        #expect(message.hasPrefix(AppStrings.dvdNoLongerAvailable))
-        #expect(result == .failed(message: message))
-        #expect(try FileManager.default.contentsOfDirectory(atPath: slowFolder.path).isEmpty)
-        #expect(!viewModel.hasSelectedDVD)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains("launched") == !isItsOwnDrive)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: slowFolder.path) == (isItsOwnDrive ? [] : ["Movie.m4v"]))
+        #expect(viewModel.hasSelectedDVD == !isItsOwnDrive)
         #expect(inputAccessProvider.accesses.map(\.stopCount) == [1])
+        if isItsOwnDrive {
+            let message = try #require(viewModel.failureMessage)
+            #expect(message.hasPrefix(AppStrings.dvdNoLongerAvailable))
+            #expect(result == .failed(message: message))
+        } else {
+            #expect(result == .ended)
+        }
     }
 
     /// The rip fails because of it, and that still has to be said.
