@@ -46,7 +46,9 @@ nonisolated struct RipEngine: Sendable {
     private static let unknownExitCode: Int32 = -1
 
     let configuration: RipConfiguration
-    let fileManager: FileManager
+    /// Safe to share between tasks: Apple documents file managers as safe on any
+    /// thread unless they have a delegate, and SwiftRip never sets one.
+    nonisolated(unsafe) let fileManager: FileManager
     let handBrakeRunner: HandBrakeRunning
 
     @concurrent
