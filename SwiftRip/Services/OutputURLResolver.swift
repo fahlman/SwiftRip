@@ -18,26 +18,22 @@ struct OutputURLResolver {
     }
 
     func availableURL(for url: URL) -> URL {
-        guard fileManager.fileExists(atPath: url.path) else {
-            return url
-        }
+        candidateURLs(for: url).first { !fileManager.fileExists(atPath: $0.path) } ?? url
+    }
 
+    /// The URL itself, then numbered names, then one that nothing else can have.
+    func candidateURLs(for url: URL) -> some Sequence<URL> {
         let directoryURL = url.deletingLastPathComponent()
         let fileExtension = url.pathExtension
         let baseName = url.deletingPathExtension().lastPathComponent
 
-        for index in 2...Self.maximumNumberedCandidate {
-            let candidateURL = directoryURL
-                .appendingPathComponent("\(baseName) \(index)")
+        return (1...Self.maximumNumberedCandidate + 1).lazy.map { number in
+            guard number > 1 else { return url }
+
+            let suffix = number > Self.maximumNumberedCandidate ? UUID().uuidString : String(number)
+            return directoryURL
+                .appendingPathComponent("\(baseName) \(suffix)")
                 .appendingPathExtension(fileExtension)
-
-            if !fileManager.fileExists(atPath: candidateURL.path) {
-                return candidateURL
-            }
         }
-
-        return directoryURL
-            .appendingPathComponent("\(baseName) \(UUID().uuidString)")
-            .appendingPathExtension(fileExtension)
     }
 }

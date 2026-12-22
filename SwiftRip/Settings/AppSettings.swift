@@ -109,7 +109,13 @@ final class AppSettings {
 
     private static let userDefaultsSuiteEnvironmentKey = "SWIFTRIP_APP_SETTINGS_SUITE"
 
-    private(set) var outputDirectoryURL: URL
+    /// The folder to show: the chosen one, or Movies while there's none to use.
+    /// A rip saves in the folder it opens with `startAccessingOutputDirectory()`.
+    var outputDirectoryURL: URL {
+        availableOutputDirectoryURL ?? moviesDirectoryURL
+    }
+    /// Whether a folder is chosen, even if it can't be found now.
+    private(set) var hasChosenOutputDirectory: Bool
     var completionSound: CompletionSound {
         get { preferences.completionSound }
         set { updatePreferences { $0.completionSound = newValue } }
@@ -138,6 +144,9 @@ final class AppSettings {
     private let preferencesStore: UserPreferencesStoring
     @ObservationIgnored
     private let outputDirectoryBookmarkStore: OutputDirectoryBookmarkStore
+    @ObservationIgnored
+    private let moviesDirectoryURL: URL
+    private var availableOutputDirectoryURL: URL?
     private var preferences: UserPreferences
 
     convenience init() {
@@ -153,36 +162,47 @@ final class AppSettings {
 
     init(
         userDefaults: UserDefaults,
-        fileManager: FileManager
+        fileManager: FileManager,
+        bookmarks: any DirectoryBookmarking = SecurityScopedBookmarks(),
+        accessProvider: any SecurityScopedResourceAccessProviding = DefaultSecurityScopedResourceAccessProvider()
     ) {
         self.preferencesStore = UserDefaultsUserPreferencesStore(userDefaults: userDefaults)
         self.outputDirectoryBookmarkStore = OutputDirectoryBookmarkStore(
             userDefaults: userDefaults,
-            fileManager: fileManager
+            bookmarks: bookmarks,
+            accessProvider: accessProvider
         )
-        self.outputDirectoryURL = Self.defaultMoviesDirectory(using: fileManager)
+        self.moviesDirectoryURL = Self.defaultMoviesDirectory(using: fileManager)
         self.preferences = preferencesStore.load()
-        self.outputDirectoryURL = outputDirectoryBookmarkStore.resolvedOutputDirectoryURL()
+        self.hasChosenOutputDirectory = outputDirectoryBookmarkStore.hasDirectory
+        self.availableOutputDirectoryURL = outputDirectoryBookmarkStore.availableDirectoryURL
     }
 
-    var isUsingDefaultOutputDirectory: Bool {
-        outputDirectoryBookmarkStore.isUsingDefaultOutputDirectory
-    }
-
+    /// Whether to ask for a folder when SwiftRip opens. A rip doesn't rely on
+    /// this: it asks if it can't open the folder.
     var needsOutputDirectoryPermission: Bool {
-        isUsingDefaultOutputDirectory
+        outputDirectoryBookmarkStore.availableDirectoryURL == nil
     }
 
     func setOutputDirectory(_ url: URL) throws {
-        outputDirectoryURL = try outputDirectoryBookmarkStore.setOutputDirectory(url)
+        try outputDirectoryBookmarkStore.setDirectory(url)
+        hasChosenOutputDirectory = true
+        availableOutputDirectoryURL = url
     }
 
     func resetOutputDirectoryToMovies() {
-        outputDirectoryURL = outputDirectoryBookmarkStore.resetOutputDirectoryToDefault()
+        outputDirectoryBookmarkStore.forgetDirectory()
+        hasChosenOutputDirectory = false
+        availableOutputDirectoryURL = nil
     }
 
+    /// Opens the chosen folder for a rip, or returns nil if there's none or it
+    /// can't be opened now. Either way it updates the folder shown, since a
+    /// drive can come and go while SwiftRip is open.
     func startAccessingOutputDirectory() -> (any SecurityScopedResourceAccess)? {
-        outputDirectoryBookmarkStore.startAccessingResolvedOutputDirectory()
+        let access = outputDirectoryBookmarkStore.startAccessingDirectory()
+        availableOutputDirectoryURL = access?.url
+        return access
     }
 
     func acknowledgeCurrentUsageNotice() {

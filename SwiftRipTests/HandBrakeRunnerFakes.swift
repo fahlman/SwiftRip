@@ -6,23 +6,40 @@
 import Foundation
 @testable import SwiftRip
 
+extension RipStopRequest {
+    func waitForRequest() async {
+        await withCheckedContinuation { continuation in
+            onRequest { continuation.resume() }
+        }
+    }
+}
+
 extension RipTestSupport {
+    static func outputURL(from arguments: [String]) -> URL? {
+        guard let outputFlagIndex = arguments.firstIndex(of: "-o") else { return nil }
+        let outputPathIndex = arguments.index(after: outputFlagIndex)
+        guard arguments.indices.contains(outputPathIndex) else { return nil }
+
+        return URL(fileURLWithPath: arguments[outputPathIndex])
+    }
+
     struct StubHandBrakeRunner: HandBrakeRunning {
         let exitCode: Int32
-        let outputURLToCreate: URL?
+        let writesOutput: Bool
 
         nonisolated func events(
             executablePath: String,
-            arguments: [String]
+            arguments: [String],
+            stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
                 continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 100.00 %\n")))
 
-                if let outputURLToCreate {
-                    try? "partial-or-complete output".write(to: outputURLToCreate, atomically: true, encoding: .utf8)
+                if writesOutput, let outputURL = RipTestSupport.outputURL(from: arguments) {
+                    try? "partial-or-complete output".write(to: outputURL, atomically: true, encoding: .utf8)
                 }
 
-                continuation.yield(.terminated(exitCode: exitCode))
+                continuation.yield(.ended(.exited(code: exitCode)))
                 continuation.finish()
             }
         }
@@ -31,37 +48,23 @@ extension RipTestSupport {
     final class WaitingHandBrakeRunner: HandBrakeRunning {
         nonisolated func events(
             executablePath: String,
-            arguments: [String]
+            arguments: [String],
+            stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
-                let task = Task {
+                Task {
                     continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
-                    if let outputURL = Self.outputURL(from: arguments) {
+                    if let outputURL = RipTestSupport.outputURL(from: arguments) {
                         try? "incomplete output".write(to: outputURL, atomically: true, encoding: .utf8)
                     }
 
-                    for _ in 0..<100 {
-                        if Task.isCancelled { break }
-                        try? await Task.sleep(for: .milliseconds(10))
-                    }
+                    await stopRequest.waitForRequest()
 
                     continuation.yield(.output(HandBrakeOutput(channel: .standardError, text: "Canceled.\n")))
-                    continuation.yield(.terminated(exitCode: -15))
+                    continuation.yield(.ended(.stopped(exitCode: 15)))
                     continuation.finish()
                 }
-
-                continuation.onTermination = { _ in
-                    task.cancel()
-                }
             }
-        }
-
-        private nonisolated static func outputURL(from arguments: [String]) -> URL? {
-            guard let outputFlagIndex = arguments.firstIndex(of: "-o") else { return nil }
-            let outputPathIndex = arguments.index(after: outputFlagIndex)
-            guard arguments.indices.contains(outputPathIndex) else { return nil }
-
-            return URL(fileURLWithPath: arguments[outputPathIndex])
         }
     }
 
@@ -71,12 +74,13 @@ extension RipTestSupport {
 
         nonisolated func events(
             executablePath: String,
-            arguments: [String]
+            arguments: [String],
+            stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
                 Task { @MainActor in
                     runCount += 1
-                    continuation.yield(.terminated(exitCode: 0))
+                    continuation.yield(.ended(.exited(code: 0)))
                     continuation.finish()
                 }
             }
@@ -89,37 +93,137 @@ extension RipTestSupport {
 
         nonisolated func events(
             executablePath: String,
-            arguments: [String]
+            arguments: [String],
+            stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
-                let task = Task { @MainActor in
+                Task { @MainActor in
                     runCount += 1
                     continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
-                    if let outputURL = outputURL(from: arguments) {
+                    if let outputURL = RipTestSupport.outputURL(from: arguments) {
                         try? "incomplete output".write(to: outputURL, atomically: true, encoding: .utf8)
                     }
 
-                    for _ in 0..<100 {
-                        if Task.isCancelled { break }
-                        try? await Task.sleep(for: .milliseconds(10))
-                    }
+                    await stopRequest.waitForRequest()
 
-                    continuation.yield(.terminated(exitCode: -15))
+                    continuation.yield(.ended(.stopped(exitCode: 15)))
                     continuation.finish()
-                }
-
-                continuation.onTermination = { _ in
-                    task.cancel()
                 }
             }
         }
+    }
 
-        private func outputURL(from arguments: [String]) -> URL? {
-            guard let outputFlagIndex = arguments.firstIndex(of: "-o") else { return nil }
-            let outputPathIndex = arguments.index(after: outputFlagIndex)
-            guard arguments.indices.contains(outputPathIndex) else { return nil }
+    /// Stands in for a HandBrake that is slow to end. Asked to stop, it waits for
+    /// `finishExiting()`, and only then writes its output file and exits. Without
+    /// `writesOutput`, it was still scanning the disc and never wrote one.
+    @MainActor
+    final class SlowToExitHandBrakeRunner: HandBrakeRunning {
+        private(set) var runCount = 0
+        private(set) var isStopping = false
+        private(set) var hasExited = false
+        /// Called as HandBrake launches, before anything else can run.
+        var onLaunch: @MainActor () -> Void = {}
+        private let writesOutput: Bool
+        private let exitGate = AsyncStream<Void>.makeStream()
 
-            return URL(fileURLWithPath: arguments[outputPathIndex])
+        init(writesOutput: Bool = true) {
+            self.writesOutput = writesOutput
+        }
+
+        func finishExiting() {
+            exitGate.continuation.finish()
+        }
+
+        nonisolated func events(
+            executablePath: String,
+            arguments: [String],
+            stopRequest: RipStopRequest
+        ) -> AsyncStream<HandBrakeEvent> {
+            MainActor.assumeIsolated { onLaunch() }
+            return AsyncStream { continuation in
+                Task { @MainActor in
+                    runCount += 1
+                    continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
+                    await stopRequest.waitForRequest()
+                    isStopping = true
+                    for await _ in exitGate.stream {}
+
+                    if writesOutput, let outputURL = RipTestSupport.outputURL(from: arguments) {
+                        try? "late output".write(to: outputURL, atomically: true, encoding: .utf8)
+                    }
+                    hasExited = true
+                    continuation.yield(.ended(.stopped(exitCode: 15)))
+                    continuation.finish()
+                }
+            }
+        }
+    }
+
+    /// Stands in for a HandBrake that has written any output and exited by
+    /// itself, but whose end is only reported after a stop is requested.
+    @MainActor
+    final class ExitedBeforeStopHandBrakeRunner: HandBrakeRunning {
+        private(set) var hasExited = false
+        private(set) var outputURL: URL?
+        private let exitCode: Int32
+        private let writesOutput: Bool
+
+        init(exitCode: Int32, writesOutput: Bool = true) {
+            self.exitCode = exitCode
+            self.writesOutput = writesOutput
+        }
+
+        nonisolated func events(
+            executablePath: String,
+            arguments: [String],
+            stopRequest: RipStopRequest
+        ) -> AsyncStream<HandBrakeEvent> {
+            AsyncStream { continuation in
+                Task { @MainActor in
+                    outputURL = RipTestSupport.outputURL(from: arguments)
+                    if writesOutput, let outputURL {
+                        try? "finished output".write(to: outputURL, atomically: true, encoding: .utf8)
+                    }
+                    hasExited = true
+                    await stopRequest.waitForRequest()
+
+                    continuation.yield(.ended(.exited(code: exitCode)))
+                    continuation.finish()
+                }
+            }
+        }
+    }
+
+    /// Stands in for a HandBrake that never launches, so a file where it would have
+    /// written is someone else's. It says so once a stop is requested.
+    @MainActor
+    final class NeverLaunchedHandBrakeRunner: HandBrakeRunning {
+        private(set) var outputURL: URL?
+        private let outcome: HandBrakeOutcome
+        private let findsAnotherAppsFile: Bool
+
+        init(outcome: HandBrakeOutcome, findsAnotherAppsFile: Bool) {
+            self.outcome = outcome
+            self.findsAnotherAppsFile = findsAnotherAppsFile
+        }
+
+        nonisolated func events(
+            executablePath: String,
+            arguments: [String],
+            stopRequest: RipStopRequest
+        ) -> AsyncStream<HandBrakeEvent> {
+            AsyncStream { continuation in
+                Task { @MainActor in
+                    outputURL = RipTestSupport.outputURL(from: arguments)
+                    await stopRequest.waitForRequest()
+                    if findsAnotherAppsFile, let outputURL {
+                        try? "another app's file".write(to: outputURL, atomically: true, encoding: .utf8)
+                    }
+
+                    continuation.yield(.ended(outcome))
+                    continuation.finish()
+                }
+            }
         }
     }
 
@@ -129,32 +233,25 @@ extension RipTestSupport {
 
         nonisolated func events(
             executablePath: String,
-            arguments: [String]
+            arguments: [String],
+            stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
                 Task { @MainActor in
                     continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 100.00 %\n")))
 
-                    guard let outputURL = outputURL(from: arguments) else {
-                        continuation.yield(.terminated(exitCode: 2))
+                    guard let outputURL = RipTestSupport.outputURL(from: arguments) else {
+                        continuation.yield(.ended(.exited(code: 2)))
                         continuation.finish()
                         return
                     }
 
                     outputURLs.append(outputURL)
                     try? "complete output".write(to: outputURL, atomically: true, encoding: .utf8)
-                    continuation.yield(.terminated(exitCode: 0))
+                    continuation.yield(.ended(.exited(code: 0)))
                     continuation.finish()
                 }
             }
-        }
-
-        private func outputURL(from arguments: [String]) -> URL? {
-            guard let outputFlagIndex = arguments.firstIndex(of: "-o") else { return nil }
-            let outputPathIndex = arguments.index(after: outputFlagIndex)
-            guard arguments.indices.contains(outputPathIndex) else { return nil }
-
-            return URL(fileURLWithPath: arguments[outputPathIndex])
         }
     }
 }

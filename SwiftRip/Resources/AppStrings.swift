@@ -17,7 +17,7 @@ enum AppStrings {
     nonisolated static let noValidDVDTitle = localized("No valid DVD")
     nonisolated static let invalidDVDSelectionTitle = localized("Not a Video DVD")
     nonisolated static let ripCompleteNotificationTitle = localized("Rip Complete")
-    nonisolated static let ripFailedNotificationTitle = localized("Rip Failed")
+    nonisolated static let ripFailedTitle = localized("Rip Failed")
     nonisolated static let stopRipConfirmationTitle = localized("Stop Rip?")
     nonisolated static let stopRipConfirmationMessage = localized("Stopping now will terminate HandBrakeCLI and delete the incomplete output file.")
     nonisolated static let keepRippingTitle = localized("Keep Ripping")
@@ -123,12 +123,12 @@ enum AppStrings {
 
     nonisolated static let ripStopped = localized("Rip stopped.")
 
-    nonisolated static func done(outputPath: String, logPath: String) -> String {
-        String(format: localized("Done. Saved to %@. Log saved to %@."), outputPath, logPath)
+    nonisolated static func done(outputPath: String) -> String {
+        String(format: localized("Done. Saved to %@."), outputPath)
     }
 
-    nonisolated static func handBrakeFailed(exitCode: Int32, logPath: String) -> String {
-        String(format: localized("HandBrakeCLI failed with exit code %d. Log saved to %@."), exitCode, logPath)
+    nonisolated static func handBrakeFailed(exitCode: Int32) -> String {
+        String(format: localized("HandBrakeCLI failed with exit code %d."), exitCode)
     }
 
     nonisolated static func missingHandBrakeCLI(path: String) -> String {
@@ -169,6 +169,26 @@ enum AppStrings {
 
     nonisolated static func outputFileNotReadable(_ path: String, errorDescription: String) -> String {
         String(format: localized("SwiftRip could not verify the output file at %@. %@"), path, errorDescription)
+    }
+
+    nonisolated static func movieNotMoved(path: String, errorDescription: String) -> String {
+        String(
+            format: localized("SwiftRip could not move the movie to the output folder. Look for it at %@. %@"),
+            path,
+            errorDescription
+        )
+    }
+
+    nonisolated static func incompleteMovieNotDeleted(path: String, errorDescription: String) -> String {
+        String(
+            format: localized("SwiftRip could not delete the incomplete movie. Look for it at %@. %@"),
+            path,
+            errorDescription
+        )
+    }
+
+    nonisolated static func workingFolderNotRemoved(path: String, errorDescription: String) -> String {
+        String(format: localized("SwiftRip could not remove its folder at %@. %@"), path, errorDescription)
     }
 
     nonisolated static func ripLogTitle(appName: String) -> String {
@@ -265,10 +285,6 @@ enum AppStrings {
 
     nonisolated static func ripLogDeletedIncompleteOutputFile(_ path: String) -> String {
         String(format: localized("Deleted incomplete output file: %@"), path)
-    }
-
-    nonisolated static func ripLogCouldNotDeleteIncompleteOutputFile(_ errorDescription: String) -> String {
-        String(format: localized("Could not delete incomplete output file: %@"), errorDescription)
     }
 
     nonisolated static func ripLogUserRequestedStop() -> String {
