@@ -138,7 +138,8 @@ final class AppSettings {
     @ObservationIgnored
     private let moviesDirectoryURL: URL
     private var availableOutputDirectoryURL: URL?
-    /// Numbers each look for the folder, so that one ending late can't undo a newer one.
+    /// Numbers each look for the folder, so that one ending late can't undo a newer one
+    /// or a newer choice.
     @ObservationIgnored
     private var latestLook = 0
     private var preferences: UserPreferences
@@ -187,18 +188,19 @@ final class AppSettings {
     func setOutputDirectory(_ url: URL) throws {
         try outputDirectoryBookmarkStore.setDirectory(url)
         hasChosenOutputDirectory = true
-        availableOutputDirectoryURL = url
+        endLook(beginLook(), found: url)
     }
 
     func resetOutputDirectoryToMovies() {
         outputDirectoryBookmarkStore.forgetDirectory()
         hasChosenOutputDirectory = false
-        availableOutputDirectoryURL = nil
+        endLook(beginLook(), found: nil)
     }
 
-    /// Opens the chosen folder for a rip, or returns nil if there's none or it
-    /// can't be opened now. Either way it updates the folder shown, since a
-    /// drive can come and go while SwiftRip is open.
+    /// Opens the folder that's chosen now for a rip, or returns nil if there's none or
+    /// it can't be opened. Either way it updates the folder shown, since a drive can
+    /// come and go while SwiftRip is open. A folder chosen meanwhile stays the one
+    /// shown, and is for the next rip.
     func startAccessingOutputDirectory() async -> (any SecurityScopedResourceAccess)? {
         let look = beginLook()
         let access = await outputDirectoryBookmarkStore.startAccessingDirectory()
