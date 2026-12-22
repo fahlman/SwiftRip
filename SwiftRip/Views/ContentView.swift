@@ -139,6 +139,8 @@ struct ContentView: View {
             case .ignored, .ended:
                 break
             case .needsOutputDirectory:
+                // This asks for the folder, so the look from when the window opened mustn't ask too.
+                hasPresentedInitialOutputDirectoryPrompt = true
                 await alerts.ripDidEnd()
                 guard viewModel.commandAvailability.canRip else { return }
                 presentOutputDirectoryPicker(
