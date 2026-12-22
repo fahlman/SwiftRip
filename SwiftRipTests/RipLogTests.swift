@@ -60,11 +60,42 @@ struct RipLogTests {
         ])
     }
 
-    /// Writing can fail partway through, such as on a full disk, and then work.
-    @Test func keepsReportingItsFirstFailure() async throws {
+    @Test func keepsReportingThatItsFileIsGone() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
-        let log = await RipLog(
+        let log = await makeLog(in: testEnvironment)
+        await log.append("one")
+        #expect(await log.status == AppStrings.logSaved(to: log.url.path))
+
+        try FileManager.default.removeItem(at: log.url)
+        await log.append("two")
+        let failure = await log.status
+        #expect(failure.hasPrefix(AppStrings.couldNotWriteLog("")))
+
+        try "another file".write(to: log.url, atomically: true, encoding: .utf8)
+        await log.append("three")
+        #expect(await log.status == failure)
+        #expect(try String(contentsOf: log.url, encoding: .utf8) == "another file")
+    }
+
+    @Test func leavesAnotherFileWithItsNameAlone() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        let log = await makeLog(in: testEnvironment)
+        await log.append("one")
+
+        let movedURL = testEnvironment.logDirectory.appendingPathComponent("moved.log")
+        try FileManager.default.moveItem(at: log.url, to: movedURL)
+        try "another file".write(to: log.url, atomically: true, encoding: .utf8)
+        await log.append("two")
+
+        #expect(await log.status.hasPrefix(AppStrings.couldNotWriteLog("")))
+        #expect(try String(contentsOf: log.url, encoding: .utf8) == "another file")
+        #expect(try String(contentsOf: movedURL, encoding: .utf8).hasSuffix("onetwo"))
+    }
+
+    private func makeLog(in testEnvironment: RipTestSupport.RunnableTestEnvironment) async -> RipLog {
+        await RipLog(
             plan: RipPlan(
                 request: RipRequest(input: testEnvironment.dvd, outputURL: testEnvironment.outputURL),
                 movieURL: testEnvironment.outputURL,
@@ -74,17 +105,5 @@ struct RipLogTests {
             directoryURL: testEnvironment.logDirectory,
             now: Date.init
         )
-        await log.append("one")
-        #expect(await log.status == AppStrings.logSaved(to: log.url.path))
-
-        try FileManager.default.removeItem(at: log.url)
-        await log.append("two")
-        let failure = await log.status
-        #expect(failure.hasPrefix(AppStrings.couldNotWriteLog("")))
-
-        try "".write(to: log.url, atomically: true, encoding: .utf8)
-        await log.append("three")
-        #expect(await log.status == failure)
-        #expect(try String(contentsOf: log.url, encoding: .utf8) == "three")
     }
 }
