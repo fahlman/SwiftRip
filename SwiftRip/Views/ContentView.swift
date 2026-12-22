@@ -9,12 +9,11 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @State private var viewModel = RipViewModel()
-    @State private var interruptionCoordinator = RipInterruptionCoordinator.shared
+    @State private var alerts = MainWindowAlerts(interruptionCoordinator: .shared)
     @State private var isDVDPickerPresented = false
     @State private var isOutputDirectoryPickerPresented = false
     @State private var outputDirectoryPickerPurpose: OutputDirectoryPickerPurpose?
     @State private var outputDirectoryPickerMessage: String?
-    @State private var activeAlert: AppAlert?
     @State private var hasPresentedUsageNotice = false
     @State private var hasPresentedInitialOutputDirectoryPrompt = false
     @State private var hasRunLaunchAutomation = false
@@ -55,47 +54,30 @@ struct ContentView: View {
         .fileDialogConfirmationLabel(AppStrings.chooseOutputFolderPrompt)
         .fileDialogMessage(outputDirectoryPickerMessage.map(Text.init))
         .onDisappear {
-            viewModel.cancelRipForWindowCloseOrAppQuit()
+            Task {
+                await viewModel.stopRipForWindowCloseOrAppQuit()
+            }
         }
         .onAppear {
             viewModel.refreshDVDs()
-            interruptionCoordinator.isRipActive = viewModel.isEncoding
+            alerts.interruptionCoordinator.isRipActive = { [weak viewModel = viewModel] in
+                viewModel?.isEncoding ?? false
+            }
             Task { @MainActor in
                 await Task.yield()
                 continueLaunchAutomationIfAllowed()
             }
         }
         .onChange(of: viewModel.isEncoding) { _, isEncoding in
-            interruptionCoordinator.updateRipActivity(isEncoding)
-        }
-        .background(WindowCloseConfirmationGate())
-        .alert(AppStrings.stopRipConfirmationTitle, isPresented: stopRipConfirmationBinding) {
-            Button(AppStrings.keepRippingTitle, role: .cancel) {
-                interruptionCoordinator.clearPendingRequest()
+            if !isEncoding {
+                alerts.interruptionCoordinator.clearPendingRequest()
             }
-
-            Button(AppStrings.stopTitle, role: .destructive) {
-                confirmStopRipForInterruption()
-            }
-        } message: {
-            Text(AppStrings.stopRipConfirmationMessage)
         }
-        .alert(activeAlertTitle, isPresented: activeAlertBinding, presenting: activeAlert) { alert in
-            switch alert.kind {
-            case .warning:
-                Button(AppStrings.settingsOKTitle) {}
-            case .usageNotice:
-                Button(AppStrings.usageNoticeAcknowledgeTitle) {
-                    acknowledgeUsageNotice()
-                }
-
-                Button(AppStrings.quitTitle, role: .cancel) {
-                    NSApp.terminate(nil)
-                }
-            }
-        } message: { alert in
-            Text(alert.message)
-        }
+        .modifier(MainWindowAlertsModifier(
+            alerts: alerts,
+            stopRip: { await viewModel.stopRipForWindowCloseOrAppQuit() },
+            acknowledgeUsageNotice: acknowledgeUsageNotice
+        ))
         .toolbar {
             RipToolbar(actions: ripCommandActions)
         }
@@ -159,21 +141,22 @@ struct ContentView: View {
 
     private func startRip() {
         guard viewModel.commandAvailability.canRip else { return }
-        guard !viewModel.needsOutputDirectoryPermission else {
-            presentOutputDirectoryPicker(
-                purpose: .startRip,
-                message: AppStrings.outputFolderPermissionMessage
-            )
-            return
-        }
 
-        startRipAfterOutputPermission()
-    }
-
-    private func startRipAfterOutputPermission() {
         Task {
-            await viewModel.startRip { outputURL in
+            let result = await viewModel.startRip { outputURL in
                 NSWorkspace.shared.activateFileViewerSelecting([outputURL])
+            }
+
+            switch result {
+            case .ignored, .ended:
+                break
+            case .needsOutputDirectory:
+                presentOutputDirectoryPicker(
+                    purpose: .startRip,
+                    message: AppStrings.outputFolderPermissionMessage
+                )
+            case .failed(let message):
+                await alerts.showRipFailure(message) { viewModel.failureMessage == message }
             }
         }
     }
@@ -190,7 +173,7 @@ struct ContentView: View {
         guard !viewModel.hasAcknowledgedCurrentUsageNotice else { return true }
 
         hasPresentedUsageNotice = true
-        activeAlert = .usageNotice
+        alerts.current = .usageNotice
         return false
     }
 
@@ -224,7 +207,7 @@ struct ContentView: View {
 
     private func chooseDVD(at url: URL) {
         if !viewModel.chooseDVD(at: url) {
-            activeAlert = .warning(
+            alerts.current = .warning(
                 title: AppStrings.invalidDVDSelectionTitle,
                 message: AppStrings.chooseVideoTSFolder(directoryName: DVDVolume.videoTSDirectoryName)
             )
@@ -254,7 +237,7 @@ struct ContentView: View {
         do {
             try viewModel.setOutputDirectory(url)
         } catch {
-            activeAlert = .warning(
+            alerts.current = .warning(
                 title: AppStrings.outputFolderPermissionFailedTitle,
                 message: error.localizedDescription
             )
@@ -262,7 +245,7 @@ struct ContentView: View {
         }
 
         if purpose == .startRip {
-            startRipAfterOutputPermission()
+            startRip()
         }
     }
 
@@ -272,31 +255,6 @@ struct ContentView: View {
         viewModel.cancelRip()
     }
 
-    private var stopRipConfirmationBinding: Binding<Bool> {
-        Binding {
-            interruptionCoordinator.hasPendingRequest
-        } set: { isPresented in
-            if !isPresented {
-                interruptionCoordinator.clearPendingRequest()
-            }
-        }
-    }
-
-    private func confirmStopRipForInterruption() {
-        let pendingRequest = interruptionCoordinator.pendingRequest
-
-        viewModel.cancelRipForWindowCloseOrAppQuit()
-
-        switch pendingRequest {
-        case .windowClose:
-            interruptionCoordinator.closePendingWindowAfterConfirmation()
-        case .appQuit:
-            interruptionCoordinator.quitAppAfterConfirmation()
-        case nil:
-            interruptionCoordinator.clearPendingRequest()
-        }
-    }
-
     private func ejectDVD() {
         guard viewModel.commandAvailability.canEject else { return }
 
@@ -304,8 +262,8 @@ struct ContentView: View {
     }
 
     private func revealOutput() {
-        guard let outputURL = viewModel.outputURL else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([outputURL])
+        guard let movieURL = viewModel.movieURL else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([movieURL])
     }
 
     private func revealLog() {
@@ -339,44 +297,4 @@ private enum FirstRunUsageNoticePrompter {
 private enum OutputDirectoryPickerPurpose {
     case firstRun
     case startRip
-}
-
-private struct AppAlert: Identifiable {
-    enum Kind {
-        case usageNotice
-        case warning
-    }
-
-    let id = UUID()
-    let kind: Kind
-    let title: String
-    let message: String
-
-    static var usageNotice: AppAlert {
-        AppAlert(
-            kind: .usageNotice,
-            title: AppStrings.usageNoticeTitle,
-            message: AppStrings.usageNoticeMessage
-        )
-    }
-
-    static func warning(title: String, message: String) -> AppAlert {
-        AppAlert(kind: .warning, title: title, message: message)
-    }
-}
-
-private extension ContentView {
-    var activeAlertTitle: String {
-        activeAlert?.title ?? ""
-    }
-
-    var activeAlertBinding: Binding<Bool> {
-        Binding {
-            activeAlert != nil
-        } set: { isPresented in
-            if !isPresented {
-                activeAlert = nil
-            }
-        }
-    }
 }

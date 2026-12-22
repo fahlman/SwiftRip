@@ -31,11 +31,12 @@ extension RipTestSupport {
     @MainActor
     final class RecordingDVDInputAccess: DVDInputAccess {
         let url: URL
-        private(set) var isAccessing = true
+        private(set) var isAccessing: Bool
         private(set) var stopCount = 0
 
-        init(url: URL) {
+        init(url: URL, isAccessing: Bool = true) {
             self.url = url
+            self.isAccessing = isAccessing
         }
 
         func stopAccessing() {
