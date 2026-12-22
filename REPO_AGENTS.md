@@ -90,7 +90,10 @@ Only when the change touches them, and record each result separately:
 
 - `SwiftRipUITests`: for changes to windows, menus, controls, the About or
   Licenses commands, or other on-screen behavior. These drive the screen, so
-  the Mac must be hands-off while they run. The shared `SwiftRip` scheme lists
+  the Mac must be hands-off while they run. XCTest closes any running app with
+  the tested app's bundle ID, so Debug builds have their own,
+  `fahlsing.com.SwiftRip.debug`. On a Release build, these tests would close an
+  installed SwiftRip, even during a rip. The shared `SwiftRip` scheme lists
   only `SwiftRipTests`, so select the UI test target explicitly and confirm in
   the results that its cases ran before claiming UI coverage.
 - `Scripts/signed-sandbox-rip-smoke.zsh --app PATH`: signed-app preflight for
