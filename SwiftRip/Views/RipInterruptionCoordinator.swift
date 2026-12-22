@@ -17,10 +17,12 @@ enum RipInterruptionRequest {
 final class RipInterruptionCoordinator {
     static let shared = RipInterruptionCoordinator()
 
-    var isRipActive = false
     private(set) var pendingRequest: RipInterruptionRequest?
-    private(set) var shouldAllowConfirmedAppQuit = false
-    private(set) var shouldAllowConfirmedWindowClose = false
+
+    /// Asks the rip itself. A copy kept here could still say no just after HandBrake
+    /// launched, and quitting then would leave it running.
+    @ObservationIgnored
+    var isRipActive: @MainActor () -> Bool = { false }
 
     /// The main window, which `WindowCloseConfirmationGate` is in.
     @ObservationIgnored
@@ -38,19 +40,11 @@ final class RipInterruptionCoordinator {
     }
 
     var shouldConfirmAppQuit: Bool {
-        isRipActive && !shouldAllowConfirmedAppQuit
-    }
-
-    func updateRipActivity(_ isRipActive: Bool) {
-        self.isRipActive = isRipActive
-
-        if !isRipActive {
-            clearPendingRequest()
-        }
+        isRipActive()
     }
 
     func shouldConfirmWindowClose() -> Bool {
-        guard isRipActive, !shouldAllowConfirmedWindowClose else { return false }
+        guard isRipActive() else { return false }
 
         pendingRequest = .windowClose
         return true
@@ -62,13 +56,12 @@ final class RipInterruptionCoordinator {
 
     func clearPendingRequest() {
         pendingRequest = nil
-        shouldAllowConfirmedAppQuit = false
-        shouldAllowConfirmedWindowClose = false
     }
 
     /// Closes the window or quits, as the user just confirmed, but only after
-    /// `stopRip` returns. Takes the request first, since the alert clears it. If
-    /// the rip ended before the answer, there's no request left and nothing to stop.
+    /// `stopRip` returns. The rip has ended by then, so neither asks again. Takes the
+    /// request first, since the alert clears it. If the rip ended before the answer,
+    /// there's no request left and nothing to stop.
     func confirmPendingRequest(stopRip: @escaping @MainActor () async -> Void) {
         guard let request = pendingRequest else { return }
         clearPendingRequest()
@@ -78,11 +71,8 @@ final class RipInterruptionCoordinator {
 
             switch request {
             case .windowClose:
-                shouldAllowConfirmedWindowClose = true
                 window?.performClose(nil)
-                shouldAllowConfirmedWindowClose = false
             case .appQuit:
-                shouldAllowConfirmedAppQuit = true
                 quitApp()
             }
         }

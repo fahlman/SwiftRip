@@ -59,14 +59,18 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            alerts.interruptionCoordinator.isRipActive = viewModel.isEncoding
+            alerts.interruptionCoordinator.isRipActive = { [weak viewModel = viewModel] in
+                viewModel?.isEncoding ?? false
+            }
             Task { @MainActor in
                 await Task.yield()
                 continueLaunchAutomationIfAllowed()
             }
         }
         .onChange(of: viewModel.isEncoding) { _, isEncoding in
-            alerts.interruptionCoordinator.updateRipActivity(isEncoding)
+            if !isEncoding {
+                alerts.interruptionCoordinator.clearPendingRequest()
+            }
         }
         .modifier(MainWindowAlertsModifier(
             alerts: alerts,
