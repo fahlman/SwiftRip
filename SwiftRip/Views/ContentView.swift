@@ -150,8 +150,18 @@ struct ContentView: View {
                     message: AppStrings.outputFolderPermissionMessage
                 )
             case .failed(let message):
-                await alerts.showRipFailure(message) { viewModel.failureMessage == message }
+                await alerts.showFailure(title: AppStrings.ripFailedTitle, message: message) {
+                    viewModel.failureMessage == message
+                }
+            case .notEjected(let message):
+                await showEjectFailure(message)
             }
+        }
+    }
+
+    private func showEjectFailure(_ message: String) async {
+        await alerts.showFailure(title: AppStrings.ejectFailedTitle, message: message) {
+            viewModel.ejectFailureMessage == message
         }
     }
 
@@ -250,6 +260,9 @@ struct ContentView: View {
 
         Task {
             await viewModel.ejectCompletedDVD()
+            if let message = viewModel.ejectFailureMessage {
+                await showEjectFailure(message)
+            }
         }
     }
 

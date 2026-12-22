@@ -70,7 +70,7 @@ struct RipViewModelPreflightTests {
 
         #expect(logText.contains("libdvdcss.2.dylib was not found"))
         #expect(logText.contains("Outcome: Preflight failed"))
-        #expect(viewModel.statusMessage.contains("libdvdcss.2.dylib was not found"))
+        #expect(viewModel.failureMessage?.contains("libdvdcss.2.dylib was not found") == true)
         #expect(!viewModel.isEncoding)
     }
 
@@ -91,7 +91,7 @@ struct RipViewModelPreflightTests {
 
         #expect(logText.contains("SwiftRip preset was not found"))
         #expect(logText.contains("Outcome: Preflight failed"))
-        #expect(viewModel.statusMessage.contains("SwiftRip preset was not found"))
+        #expect(viewModel.failureMessage?.contains("SwiftRip preset was not found") == true)
         #expect(!viewModel.isEncoding)
     }
 
@@ -113,9 +113,9 @@ struct RipViewModelPreflightTests {
         await viewModel.startRip { _ in }
 
         #expect(runner.runCount == 0)
-        #expect(viewModel.statusMessage.contains(
+        #expect(viewModel.failureMessage?.contains(
             AppStrings.outputDirectoryNotWritable(lockedDirectory.path, errorDescription: "")
-        ))
+        ) == true)
         #expect(!viewModel.commandAvailability.canRevealOutput)
     }
 
@@ -135,6 +135,6 @@ struct RipViewModelPreflightTests {
 
         #expect(ripNotifier.completedOutputURLs.isEmpty)
         #expect(ripNotifier.failureMessages.isEmpty)
-        #expect(viewModel.statusMessage.contains("HandBrakeCLI was not found"))
+        #expect(viewModel.failureMessage?.contains("HandBrakeCLI was not found") == true)
     }
 }

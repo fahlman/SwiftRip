@@ -69,7 +69,6 @@ struct RipViewModelSelectionTests {
         #expect(viewModel.selectedDVD == nil)
         #expect(!viewModel.commandAvailability.canRip)
         #expect(!viewModel.hasSelectedDVD)
-        #expect(viewModel.statusMessage == AppStrings.chooseVideoTSFolder(directoryName: DVDVolume.videoTSDirectoryName))
     }
 
     @Test func chooseDVDRejectsVideoTSFolderSelection() throws {
@@ -88,7 +87,6 @@ struct RipViewModelSelectionTests {
         #expect(!didChooseDVD)
         #expect(viewModel.selectedDVD == nil)
         #expect(!viewModel.hasSelectedDVD)
-        #expect(viewModel.statusMessage == AppStrings.chooseVideoTSFolder(directoryName: DVDVolume.videoTSDirectoryName))
     }
 
     @Test func chooseDVDReplacingSelectionStopsPreviousAccess() throws {

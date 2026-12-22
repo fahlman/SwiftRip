@@ -16,6 +16,9 @@ enum RipStartResult: Equatable {
     case ended
     /// The rip couldn't start or failed, and the user should be told why.
     case failed(message: String)
+    /// The rip finished, but its disc couldn't be ejected, and the user should be
+    /// told why.
+    case notEjected(message: String)
 }
 
 /// Runs rips and holds what the main window shows. The window reads `state`'s
@@ -81,7 +84,7 @@ final class RipViewModel {
 
         guard isValidDVD(at: url) else {
             access.stopAccessing()
-            clearDVDSelection(statusMessage: AppStrings.chooseVideoTSFolder(directoryName: DVDVolume.videoTSDirectoryName))
+            clearDVDSelection()
             return false
         }
 
@@ -148,6 +151,7 @@ final class RipViewModel {
         clearDVDInputAccess()
     }
 
+    /// Ejects the last finished rip's disc. If that fails, `ejectFailureMessage` says why.
     func ejectCompletedDVD() async {
         guard state.canEjectCompletedDVD, let selectedDVD = state.selectedDVD else { return }
 
@@ -155,16 +159,16 @@ final class RipViewModel {
         do {
             try await environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
         } catch {
-            state.markEjectFailed(statusMessage: error.localizedDescription)
+            state.markEjectFailed(message: error.localizedDescription)
             return
         }
 
         clearDVDSelection()
     }
 
-    private func clearDVDSelection(statusMessage: String = AppStrings.initialStatusMessage) {
+    private func clearDVDSelection() {
         clearDVDInputAccess()
-        state.clearDVDSelection(statusMessage: statusMessage)
+        state.clearDVDSelection()
     }
 
     private func replaceDVDInputAccess(with access: any SecurityScopedResourceAccess) {
@@ -213,8 +217,11 @@ final class RipViewModel {
             await handleRipEngineEvent(event, of: plan, revealOutput: revealOutput)
 
             // Read as the rip ends, before the user can choose another disc.
-            if case .finished = event, let failureMessage = state.failureMessage {
-                result = .failed(message: failureMessage)
+            guard case .finished = event else { continue }
+            if let message = state.failureMessage {
+                result = .failed(message: message)
+            } else if let message = state.ejectFailureMessage {
+                result = .notEjected(message: message)
             }
         }
         return result
@@ -262,7 +269,7 @@ final class RipViewModel {
     private func beginEncoding(_ selectedDVD: DVDVolume) async {
         await activeLog?.appendParagraph(AppStrings.ripLogStartedRipping(selectedDVD.name))
         encodingStartedAt = environment.dateProvider()
-        state.beginEncoding(statusMessage: AppStrings.ripping(selectedDVD.name))
+        state.beginEncoding()
     }
 
     private func estimatedRemainingTime(for progress: Double) -> TimeInterval? {
@@ -313,8 +320,7 @@ final class RipViewModel {
         await activeLog?.appendOutcome(AppStrings.ripLogOutcomeCompleted)
         await activeLog?.appendExitCode(exitCode)
 
-        let logStatus = await activeLog?.status ?? ""
-        state.markCompleted(statusMessage: "\(AppStrings.done(outputPath: movieURL.path)) \(logStatus)")
+        state.markCompleted()
         clearDVDInputAccess()
         if environment.appSettings.shouldRevealCompletedFile {
             revealOutput(movieURL)
@@ -409,12 +415,12 @@ final class RipViewModel {
             // should know about.
             await markFailed("\(AppStrings.ripStopped) \(cleanupFailure)")
         } else {
-            state.markCanceled(statusMessage: AppStrings.ripStopped)
+            state.markCanceled()
         }
     }
 
     private func markFailed(_ reason: String) async {
         let logStatus = await activeLog?.status ?? ""
-        state.markFailed(statusMessage: "\(reason) \(logStatus)")
+        state.markFailed(message: "\(reason) \(logStatus)")
     }
 }

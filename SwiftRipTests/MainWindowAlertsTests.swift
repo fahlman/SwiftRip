@@ -22,7 +22,7 @@ struct MainWindowAlertsTests {
         #expect(await host.nextSheetEvent() == .began("Stop Rip?"))
 
         // The rip fails before the question is answered.
-        await host.alerts.showRipFailure("No output file.") { true }
+        await host.alerts.showFailure(title: "Rip Failed", message: "No output file.") { true }
         #expect(await host.nextSheetEvent() == .ended)
         #expect(await host.nextSheetEvent() == .began("Rip Failed: No output file."))
 
@@ -43,11 +43,11 @@ struct MainWindowAlertsTests {
         let host = await AlertHost.make()
         defer { host.close() }
 
-        await host.alerts.showRipFailure("First.") { true }
+        await host.alerts.showFailure(title: "Rip Failed", message: "First.") { true }
         #expect(await host.nextSheetEvent() == .began("Rip Failed: First."))
 
         // A retry started from the menu bar can fail with the first alert still up.
-        let retry = Task { await host.alerts.showRipFailure("Second.") { true } }
+        let retry = Task { await host.alerts.showFailure(title: "Rip Failed", message: "Second.") { true } }
         #expect(host.clickDefaultButton())
         #expect(await host.nextSheetEvent() == .ended)
         await retry.value
@@ -68,7 +68,7 @@ struct MainWindowAlertsTests {
         #expect(await host.nextSheetEvent() == .began("Stop Rip?"))
 
         // Another rip has started by the time the question is gone.
-        await host.alerts.showRipFailure("Out of date.") { false }
+        await host.alerts.showFailure(title: "Rip Failed", message: "Out of date.") { false }
         #expect(await host.nextSheetEvent() == .ended)
         #expect(host.alerts.current == nil)
 
