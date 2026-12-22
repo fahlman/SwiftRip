@@ -56,13 +56,18 @@ final class OutputDirectoryBookmarkStore {
     }
 
     var hasDirectory: Bool {
-        userDefaults.data(forKey: Self.bookmarkKey) != nil
+        savedBookmark != nil
+    }
+
+    private var savedBookmark: Data? {
+        userDefaults.data(forKey: Self.bookmarkKey)
     }
 
     /// The chosen folder, or nil if there's none or it can't be found now.
     /// Finding it doesn't mean it can be opened; only starting access shows that.
     func findDirectory() async -> URL? {
-        await resolvedBookmark()?.url
+        guard let bookmarkData = savedBookmark else { return nil }
+        return await Self.resolve(bookmarkData, with: bookmarks)?.url
     }
 
     func setDirectory(_ url: URL) throws {
@@ -73,30 +78,24 @@ final class OutputDirectoryBookmarkStore {
         userDefaults.removeObject(forKey: Self.bookmarkKey)
     }
 
+    /// Opens the folder that's chosen when this is called. The user can choose another
+    /// one, or none, while this one is being looked for.
     func startAccessingDirectory() async -> (any SecurityScopedResourceAccess)? {
-        guard let bookmark = await resolvedBookmark() else { return nil }
+        guard
+            let bookmarkData = savedBookmark,
+            let bookmark = await Self.resolve(bookmarkData, with: bookmarks)
+        else { return nil }
 
         let access = accessProvider.startAccessing(bookmark.url)
         guard access.isAccessing else { return nil }
 
-        if bookmark.isStale {
+        if bookmark.isStale, savedBookmark == bookmarkData {
             // Renewing needs the access just started. If it fails, the old
             // bookmark still opened the folder, so keep that one.
             try? setDirectory(bookmark.url)
         }
 
         return access
-    }
-
-    /// The user can choose another folder, or none, while this one is being looked for.
-    private func resolvedBookmark() async -> (url: URL, isStale: Bool)? {
-        while let bookmarkData = userDefaults.data(forKey: Self.bookmarkKey) {
-            let bookmark = await Self.resolve(bookmarkData, with: bookmarks)
-            if userDefaults.data(forKey: Self.bookmarkKey) == bookmarkData {
-                return bookmark
-            }
-        }
-        return nil
     }
 
     @concurrent
