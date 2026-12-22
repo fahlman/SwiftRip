@@ -6,79 +6,81 @@
 import Foundation
 
 enum AppStrings {
-    nonisolated static let chooseDVDTitle = localized("Choose DVD…")
-    nonisolated static let chooseDVDToolbarLabel = localized("DVD")
-    nonisolated static let ripTitle = localized("Rip")
-    nonisolated static let stopTitle = localized("Stop")
-    nonisolated static let ejectTitle = localized("Eject")
-    nonisolated static let ripMenuTitle = localized("Rip")
-    nonisolated static let checkForUpdatesTitle = localized("Check for Updates…")
-    nonisolated static let revealOutputTitle = localized("Reveal Output in Finder")
-    nonisolated static let revealLogTitle = localized("Reveal Log in Finder")
-    nonisolated static let noValidDVDTitle = localized("No valid DVD")
-    nonisolated static let invalidDVDSelectionTitle = localized("Not a Video DVD")
-    nonisolated static let ripCompleteNotificationTitle = localized("Rip Complete")
-    nonisolated static let ripFailedTitle = localized("Rip Failed")
-    nonisolated static let stopRipConfirmationTitle = localized("Stop Rip?")
-    nonisolated static let stopRipConfirmationMessage = localized("Stopping now will terminate HandBrakeCLI and delete the incomplete output file.")
-    nonisolated static let keepRippingTitle = localized("Keep Ripping")
-    nonisolated static let dvdStatusAccessibilityLabel = localized("DVD status")
-    nonisolated static let progressAccessibilityLabel = localized("Rip progress")
-    nonisolated static let initialStatusMessage = localized("Choose a DVD and output file to begin.")
-    nonisolated static let showLicensesTitle = localized("Show Licenses")
-    nonisolated static let versionUnknown = localized("Version unknown")
-    nonisolated static let settingsFilesTitle = localized("Files")
-    nonisolated static let settingsOutputLocationTitle = localized("Output Location:")
-    nonisolated static let settingsChangeTitle = localized("Change…")
-    nonisolated static let settingsResetTitle = localized("Reset")
-    nonisolated static let settingsOKTitle = localized("OK")
-    nonisolated static let settingsChangePrompt = localized("Change")
-    nonisolated static let chooseOutputFolderPrompt = localized("Choose Output Folder")
-    nonisolated static let outputFolderPermissionMessage = localized("SwiftRip needs permission to save ripped movies outside its app container. Choose Movies or another output folder.")
-    nonisolated static let outputFolderPermissionFailedTitle = localized("Could Not Use Output Folder")
-    nonisolated static let outputDirectoryMissing = localized("The output folder does not exist.")
-    nonisolated static let outputDirectoryNotFolder = localized("The output location is not a folder.")
-    nonisolated static let firstRunOutputFolderMessage = localized("Choose where SwiftRip should save ripped movies. You can change this later in Settings.")
-    nonisolated static let usageNoticeTitle = localized("Use SwiftRip Responsibly")
-    nonisolated static let usageNoticeMessage = localized("SwiftRip is intended for personal backup or archival use of DVDs you own or otherwise have the legal right to copy. Laws vary by location. You are responsible for using SwiftRip legally.")
-    nonisolated static let usageNoticeAcknowledgeTitle = localized("I Understand")
-    nonisolated static let quitTitle = localized("Quit")
-    nonisolated static let settingsCompletionTitle = localized("Completion")
-    nonisolated static let settingsCompletionSoundTitle = localized("Sound:")
-    nonisolated static let settingsNotificationTitle = localized("Show notification when finished")
-    nonisolated static let settingsRevealCompletedFileTitle = localized("Reveal completed file in Finder")
-    nonisolated static let settingsAutoEjectTitle = localized("Eject DVD after successful rip")
-    nonisolated static let settingsFilenameFormatTitle = localized("Filename Format:")
-    nonisolated static let completionSoundGlassTitle = localized("Glass")
-    nonisolated static let completionSoundPingTitle = localized("Ping")
-    nonisolated static let completionSoundHeroTitle = localized("Hero")
-    nonisolated static let completionSoundNoneTitle = localized("None")
-    nonisolated static let filenameFormatTitleCaseTitle = localized("Movie Name.m4v")
-    nonisolated static let filenameFormatOriginalNameTitle = localized("MOVIE_NAME.m4v")
-    nonisolated static let filenameFormatDatedTitleCaseTitle = localized("Movie Name - YYYY-MM-DD.m4v")
-    nonisolated static let ripLogOutcomeCompleted = localized("Completed")
-    nonisolated static let ripLogOutcomeFailed = localized("Failed")
-    nonisolated static let ripLogOutcomeCanceled = localized("Canceled")
-    nonisolated static let ripLogOutcomePreflightFailed = localized("Preflight failed")
-    nonisolated static let ripLogFallbackDVDName = localized("DVD")
-    nonisolated static let ripLogRipStoppedByUser = localized("Rip stopped by user.")
-    nonisolated static let ripNotificationCompletionErrorPrefix = localized("Could not show completion notification")
-    nonisolated static let ripNotificationFailureErrorPrefix = localized("Could not show failure notification")
+    nonisolated static let chooseDVDTitle = String(localized: "Choose DVD…")
+    nonisolated static let chooseDVDToolbarLabel = String(localized: "DVD")
+    nonisolated static let ripTitle = String(localized: "Rip")
+    nonisolated static let stopTitle = String(localized: "Stop")
+    nonisolated static let ejectTitle = String(localized: "Eject")
+    nonisolated static let ripMenuTitle = String(localized: "Rip")
+    nonisolated static let checkForUpdatesTitle = String(localized: "Check for Updates…")
+    nonisolated static let revealOutputTitle = String(localized: "Reveal Output in Finder")
+    nonisolated static let revealLogTitle = String(localized: "Reveal Log in Finder")
+    nonisolated static let noValidDVDTitle = String(localized: "No valid DVD")
+    nonisolated static let invalidDVDSelectionTitle = String(localized: "Not a Video DVD")
+    nonisolated static let ripCompleteNotificationTitle = String(localized: "Rip Complete")
+    nonisolated static let missingPartsTitle = String(localized: "Some of the DVD Could Not Be Read")
+    nonisolated static let ripFailedTitle = String(localized: "Rip Failed")
+    nonisolated static let noMovieFound = String(localized: "No movie was found on the DVD. It may no longer be in the drive.")
+    nonisolated static let unreadableDVD = String(localized: "The DVD could not be read. It may be dirty, scratched or no longer in the drive.")
+    nonisolated static let outputDriveFull = String(localized: "The output drive is full. Free up some space, then try again.")
+    nonisolated static let ripNotCompleted = String(localized: "The rip could not be completed.")
+    nonisolated static let ejectFailedTitle = String(localized: "Could Not Eject DVD")
+    nonisolated static let stopRipConfirmationTitle = String(localized: "Stop Rip?")
+    nonisolated static let stopRipConfirmationMessage = String(localized: "Stopping now will terminate HandBrakeCLI and delete the incomplete output file.")
+    nonisolated static let keepRippingTitle = String(localized: "Keep Ripping")
+    nonisolated static let dvdStatusAccessibilityLabel = String(localized: "DVD status")
+    nonisolated static let dvdStatusNoDVD = String(localized: "No DVD selected")
+    nonisolated static let dvdStatusReady = String(localized: "Ready to rip")
+    nonisolated static let dvdStatusStarting = String(localized: "Starting")
+    nonisolated static let dvdStatusRipping = String(localized: "Ripping")
+    nonisolated static let dvdStatusEjecting = String(localized: "Ejecting")
+    nonisolated static let progressAccessibilityLabel = String(localized: "Rip progress")
+    nonisolated static let showLicensesTitle = String(localized: "Show Licenses")
+    nonisolated static let versionUnknown = String(localized: "Version unknown")
+    nonisolated static let settingsFilesTitle = String(localized: "Files")
+    nonisolated static let settingsOutputLocationTitle = String(localized: "Output Location:")
+    nonisolated static let settingsChangeTitle = String(localized: "Change…")
+    nonisolated static let settingsResetTitle = String(localized: "Reset")
+    nonisolated static let settingsOKTitle = String(localized: "OK")
+    nonisolated static let settingsChangePrompt = String(localized: "Change")
+    nonisolated static let chooseOutputFolderPrompt = String(localized: "Choose Output Folder")
+    nonisolated static let outputFolderPermissionMessage = String(localized: "SwiftRip needs permission to save ripped movies outside its app container. Choose Movies or another output folder.")
+    nonisolated static let outputFolderPermissionFailedTitle = String(localized: "Could Not Use Output Folder")
+    nonisolated static let outputDirectoryMissing = String(localized: "The output folder does not exist.")
+    nonisolated static let outputDirectoryNotFolder = String(localized: "The output location is not a folder.")
+    nonisolated static let firstRunOutputFolderMessage = String(localized: "Choose where SwiftRip should save ripped movies. You can change this later in Settings.")
+    nonisolated static let usageNoticeTitle = String(localized: "Use SwiftRip Responsibly")
+    nonisolated static let usageNoticeMessage = String(localized: "SwiftRip is intended for personal backup or archival use of DVDs you own or otherwise have the legal right to copy. Laws vary by location. You are responsible for using SwiftRip legally.")
+    nonisolated static let usageNoticeAcknowledgeTitle = String(localized: "I Understand")
+    nonisolated static let quitTitle = String(localized: "Quit")
+    nonisolated static let settingsCompletionTitle = String(localized: "Completion")
+    nonisolated static let settingsCompletionSoundTitle = String(localized: "Sound:")
+    nonisolated static let settingsNotificationTitle = String(localized: "Show notification when finished")
+    nonisolated static let settingsRevealCompletedFileTitle = String(localized: "Reveal completed file in Finder")
+    nonisolated static let settingsAutoEjectTitle = String(localized: "Eject DVD after successful rip")
+    nonisolated static let settingsFilenameFormatTitle = String(localized: "Filename Format:")
+    nonisolated static let completionSoundGlassTitle = String(localized: "Glass")
+    nonisolated static let completionSoundPingTitle = String(localized: "Ping")
+    nonisolated static let completionSoundHeroTitle = String(localized: "Hero")
+    nonisolated static let completionSoundNoneTitle = String(localized: "None")
+    nonisolated static let filenameFormatTitleCaseTitle = String(localized: "Movie Name.m4v")
+    nonisolated static let filenameFormatOriginalNameTitle = String(localized: "MOVIE_NAME.m4v")
+    nonisolated static let filenameFormatDatedTitleCaseTitle = String(localized: "Movie Name - YYYY-MM-DD.m4v")
+    nonisolated static let ripLogOutcomeCompleted = String(localized: "Completed")
+    nonisolated static let ripLogOutcomeFailed = String(localized: "Failed")
+    nonisolated static let ripLogOutcomeCanceled = String(localized: "Canceled")
+    nonisolated static let ripLogOutcomePreflightFailed = String(localized: "Preflight failed")
+    nonisolated static let ripLogFallbackDVDName = String(localized: "DVD")
+    nonisolated static let ripLogRipStoppedByUser = String(localized: "Rip stopped by user.")
+    nonisolated static let ripNotificationCompletionErrorPrefix = String(localized: "Could not show completion notification")
+    nonisolated static let ripNotificationFailureErrorPrefix = String(localized: "Could not show failure notification")
 
     nonisolated static func build(_ build: String) -> String {
-        String(format: localized("Build %@"), build)
+        String(localized: "Build \(build)")
     }
 
     nonisolated static func chooseVideoTSFolder(directoryName: String) -> String {
-        String(format: localized("Choose a folder that contains a %@ directory."), directoryName)
-    }
-
-    nonisolated static func readyToRip(_ dvdName: String) -> String {
-        String(format: localized("Ready to rip %@."), dvdName)
-    }
-
-    nonisolated static func ripping(_ dvdName: String) -> String {
-        String(format: localized("Ripping %@..."), dvdName)
+        String(localized: "Choose a folder that contains a \(directoryName) directory.")
     }
 
     private static let remainingTimeFormatter = {
@@ -96,197 +98,189 @@ enum AppStrings {
     }
 
     nonisolated static func percentComplete(_ percent: Int) -> String {
-        String(format: localized("%d percent"), percent)
+        String(localized: "\(percent, specifier: "%d") percent")
     }
 
     nonisolated static func ripCompleteNotificationBody(fileName: String) -> String {
-        String(format: localized("Saved %@"), fileName)
+        String(localized: "Saved \(fileName)")
     }
 
-    nonisolated static func ripFailedNotificationBody(fileName: String, exitCode: Int32) -> String {
-        String(format: localized("%@ failed with exit code %d."), fileName, exitCode)
+    nonisolated static func missingParts(fileName: String) -> String {
+        String(localized: "\(fileName) was saved, but parts of the movie are missing. Clean the DVD, then rip it again.")
     }
 
-    nonisolated static let ripStopping = localized("Stopping…")
-    nonisolated static let ripStopped = localized("Rip stopped.")
-
-    nonisolated static func done(outputPath: String) -> String {
-        String(format: localized("Done. Saved to %@."), outputPath)
-    }
-
-    nonisolated static func handBrakeFailed(exitCode: Int32) -> String {
-        String(format: localized("HandBrakeCLI failed with exit code %d."), exitCode)
-    }
+    nonisolated static let ripStopping = String(localized: "Stopping…")
+    nonisolated static let ripStopped = String(localized: "Rip stopped.")
 
     nonisolated static func missingHandBrakeCLI(path: String) -> String {
-        String(format: localized("%@ was not found at %@."), RipConfiguration.handBrakeCLIExecutableName, path)
+        String(localized: "\(RipConfiguration.handBrakeCLIExecutableName) was not found at \(path).")
     }
 
     nonisolated static func missingLibdvdcss(path: String) -> String {
-        String(format: localized("%@ was not found at %@."), RipConfiguration.libdvdcssLibraryName, path)
+        String(localized: "\(RipConfiguration.libdvdcssLibraryName) was not found at \(path).")
     }
 
     nonisolated static func missingPreset(appName: String, path: String) -> String {
-        String(format: localized("%@ preset was not found at %@."), appName, path)
+        String(localized: "\(appName) preset was not found at \(path).")
     }
 
     nonisolated static func logSaved(to logPath: String) -> String {
-        String(format: localized("Log saved to %@."), logPath)
+        String(localized: "Log saved to \(logPath).")
     }
 
     nonisolated static func couldNotWriteLog(_ errorDescription: String) -> String {
-        String(format: localized("Could not write log: %@"), errorDescription)
+        String(localized: "Could not write log: \(errorDescription)")
     }
 
     nonisolated static func outputDirectoryNotWritable(_ path: String, errorDescription: String) -> String {
-        String(format: localized("SwiftRip cannot write to %@. %@"), path, errorDescription)
+        String(localized: "SwiftRip cannot write to \(path). \(errorDescription)")
     }
 
     nonisolated static func outputFileMissing(_ path: String) -> String {
-        String(format: localized("HandBrakeCLI finished, but no output file was created at %@."), path)
+        String(localized: "HandBrakeCLI finished, but no output file was created at \(path).")
     }
 
     nonisolated static func outputFileEmpty(_ path: String) -> String {
-        String(format: localized("HandBrakeCLI finished, but the output file at %@ is empty."), path)
+        String(localized: "HandBrakeCLI finished, but the output file at \(path) is empty.")
     }
 
     nonisolated static func outputFileIsFolder(_ path: String) -> String {
-        String(format: localized("HandBrakeCLI finished, but %@ is a folder instead of a movie file."), path)
+        String(localized: "HandBrakeCLI finished, but \(path) is a folder instead of a movie file.")
     }
 
     nonisolated static func outputFileNotReadable(_ path: String, errorDescription: String) -> String {
-        String(format: localized("SwiftRip could not verify the output file at %@. %@"), path, errorDescription)
+        String(localized: "SwiftRip could not verify the output file at \(path). \(errorDescription)")
     }
 
     nonisolated static func movieNotMoved(path: String, errorDescription: String) -> String {
-        String(
-            format: localized("SwiftRip could not move the movie to the output folder. Look for it at %@. %@"),
-            path,
-            errorDescription
-        )
+        String(localized: "SwiftRip could not move the movie to the output folder. Look for it at \(path). \(errorDescription)")
+    }
+
+    /// A file's name, without its extension.
+    nonisolated static func incompleteMovieName(_ movieName: String) -> String {
+        String(localized: "\(movieName) (incomplete)")
+    }
+
+    nonisolated static func incompleteMovieKept(fileName: String) -> String {
+        String(localized: "The incomplete movie was saved as \(fileName).")
     }
 
     nonisolated static func incompleteMovieNotDeleted(path: String, errorDescription: String) -> String {
-        String(
-            format: localized("SwiftRip could not delete the incomplete movie. Look for it at %@. %@"),
-            path,
-            errorDescription
-        )
+        String(localized: "SwiftRip could not delete the incomplete movie. Look for it at \(path). \(errorDescription)")
     }
 
     nonisolated static func workingFolderNotRemoved(path: String, errorDescription: String) -> String {
-        String(format: localized("SwiftRip could not remove its folder at %@. %@"), path, errorDescription)
+        String(localized: "SwiftRip could not remove its folder at \(path). \(errorDescription)")
     }
 
     nonisolated static func ripLogTitle(appName: String) -> String {
-        String(format: localized("%@ Log"), appName)
+        String(localized: "\(appName) Log")
     }
 
     nonisolated static func ripLogApp(appName: String, version: String) -> String {
-        String(format: localized("App: %@ %@"), appName, version)
+        String(localized: "App: \(appName) \(version)")
     }
 
     nonisolated static func ripLogStarted(_ startedAt: String) -> String {
-        String(format: localized("Started: %@"), startedAt)
+        String(localized: "Started: \(startedAt)")
     }
 
     nonisolated static func ripLogDVD(_ dvdName: String) -> String {
-        String(format: localized("DVD: %@"), dvdName)
+        String(localized: "DVD: \(dvdName)")
     }
 
     nonisolated static func ripLogInput(_ path: String) -> String {
-        String(format: localized("Input: %@"), path)
+        String(localized: "Input: \(path)")
     }
 
     nonisolated static func ripLogOutput(_ path: String) -> String {
-        String(format: localized("Output: %@"), path)
+        String(localized: "Output: \(path)")
     }
 
     nonisolated static func ripLogHandBrakeCLI(_ path: String) -> String {
-        String(format: localized("HandBrakeCLI: %@"), path)
+        String(localized: "HandBrakeCLI: \(path)")
     }
 
     nonisolated static func ripLogLibdvdcss(_ path: String) -> String {
-        String(format: localized("libdvdcss: %@"), path)
+        String(localized: "libdvdcss: \(path)")
     }
 
     nonisolated static func ripLogPreset(_ path: String) -> String {
-        String(format: localized("Preset: %@"), path)
+        String(localized: "Preset: \(path)")
     }
 
     nonisolated static func ripLogCommand(executablePath: String, arguments: String) -> String {
-        String(format: localized("Command: %@ %@"), executablePath, arguments)
+        String(localized: "Command: \(executablePath) \(arguments)")
     }
 
+    /// Logs keep one number format, whatever the Mac's region.
+    private nonisolated static let logLocale = Locale(identifier: "en_US_POSIX")
+
     nonisolated static func ripLogExitCode(_ exitCode: Int32) -> String {
-        String(format: localized("Exit code: %d"), exitCode)
+        String(localized: "Exit code: \(exitCode, specifier: "%d")", locale: logLocale)
     }
 
     nonisolated static func ripLogOutcome(_ outcome: String) -> String {
-        String(format: localized("Outcome: %@"), outcome)
+        String(localized: "Outcome: \(outcome)")
     }
 
     nonisolated static func ripLogFinished(_ finishedAt: String) -> String {
-        String(format: localized("Finished: %@"), finishedAt)
+        String(localized: "Finished: \(finishedAt)")
     }
 
     nonisolated static func ripLogElapsed(_ elapsed: String) -> String {
-        String(format: localized("Elapsed: %@"), elapsed)
+        String(localized: "Elapsed: \(elapsed)")
     }
 
     nonisolated static func ripLogElapsedSeconds(_ seconds: Double) -> String {
-        String(format: localized("%.2f seconds"), seconds)
+        String(localized: "\(seconds, specifier: "%.2f") seconds", locale: logLocale)
     }
 
     nonisolated static func ripLogSelectedDVD(_ dvdName: String) -> String {
-        String(format: localized("%@: Selected DVD: %@"), RipConfiguration.appName, dvdName)
+        String(localized: "\(RipConfiguration.appName): Selected DVD: \(dvdName)")
     }
 
     nonisolated static func ripLogOutputFile(_ path: String) -> String {
-        String(format: localized("%@: Output file: %@"), RipConfiguration.appName, path)
+        String(localized: "\(RipConfiguration.appName): Output file: \(path)")
     }
 
     nonisolated static func ripLogStartedRipping(_ dvdName: String) -> String {
-        String(format: localized("%@: Started ripping %@"), RipConfiguration.appName, dvdName)
+        String(localized: "\(RipConfiguration.appName): Started ripping \(dvdName)")
     }
 
     nonisolated static func ripLogCompletedOutputProtected(_ path: String) -> String {
-        String(format: localized("Completed output protected from cancellation cleanup: %@"), path)
+        String(localized: "Completed output protected from cancellation cleanup: \(path)")
     }
 
     nonisolated static func ripLogOutputPreserved(_ path: String) -> String {
-        String(format: localized("Output preserved for inspection: %@"), path)
+        String(localized: "Output preserved for inspection: \(path)")
     }
 
     nonisolated static func ripLogRipCompletedSuccessfully() -> String {
-        String(format: localized("%@: Rip completed successfully"), RipConfiguration.appName)
+        String(localized: "\(RipConfiguration.appName): Rip completed successfully")
     }
 
     nonisolated static func ripLogRipFailedOutputPreserved() -> String {
-        String(format: localized("%@: Rip failed; output preserved for inspection"), RipConfiguration.appName)
+        String(localized: "\(RipConfiguration.appName): Rip failed; output preserved for inspection")
     }
 
     nonisolated static func ripLogOutputValidationFailed() -> String {
-        String(format: localized("%@: Output validation failed"), RipConfiguration.appName)
+        String(localized: "\(RipConfiguration.appName): Output validation failed")
     }
 
     nonisolated static func ripLogDeletedIncompleteOutputFile(_ path: String) -> String {
-        String(format: localized("Deleted incomplete output file: %@"), path)
+        String(localized: "Deleted incomplete output file: \(path)")
     }
 
     nonisolated static func ripLogUserRequestedStop() -> String {
-        String(format: localized("%@: User requested stop"), RipConfiguration.appName)
+        String(localized: "\(RipConfiguration.appName): User requested stop")
     }
 
     nonisolated static func handBrakeLaunchFailed(_ errorDescription: String) -> String {
-        String(format: localized("Failed to launch HandBrakeCLI: %@"), errorDescription)
+        String(localized: "Failed to launch HandBrakeCLI: \(errorDescription)")
     }
 
     nonisolated static func handBrakeOutputReadFailed(_ errorDescription: String) -> String {
-        String(format: localized("Could not read HandBrakeCLI output: %@"), errorDescription)
-    }
-
-    private nonisolated static func localized(_ key: String) -> String {
-        String(localized: String.LocalizationValue(key))
+        String(localized: "Could not read HandBrakeCLI output: \(errorDescription)")
     }
 }

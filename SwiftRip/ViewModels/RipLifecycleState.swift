@@ -23,9 +23,10 @@ struct RipLifecycleState: Sendable {
         case ripping(RipProgress)
         /// The user chose to stop, but HandBrake hasn't ended yet.
         case stopping(RipProgress)
-        case completed
+        /// With why its disc is still in the drive, if ejecting it failed.
+        case completed(ejectFailureMessage: String?)
         case ejecting
-        case failed
+        case failed(message: String)
         case canceled
     }
 
@@ -35,8 +36,10 @@ struct RipLifecycleState: Sendable {
     /// The current or last rip's own file: where HandBrake is writing it, then where it
     /// ended up. Nil until HandBrake has scanned the disc, and if the rip left no file.
     var movieURL: URL?
+    /// Whether the last rip's movie isn't whole, because the disc couldn't be read all
+    /// the way. It's still true once the disc is gone.
+    private(set) var movieHasMissingParts = false
     var logFileURL: URL?
-    var statusMessage = AppStrings.initialStatusMessage
 
     var hasSelectedDVD: Bool {
         selectedDVD != nil
@@ -49,8 +52,39 @@ struct RipLifecycleState: Sendable {
     /// Why the last rip couldn't start or failed. A rip the user stopped isn't
     /// a failure.
     var failureMessage: String? {
-        guard case .failed = phase else { return nil }
-        return statusMessage
+        guard case .failed(let message) = phase else { return nil }
+        return message
+    }
+
+    /// Why the last try to eject the disc failed. Trying again clears it.
+    var ejectFailureMessage: String? {
+        guard case .completed(let ejectFailureMessage) = phase else { return nil }
+        return ejectFailureMessage
+    }
+
+    /// What VoiceOver says for the disc's picture. The disc's name, the progress and
+    /// the remaining time are read from their own places in the window.
+    var spokenStatus: String {
+        switch phase {
+        case .idle:
+            return AppStrings.dvdStatusNoDVD
+        case .ready:
+            return AppStrings.dvdStatusReady
+        case .preflighting:
+            return AppStrings.dvdStatusStarting
+        case .ripping:
+            return AppStrings.dvdStatusRipping
+        case .stopping:
+            return AppStrings.ripStopping
+        case .completed:
+            return movieHasMissingParts ? AppStrings.missingPartsTitle : AppStrings.ripCompleteNotificationTitle
+        case .ejecting:
+            return AppStrings.dvdStatusEjecting
+        case .failed:
+            return AppStrings.ripFailedTitle
+        case .canceled:
+            return AppStrings.ripStopped
+        }
     }
 
     var isEncoding: Bool {
@@ -103,27 +137,25 @@ struct RipLifecycleState: Sendable {
     mutating func selectDVD(_ dvd: DVDVolume) {
         selectedDVD = dvd
         movieURL = nil
-        statusMessage = AppStrings.readyToRip(dvd.name)
+        movieHasMissingParts = false
         phase = .ready
     }
 
-    mutating func clearDVDSelection(statusMessage: String = AppStrings.initialStatusMessage) {
+    mutating func clearDVDSelection() {
         self = RipLifecycleState()
-        self.statusMessage = statusMessage
     }
 
     /// Counts the rip as under way before anything is created or launched for it,
     /// so quitting asks first and the disc can't be changed.
     mutating func beginPreflight() {
-        guard let selectedDVD else { return }
+        guard hasSelectedDVD else { return }
         movieURL = nil
-        statusMessage = AppStrings.readyToRip(selectedDVD.name)
+        movieHasMissingParts = false
         phase = .preflighting
     }
 
-    mutating func beginEncoding(statusMessage: String) {
+    mutating func beginEncoding() {
         guard case .preflighting = phase else { return }
-        self.statusMessage = statusMessage
         phase = .ripping(.zero)
     }
 
@@ -144,27 +176,27 @@ struct RipLifecycleState: Sendable {
     }
 
     /// The disc is still in, so it can be ejected again.
-    mutating func markEjectFailed(statusMessage: String) {
+    mutating func markEjectFailed(message: String) {
         guard case .ejecting = phase else { return }
-        self.statusMessage = statusMessage
-        phase = .completed
+        phase = .completed(ejectFailureMessage: message)
     }
 
-    mutating func markCompleted(statusMessage: String) {
-        endRip(as: .completed, statusMessage: statusMessage)
-    }
-
-    mutating func markFailed(statusMessage: String) {
-        endRip(as: .failed, statusMessage: statusMessage)
-    }
-
-    mutating func markCanceled(statusMessage: String) {
-        endRip(as: .canceled, statusMessage: statusMessage)
-    }
-
-    private mutating func endRip(as phase: Phase, statusMessage: String) {
+    mutating func markCompleted(hasMissingParts: Bool) {
         guard isEncoding else { return }
-        self.statusMessage = statusMessage
+        movieHasMissingParts = hasMissingParts
+        phase = .completed(ejectFailureMessage: nil)
+    }
+
+    mutating func markFailed(message: String) {
+        endRip(as: .failed(message: message))
+    }
+
+    mutating func markCanceled() {
+        endRip(as: .canceled)
+    }
+
+    private mutating func endRip(as phase: Phase) {
+        guard isEncoding else { return }
         self.phase = phase
     }
 }

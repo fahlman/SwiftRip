@@ -12,18 +12,18 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testAccessibilitySurfacesAndMenus() throws {
-        let app = XCUIApplication.launchSwiftRip()
+        let app = try XCUIApplication.launchSwiftRip()
 
-        XCTAssertTrue(element("chooseDVDToolbarButton", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(element("ripToolbarButton", in: app).exists)
-        XCTAssertTrue(element("stopToolbarButton", in: app).exists)
-        XCTAssertTrue(element("ejectToolbarButton", in: app).exists)
-        XCTAssertTrue(element("dvdStatus", in: app).exists)
-        XCTAssertTrue(element("dvdName", in: app).exists)
+        XCTAssertTrue(app.element("chooseDVDToolbarButton").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.element("ripToolbarButton").exists)
+        XCTAssertTrue(app.element("stopToolbarButton").exists)
+        XCTAssertTrue(app.element("ejectToolbarButton").exists)
+        XCTAssertTrue(app.element("dvdStatus").exists)
+        XCTAssertTrue(app.element("dvdName").exists)
 
         app.typeKey(",", modifierFlags: .command)
 
-        XCTAssertTrue(element("settingsWindow", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.element("settingsWindow").waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Output Location:"].exists)
         XCTAssertTrue(app.staticTexts["Filename Format:"].exists)
         XCTAssertTrue(app.buttons["Change…"].exists)
@@ -54,7 +54,7 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testFirstRunOutputPermissionPromptCanBeCanceled() throws {
-        let app = XCUIApplication.launchSwiftRip(environment: [
+        let app = try XCUIApplication.launchSwiftRip(environment: [
             "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"
         ])
 
@@ -62,7 +62,34 @@ final class SwiftRipUITests: XCTestCase {
         XCTAssertTrue(openPanel.buttons["Cancel"].waitForExistence(timeout: 5))
 
         openPanel.buttons["Cancel"].click()
-        XCTAssertTrue(element("chooseDVDToolbarButton", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.element("chooseDVDToolbarButton").waitForExistence(timeout: 5))
+    }
+
+    /// A new user agrees to use SwiftRip legally before choosing where to save.
+    @MainActor
+    func testUsageNoticeLeadsToTheOutputFolder() throws {
+        let app = try XCUIApplication.launchSwiftRip(environment: [
+            "SWIFTRIP_SUPPRESS_USAGE_NOTICE": "0",
+            "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"
+        ])
+
+        XCTAssertTrue(app.staticTexts["Use SwiftRip Responsibly"].waitForExistence(timeout: 5))
+        let openPanel = app.element("open-panel")
+        XCTAssertFalse(openPanel.exists)
+
+        app.buttons["I Understand"].click()
+        XCTAssertTrue(openPanel.buttons["Cancel"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Use SwiftRip Responsibly"].exists)
+        openPanel.buttons["Cancel"].click()
+    }
+
+    @MainActor
+    func testUsageNoticeCanQuit() throws {
+        let app = try XCUIApplication.launchSwiftRip(environment: ["SWIFTRIP_SUPPRESS_USAGE_NOTICE": "0"])
+
+        XCTAssertTrue(app.staticTexts["Use SwiftRip Responsibly"].waitForExistence(timeout: 5))
+        app.buttons["Quit"].click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
     }
 
     @MainActor
@@ -72,9 +99,9 @@ final class SwiftRipUITests: XCTestCase {
         try FileManager.default.createDirectory(at: invalidDVDURL, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: invalidDVDURL) }
 
-        let app = XCUIApplication.launchSwiftRip()
+        let app = try XCUIApplication.launchSwiftRip()
 
-        element("chooseDVDToolbarButton", in: app).click()
+        app.element("chooseDVDToolbarButton").click()
         chooseFolder(invalidDVDURL, confirmationButtons: ["Choose DVD…", "Choose DVD", "Open"], in: app)
 
         XCTAssertTrue(app.staticTexts["Not a Video DVD"].waitForExistence(timeout: 5))
@@ -122,11 +149,6 @@ final class SwiftRipUITests: XCTestCase {
         }
 
         return element.comboBoxes.firstMatch
-    }
-
-    @MainActor
-    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any)[identifier]
     }
 
     @MainActor

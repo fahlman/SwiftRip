@@ -26,7 +26,7 @@ struct ContentView: View {
             progress: viewModel.progress,
             progressCaption: progressCaption,
             displayName: viewModel.dvdDisplayName,
-            accessibilityValue: dvdStatusAccessibilityValue
+            spokenStatus: viewModel.spokenStatus
         )
         .padding()
         .frame(
@@ -107,20 +107,6 @@ struct ContentView: View {
         chooseDVD(at: url)
     }
 
-    private var dvdStatusAccessibilityValue: String {
-        if viewModel.isEncoding, let selectedDVDName = viewModel.selectedDVDName {
-            return ([
-                viewModel.isStopping ? nil : AppStrings.ripping(selectedDVDName),
-                AppStrings.percentComplete(viewModel.progress.percent),
-                progressCaption
-            ] as [String?])
-                .compactMap(\.self)
-                .joined(separator: " ")
-        }
-
-        return viewModel.dvdDisplayName
-    }
-
     private var progressCaption: String? {
         guard !viewModel.isStopping else { return AppStrings.ripStopping }
         guard viewModel.isEncoding, let remainingTime = viewModel.progress.remainingTime else { return nil }
@@ -148,9 +134,23 @@ struct ContentView: View {
                     purpose: .startRip,
                     message: AppStrings.outputFolderPermissionMessage
                 )
+            case .endedWithMissingParts(let message):
+                await alerts.showFailure(title: AppStrings.missingPartsTitle, message: message) {
+                    viewModel.movieHasMissingParts
+                }
             case .failed(let message):
-                await alerts.showRipFailure(message) { viewModel.failureMessage == message }
+                await alerts.showFailure(title: AppStrings.ripFailedTitle, message: message) {
+                    viewModel.failureMessage == message
+                }
+            case .notEjected(let message):
+                await showEjectFailure(message)
             }
+        }
+    }
+
+    private func showEjectFailure(_ message: String) async {
+        await alerts.showFailure(title: AppStrings.ejectFailedTitle, message: message) {
+            viewModel.ejectFailureMessage == message
         }
     }
 
@@ -250,6 +250,9 @@ struct ContentView: View {
 
         Task {
             await viewModel.ejectCompletedDVD()
+            if let message = viewModel.ejectFailureMessage {
+                await showEjectFailure(message)
+            }
         }
     }
 
