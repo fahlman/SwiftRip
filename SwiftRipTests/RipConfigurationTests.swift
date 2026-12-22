@@ -25,7 +25,7 @@ struct RipConfigurationTests {
             "--preset-import-file", presetURL.path,
             "-Z", RipConfiguration.appName,
             "-i", "/Volumes/Movie",
-            "-t", "1",
+            "--main-feature",
             "-o", "/tmp/Movie.m4v"
         ])
     }
