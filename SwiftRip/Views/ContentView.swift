@@ -145,6 +145,8 @@ struct ContentView: View {
             case .ignored, .ended:
                 break
             case .needsOutputDirectory:
+                await alerts.ripDidEnd()
+                guard viewModel.commandAvailability.canRip else { return }
                 presentOutputDirectoryPicker(
                     purpose: .startRip,
                     message: AppStrings.outputFolderPermissionMessage
@@ -182,6 +184,7 @@ struct ContentView: View {
 
         // The user may have gone on while a slow drive was looked for. A rip asks for
         // a folder if it needs one.
+        guard !viewModel.isEncoding else { return }
         guard !isDVDPickerPresented, !isOutputDirectoryPickerPresented, alerts.current?.kind != .warning else { return }
         guard !hasPresentedInitialOutputDirectoryPrompt else { return }
         let switches = LaunchSwitches.current

@@ -138,6 +138,9 @@ final class AppSettings {
     @ObservationIgnored
     private let moviesDirectoryURL: URL
     private var availableOutputDirectoryURL: URL?
+    /// Numbers each look for the folder, so that one ending late can't undo a newer one.
+    @ObservationIgnored
+    private var latestLook = 0
     private var preferences: UserPreferences
 
     convenience init() {
@@ -176,7 +179,9 @@ final class AppSettings {
 
     /// Looks for the chosen folder. Until this returns, Movies is shown.
     func findOutputDirectory() async {
-        availableOutputDirectoryURL = await outputDirectoryBookmarkStore.findDirectory()
+        let look = beginLook()
+        let url = await outputDirectoryBookmarkStore.findDirectory()
+        endLook(look, found: url)
     }
 
     func setOutputDirectory(_ url: URL) throws {
@@ -195,9 +200,20 @@ final class AppSettings {
     /// can't be opened now. Either way it updates the folder shown, since a
     /// drive can come and go while SwiftRip is open.
     func startAccessingOutputDirectory() async -> (any SecurityScopedResourceAccess)? {
+        let look = beginLook()
         let access = await outputDirectoryBookmarkStore.startAccessingDirectory()
-        availableOutputDirectoryURL = access?.url
+        endLook(look, found: access?.url)
         return access
+    }
+
+    private func beginLook() -> Int {
+        latestLook += 1
+        return latestLook
+    }
+
+    private func endLook(_ look: Int, found url: URL?) {
+        guard look == latestLook else { return }
+        availableOutputDirectoryURL = url
     }
 
     func acknowledgeCurrentUsageNotice() {
