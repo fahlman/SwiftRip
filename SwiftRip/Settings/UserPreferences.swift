@@ -51,6 +51,7 @@ struct UserPreferencesStore {
     }
 
     private func load<Value: RawRepresentable>(_ key: String, into value: inout Value) where Value.RawValue == String {
-        value = userDefaults.string(forKey: key).flatMap(Value.init(rawValue:)) ?? value
+        guard let rawValue = userDefaults.string(forKey: key), let saved = Value(rawValue: rawValue) else { return }
+        value = saved
     }
 }
