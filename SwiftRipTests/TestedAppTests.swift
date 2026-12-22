@@ -11,7 +11,8 @@ import Testing
 struct TestedAppTests {
     @Test func aDebugBuildMayBeLaunched() throws {
         try withApp(bundleID: "fahlsing.com.SwiftRip.debug") { app in
-            #expect(try TestedApp(at: app).url == app)
+            let testedApp = try TestedApp(at: app)
+            #expect(testedApp.url == app)
         }
     }
 
