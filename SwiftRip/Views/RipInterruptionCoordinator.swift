@@ -79,6 +79,13 @@ final class RipInterruptionCoordinator {
     }
 }
 
+/// Asks before the main window closes during a rip, and tells the coordinator which
+/// window that is.
+///
+/// This is AppKit because SwiftUI can't keep the window open until HandBrake has
+/// exited. Its `dismissalConfirmationDialog` lets the window close as soon as Stop is
+/// clicked, and a rip that fails first couldn't withdraw it. Its
+/// `windowDismissBehavior` only turns closing off, without a question.
 struct WindowCloseConfirmationGate: NSViewRepresentable {
     let interruptionCoordinator: RipInterruptionCoordinator
 
@@ -94,6 +101,10 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
 
     func updateNSView(_ nsView: WindowObservingView, context: Context) {}
 
+    static func dismantleNSView(_ nsView: WindowObservingView, coordinator: Coordinator) {
+        coordinator.detach()
+    }
+
     /// Says when it's in a window. SwiftUI updates a view before that, and might
     /// not update it again.
     final class WindowObservingView: NSView {
@@ -107,8 +118,17 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
         }
     }
 
+    /// The window's delegate, in front of SwiftUI's own. It answers only whether the
+    /// window may close. SwiftUI's delegate gets every other call, as if this weren't here.
     final class Coordinator: NSObject, NSWindowDelegate {
-        weak var previousDelegate: NSWindowDelegate?
+        /// Safe without a check by the compiler: it's set on the main actor, and only
+        /// AppKit asks the two overrides below about it, on the main thread, as it does
+        /// everything with a window's delegate.
+        ///
+        /// Kept alive while this stands in front of it. AppKit goes on sending what
+        /// `responds(to:)` once said yes to, and with nobody to pass it on to, the app
+        /// would crash.
+        private nonisolated(unsafe) var swiftUIDelegate: NSWindowDelegate?
         private let interruptionCoordinator: RipInterruptionCoordinator
 
         init(interruptionCoordinator: RipInterruptionCoordinator) {
@@ -121,9 +141,17 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
             // SwiftUI may still be setting the window up, with its own delegate.
             Task {
                 guard window.delegate !== self else { return }
-                previousDelegate = window.delegate
+                swiftUIDelegate = window.delegate
                 window.delegate = self
             }
+        }
+
+        /// Gives the window its own delegate back. If the window is already going away,
+        /// this keeps that delegate for whatever calls are left.
+        func detach() {
+            guard let window = interruptionCoordinator.window, window.delegate === self else { return }
+            window.delegate = swiftUIDelegate
+            swiftUIDelegate = nil
         }
 
         func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -131,7 +159,15 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
                 return false
             }
 
-            return previousDelegate?.windowShouldClose?(sender) ?? true
+            return swiftUIDelegate?.windowShouldClose?(sender) ?? true
+        }
+
+        override nonisolated func responds(to selector: Selector!) -> Bool {
+            super.responds(to: selector) || swiftUIDelegate?.responds(to: selector) == true
+        }
+
+        override nonisolated func forwardingTarget(for selector: Selector!) -> Any? {
+            swiftUIDelegate
         }
     }
 }

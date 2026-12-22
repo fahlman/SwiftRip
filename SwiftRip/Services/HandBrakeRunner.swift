@@ -7,12 +7,12 @@ import Darwin
 import Dispatch
 import Foundation
 
-enum HandBrakeOutputChannel: Equatable, Sendable {
+nonisolated enum HandBrakeOutputChannel: Equatable, Sendable {
     case standardOutput
     case standardError
 }
 
-struct HandBrakeOutput: Sendable {
+nonisolated struct HandBrakeOutput: Sendable {
     let channel: HandBrakeOutputChannel
     let text: String
 }
@@ -30,7 +30,7 @@ nonisolated enum HandBrakeOutcome: Equatable, Sendable {
     case launchFailed
 }
 
-enum HandBrakeEvent: Sendable {
+nonisolated enum HandBrakeEvent: Sendable {
     case output(HandBrakeOutput)
     case ended(HandBrakeOutcome)
 }

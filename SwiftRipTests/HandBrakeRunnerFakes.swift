@@ -45,14 +45,18 @@ extension RipTestSupport {
         }
     }
 
+    @MainActor
     final class WaitingHandBrakeRunner: HandBrakeRunning {
+        private(set) var runCount = 0
+
         nonisolated func events(
             executablePath: String,
             arguments: [String],
             stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
-                Task {
+                Task { @MainActor in
+                    runCount += 1
                     continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
                     if let outputURL = RipTestSupport.outputURL(from: arguments) {
                         try? "incomplete output".write(to: outputURL, atomically: true, encoding: .utf8)
@@ -65,6 +69,36 @@ extension RipTestSupport {
                     continuation.finish()
                 }
             }
+        }
+    }
+
+    /// Prints what a test tells it to, and exits when it's told to.
+    final class ScriptedHandBrakeRunner: HandBrakeRunning {
+        private let script = AsyncStream<HandBrakeEvent>.makeStream()
+        private let movie: String
+
+        init(movie: String = "movie") {
+            self.movie = movie
+        }
+
+        func print(_ text: String) {
+            script.continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: text)))
+        }
+
+        func exit(code: Int32) {
+            script.continuation.yield(.ended(.exited(code: code)))
+            script.continuation.finish()
+        }
+
+        func events(
+            executablePath: String,
+            arguments: [String],
+            stopRequest: RipStopRequest
+        ) -> AsyncStream<HandBrakeEvent> {
+            if let outputURL = RipTestSupport.outputURL(from: arguments) {
+                try? movie.write(to: outputURL, atomically: true, encoding: .utf8)
+            }
+            return script.stream
         }
     }
 
@@ -87,9 +121,18 @@ extension RipTestSupport {
         }
     }
 
+    /// Prints what a test gives it, when the test gives it.
     @MainActor
-    final class CountingWaitingHandBrakeRunner: HandBrakeRunning {
-        private(set) var runCount = 0
+    final class PromptedHandBrakeRunner: HandBrakeRunning {
+        private let output = AsyncStream<String>.makeStream()
+
+        func say(_ text: String) {
+            output.continuation.yield(text)
+        }
+
+        func exit() {
+            output.continuation.finish()
+        }
 
         nonisolated func events(
             executablePath: String,
@@ -98,15 +141,10 @@ extension RipTestSupport {
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
                 Task { @MainActor in
-                    runCount += 1
-                    continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
-                    if let outputURL = RipTestSupport.outputURL(from: arguments) {
-                        try? "incomplete output".write(to: outputURL, atomically: true, encoding: .utf8)
+                    for await text in output.stream {
+                        continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: text)))
                     }
-
-                    await stopRequest.waitForRequest()
-
-                    continuation.yield(.ended(.stopped(exitCode: 15)))
+                    continuation.yield(.ended(.exited(code: 0)))
                     continuation.finish()
                 }
             }
@@ -121,7 +159,7 @@ extension RipTestSupport {
         private(set) var runCount = 0
         private(set) var isStopping = false
         private(set) var hasExited = false
-        /// Called as HandBrake launches, before anything else can run.
+        /// Called as HandBrake launches, before it prints anything.
         var onLaunch: @MainActor () -> Void = {}
         private let writesOutput: Bool
         private let exitGate = AsyncStream<Void>.makeStream()
@@ -139,9 +177,9 @@ extension RipTestSupport {
             arguments: [String],
             stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
-            MainActor.assumeIsolated { onLaunch() }
-            return AsyncStream { continuation in
+            AsyncStream { continuation in
                 Task { @MainActor in
+                    onLaunch()
                     runCount += 1
                     continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
                     await stopRequest.waitForRequest()

@@ -5,11 +5,11 @@
 
 import Foundation
 
-struct RipPreflightCheck {
+nonisolated struct RipPreflightCheck {
     let configuration: RipConfiguration
     let fileManager: FileManager
 
-    func failureMessage(outputURL: URL) -> String? {
+    func failureMessage(input: DVDVolume, outputURL: URL) -> String? {
         if let outputDirectoryFailure = outputDirectoryFailureMessage(for: outputURL) {
             return outputDirectoryFailure
         }
@@ -24,6 +24,10 @@ struct RipPreflightCheck {
 
         if !fileManager.fileExists(atPath: configuration.presetURL.path) {
             return AppStrings.missingPreset(appName: RipConfiguration.appName, path: configuration.presetURL.path)
+        }
+
+        if !input.isAvailable(using: fileManager) {
+            return AppStrings.dvdNoLongerAvailable
         }
 
         return nil
@@ -45,7 +49,7 @@ struct RipPreflightCheck {
     }
 }
 
-struct RipPostflightCheck {
+nonisolated struct RipPostflightCheck {
     let fileManager: FileManager
 
     func failureMessage(outputURL: URL) -> String? {

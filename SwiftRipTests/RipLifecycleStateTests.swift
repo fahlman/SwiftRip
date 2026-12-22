@@ -10,59 +10,155 @@ import Testing
 @MainActor
 struct RipLifecycleStateTests {
 
-    @Test func primaryActionFollowsPhase() {
+    @Test func availableActionsFollowPhase() {
         let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
-        let outputURL = URL(fileURLWithPath: "/tmp/Movie.m4v")
         var state = RipLifecycleState()
 
-        #expect(state.primaryAction == .chooseDVD)
         #expect(!state.hasSelectedDVD)
         #expect(state.selectedDVDName == nil)
 
-        state.selectDVD(dvd, outputURL: outputURL, statusMessage: "Ready")
-        #expect(state.primaryAction == .rip)
+        state.selectDVD(dvd)
+        #expect(state.commandAvailability.canRip)
         #expect(state.hasSelectedDVD)
         #expect(state.selectedDVDName == "MOVIE")
 
-        state.prepareRipSession(
-            makeSession(dvd: dvd, outputURL: outputURL),
-            statusMessage: "Preparing"
-        )
-        #expect(state.primaryAction == .stop)
+        state.beginPreflight()
+        #expect(state.commandAvailability.canStop)
 
-        state.beginEncoding(statusMessage: "Ripping")
-        #expect(state.primaryAction == .stop)
+        state.beginEncoding()
+        #expect(state.commandAvailability.canStop)
 
-        state.markCompleted(statusMessage: "Done")
-        #expect(state.primaryAction == .eject)
+        state.markCompleted(hasMissingParts: false)
+        #expect(state.commandAvailability.canEject)
+    }
+
+    /// HandBrake can keep printing after it's told to stop, which mustn't make it
+    /// look as if the rip goes on.
+    @Test func stoppingLastsUntilTheRipEnds() {
+        var state = RipLifecycleState()
+        state.beginStopping()
+        #expect(!state.isStopping)
+
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        state.beginPreflight()
+        state.beginStopping()
+        state.beginEncoding()
+        #expect(state.isStopping)
+        state.markCanceled()
+        #expect(!state.isStopping)
+
+        state.beginPreflight()
+        state.beginEncoding()
+        state.updateProgress(RipProgress(value: 0.4))
+        state.beginStopping()
+        state.updateProgress(RipProgress(value: 0.5))
+        #expect(state.isStopping)
+        #expect(state.isEncoding)
+        #expect(state.progress.value == 0.4)
+        #expect(!state.commandAvailability.canStop)
+        #expect(!state.commandAvailability.canRip)
+
+        // It may have finished just before.
+        state.markCompleted(hasMissingParts: false)
+        #expect(!state.isStopping)
+        #expect(state.commandAvailability.canEject)
+    }
+
+    /// VoiceOver reads the name and the progress from their own places.
+    @Test func spokenStatusSaysOnlyWhatTheDiscIsDoing() {
+        var state = RipLifecycleState()
+        #expect(state.spokenStatus == "No DVD selected")
+
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        #expect(state.spokenStatus == "Ready to rip")
+        state.beginPreflight()
+        #expect(state.spokenStatus == "Starting")
+        state.beginEncoding()
+        state.updateProgress(RipProgress(value: 0.5, remainingTime: 60))
+        #expect(state.spokenStatus == "Ripping")
+
+        var stopped = state
+        stopped.beginStopping()
+        #expect(stopped.spokenStatus == "Stopping…")
+        stopped.markCanceled()
+        #expect(stopped.spokenStatus == "Rip stopped.")
+        var failed = state
+        failed.markFailed(message: "Failed")
+        #expect(failed.spokenStatus == "Rip Failed")
+        var cut = state
+        cut.markCompleted(hasMissingParts: true)
+        #expect(cut.spokenStatus == "Some of the DVD Could Not Be Read")
+
+        state.markCompleted(hasMissingParts: false)
+        #expect(state.spokenStatus == "Rip Complete")
+        state.beginEjecting()
+        #expect(state.spokenStatus == "Ejecting")
     }
 
     @Test func onlyAFailedRipHasAFailureMessage() {
         let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
-        let outputURL = URL(fileURLWithPath: "/tmp/Movie.m4v")
-        let session = makeSession(dvd: dvd, outputURL: outputURL)
         var state = RipLifecycleState()
         #expect(state.failureMessage == nil)
 
-        state.selectDVD(dvd, outputURL: outputURL, statusMessage: "Ready")
-        state.prepareRipSession(session, statusMessage: "Preparing")
+        state.selectDVD(dvd)
+        state.beginPreflight()
         #expect(state.failureMessage == nil)
-        state.markFailed(statusMessage: "The output folder does not exist.")
+        state.markFailed(message: "The output folder does not exist.")
         #expect(state.failureMessage == "The output folder does not exist.")
 
         // Trying again clears it, and stopping or finishing isn't a failure.
-        state.prepareRipSession(session, statusMessage: "Preparing")
+        state.beginPreflight()
         #expect(state.failureMessage == nil)
-        state.markCanceled(statusMessage: "Stopped")
+        state.markCanceled()
         #expect(state.failureMessage == nil)
-        state.prepareRipSession(session, statusMessage: "Preparing")
-        state.markCompleted(statusMessage: "Done")
+        state.beginPreflight()
+        state.markCompleted(hasMissingParts: false)
         #expect(state.failureMessage == nil)
+    }
+
+    @Test func onlyADiscThatStayedInHasAnEjectFailureMessage() {
+        var state = RipLifecycleState()
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        state.beginPreflight()
+        state.markCompleted(hasMissingParts: false)
+        #expect(state.ejectFailureMessage == nil)
+
+        state.beginEjecting()
+        state.markEjectFailed(message: "The disc is in use.")
+        #expect(state.ejectFailureMessage == "The disc is in use.")
+        #expect(state.failureMessage == nil)
+        #expect(state.commandAvailability.canEject)
+
+        state.beginEjecting()
+        #expect(state.ejectFailureMessage == nil)
+    }
+
+    @Test func missingPartsAreForgottenWithTheMovieTheyAreMissingFrom() {
+        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
+        var state = RipLifecycleState()
+        state.selectDVD(dvd)
+        state.beginPreflight()
+        state.markCompleted(hasMissingParts: true)
+
+        // The movie is no more whole after a failed eject.
+        state.beginEjecting()
+        state.markEjectFailed(message: "The disc is in use.")
+        #expect(state.movieHasMissingParts)
+
+        // Nor is it once the disc is gone.
+        var removed = state
+        removed.removeDVD()
+        #expect(removed.movieHasMissingParts)
+
+        var nextRip = state
+        nextRip.beginPreflight()
+        #expect(!nextRip.movieHasMissingParts)
+        state.selectDVD(dvd)
+        #expect(!state.movieHasMissingParts)
     }
 
     @Test func commandAvailabilityFollowsPhaseAndURLs() {
         let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
-        let outputURL = URL(fileURLWithPath: "/tmp/Movie.m4v")
         var state = RipLifecycleState()
 
         #expect(state.commandAvailability == RipCommandAvailability(
@@ -74,7 +170,7 @@ struct RipLifecycleStateTests {
             canRevealLog: false
         ))
 
-        state.selectDVD(dvd, outputURL: outputURL, statusMessage: "Ready")
+        state.selectDVD(dvd)
         #expect(state.commandAvailability == RipCommandAvailability(
             canChooseDVD: true,
             canRip: true,
@@ -84,10 +180,8 @@ struct RipLifecycleStateTests {
             canRevealLog: false
         ))
 
-        state.prepareRipSession(
-            makeSession(dvd: dvd, outputURL: outputURL),
-            statusMessage: "Preparing"
-        )
+        state.beginPreflight()
+        state.logFileURL = URL(fileURLWithPath: "/tmp/Movie.log")
         #expect(state.commandAvailability == RipCommandAvailability(
             canChooseDVD: false,
             canRip: false,
@@ -98,33 +192,22 @@ struct RipLifecycleStateTests {
         ))
 
         // There's nothing to reveal until the rip has a file of its own.
-        state.mutateActiveRip { $0.movieURL = outputURL }
+        state.movieURL = URL(fileURLWithPath: "/tmp/Movie.m4v")
         #expect(state.commandAvailability.canRevealOutput)
 
-        state.beginEncoding(statusMessage: "Ripping")
+        state.beginEncoding()
         #expect(state.commandAvailability.canRip == false)
         #expect(state.commandAvailability.canStop == true)
         #expect(state.commandAvailability.canEject == false)
 
-        state.markCompleted(statusMessage: "Done")
+        state.markCompleted(hasMissingParts: false)
         #expect(state.commandAvailability.canRip == false)
         #expect(state.commandAvailability.canStop == false)
         #expect(state.commandAvailability.canEject == true)
         #expect(state.commandAvailability.canRevealOutput)
 
-        state.selectDVD(dvd, outputURL: outputURL, statusMessage: "Ready")
+        state.selectDVD(dvd)
         #expect(!state.commandAvailability.canRevealOutput)
-    }
-
-    private func makeSession(dvd: DVDVolume, outputURL: URL) -> RipSession {
-        RipSession(
-            input: dvd,
-            outputURL: outputURL,
-            arguments: [],
-            logDirectoryURL: FileManager.default.temporaryDirectory,
-            executablePath: "/tmp/HandBrakeCLI",
-            libdvdcssPath: "/tmp/libdvdcss.2.dylib",
-            presetURL: URL(fileURLWithPath: "/tmp/SwiftRip.json")
-        )
+        #expect(state.commandAvailability.canRevealLog)
     }
 }

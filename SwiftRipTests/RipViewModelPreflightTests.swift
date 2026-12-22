@@ -20,6 +20,8 @@ struct RipViewModelPreflightTests {
         }
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
 
+        let appSettings = try RipTestSupport.makeTestAppSettings()
+        try appSettings.setOutputDirectory(outputDirectory)
         let viewModel = RipTestSupport.makeViewModel(
             configuration: RipConfiguration(
                 handBrakeCLIPath: "/missing/\(RipConfiguration.handBrakeCLIExecutableName)",
@@ -28,12 +30,10 @@ struct RipViewModelPreflightTests {
             ),
             fileManager: .default,
             handBrakeRunner: ProcessHandBrakeRunner(),
-            logDirectoryOverride: logDirectory
+            appSettings: appSettings,
+            logDirectoryURL: logDirectory
         )
-        viewModel.selectDVD(
-            DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"),
-            outputURL: outputDirectory.appendingPathComponent("My Movie.m4v")
-        )
+        viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
 
         await viewModel.startRip { _ in }
 
@@ -70,7 +70,7 @@ struct RipViewModelPreflightTests {
 
         #expect(logText.contains("libdvdcss.2.dylib was not found"))
         #expect(logText.contains("Outcome: Preflight failed"))
-        #expect(viewModel.statusMessage.contains("libdvdcss.2.dylib was not found"))
+        #expect(viewModel.failureMessage?.contains("libdvdcss.2.dylib was not found") == true)
         #expect(!viewModel.isEncoding)
     }
 
@@ -91,30 +91,28 @@ struct RipViewModelPreflightTests {
 
         #expect(logText.contains("SwiftRip preset was not found"))
         #expect(logText.contains("Outcome: Preflight failed"))
-        #expect(viewModel.statusMessage.contains("SwiftRip preset was not found"))
+        #expect(viewModel.failureMessage?.contains("SwiftRip preset was not found") == true)
         #expect(!viewModel.isEncoding)
     }
 
-    @Test func outputDirectoryPreflightFailsBeforeHandBrakeRuns() async throws {
+    /// It can go before macOS says so, or during the last rip. That rip's log is
+    /// still there to look at once the disc is out.
+    @Test func aMissingDiscStopsTheRip() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
+        try FileManager.default.removeItem(at: testEnvironment.dvd.url)
 
-        let missingOutputURL = testEnvironment.rootURL
-            .appendingPathComponent("Missing", isDirectory: true)
-            .appendingPathComponent("Movie.m4v")
         let runner = RipTestSupport.RecordingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        viewModel.setOutputURL(missingOutputURL)
-
         await viewModel.startRip { _ in }
 
-        let logURL = try #require(viewModel.logFileURL)
-        let logText = try String(contentsOf: logURL, encoding: .utf8)
-
         #expect(runner.runCount == 0)
-        #expect(viewModel.statusMessage.contains(AppStrings.outputDirectoryMissing))
-        #expect(logText.contains(AppStrings.outputDirectoryMissing))
-        #expect(logText.contains("Outcome: Preflight failed"))
+        #expect(viewModel.failureMessage?.hasPrefix(AppStrings.dvdNoLongerAvailable) == true)
+        #expect(testEnvironment.outputPaths.isEmpty)
+
+        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
+        #expect(!viewModel.hasSelectedDVD)
+        #expect(viewModel.commandAvailability.canRevealLog)
     }
 
     @Test func unwritableOutputDirectoryStopsTheRip() async throws {
@@ -130,14 +128,14 @@ struct RipViewModelPreflightTests {
         )
         let runner = RipTestSupport.RecordingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        viewModel.setOutputURL(lockedDirectory.appendingPathComponent("Movie.m4v"))
+        try viewModel.setOutputDirectory(lockedDirectory)
 
         await viewModel.startRip { _ in }
 
         #expect(runner.runCount == 0)
-        #expect(viewModel.statusMessage.contains(
+        #expect(viewModel.failureMessage?.contains(
             AppStrings.outputDirectoryNotWritable(lockedDirectory.path, errorDescription: "")
-        ))
+        ) == true)
         #expect(!viewModel.commandAvailability.canRevealOutput)
     }
 
@@ -156,7 +154,7 @@ struct RipViewModelPreflightTests {
         await viewModel.startRip { _ in }
 
         #expect(ripNotifier.completedOutputURLs.isEmpty)
-        #expect(ripNotifier.failedOutputURLs.isEmpty)
-        #expect(viewModel.statusMessage.contains("HandBrakeCLI was not found"))
+        #expect(ripNotifier.failureMessages.isEmpty)
+        #expect(viewModel.failureMessage?.contains("HandBrakeCLI was not found") == true)
     }
 }

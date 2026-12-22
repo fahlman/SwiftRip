@@ -9,10 +9,10 @@ import SwiftUI
 struct DVDStatusView: View {
     let hasSelectedDVD: Bool
     let isEncoding: Bool
-    let progress: Double
-    let remainingTimeText: String?
+    let progress: RipProgress
+    let progressCaption: String?
     let displayName: String
-    let accessibilityValue: String
+    let spokenStatus: String
 
     var body: some View {
         VStack {
@@ -30,7 +30,7 @@ struct DVDStatusView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(AppStrings.dvdStatusAccessibilityLabel)
-                .accessibilityValue(accessibilityValue)
+                .accessibilityValue(spokenStatus)
                 .accessibilityIdentifier("dvdStatus")
             }
             .layoutPriority(1)
@@ -47,8 +47,8 @@ struct DVDStatusView: View {
 
                 if isEncoding {
                     RipProgressSection(
-                        progress: clampedProgress,
-                        remainingTimeText: remainingTimeText
+                        progress: progress,
+                        progressCaption: progressCaption
                     )
                 }
             }
@@ -61,11 +61,7 @@ struct DVDStatusView: View {
             .resizable()
             .scaledToFit()
             .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(hasSelectedDVD ? SwiftRipColors.selectedDiscIcon : SwiftRipColors.discIcon)
-    }
-
-    private var clampedProgress: Double {
-        min(max(progress, 0), 1)
+            .foregroundStyle(SwiftRipColors.discIcon)
     }
 
     private func discBadge(discLength: CGFloat) -> some View {
@@ -89,28 +85,24 @@ struct DVDStatusView: View {
 }
 
 struct RipProgressSection: View {
-    let progress: Double
-    let remainingTimeText: String?
+    let progress: RipProgress
+    let progressCaption: String?
 
     var body: some View {
         VStack {
-            ProgressView(value: progress)
+            ProgressView(value: progress.value)
                 .accessibilityLabel(AppStrings.progressAccessibilityLabel)
-                .accessibilityValue(AppStrings.percentComplete(progressPercent))
+                .accessibilityValue(AppStrings.percentComplete(progress.percent))
                 .accessibilityIdentifier("ripProgress")
 
-            if let remainingTimeText {
-                Text(remainingTimeText)
+            if let progressCaption {
+                Text(progressCaption)
                     .swiftRipProgressCaption()
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("ripRemainingTime")
+                    .accessibilityIdentifier("ripProgressCaption")
             }
         }
-    }
-
-    private var progressPercent: Int {
-        Int(progress * 100)
     }
 }
 
@@ -122,10 +114,10 @@ struct RipToolbar: ToolbarContent {
             ControlGroup {
                 toolbarButton(
                     title: AppStrings.chooseDVDTitle,
-                    label: AppStrings.ripLogFallbackDVDName,
+                    label: AppStrings.chooseDVDToolbarLabel,
                     systemImage: SwiftRipSymbols.chooseDVD,
                     accessibilityIdentifier: "chooseDVDToolbarButton",
-                    isEnabled: actions.canChooseDVD,
+                    isEnabled: actions.availability.canChooseDVD,
                     action: actions.chooseDVD
                 )
 
@@ -134,7 +126,7 @@ struct RipToolbar: ToolbarContent {
                     label: AppStrings.ejectTitle,
                     systemImage: SwiftRipSymbols.eject,
                     accessibilityIdentifier: "ejectToolbarButton",
-                    isEnabled: actions.canEject,
+                    isEnabled: actions.availability.canEject,
                     action: actions.eject
                 )
             }
@@ -147,7 +139,7 @@ struct RipToolbar: ToolbarContent {
                     label: AppStrings.ripTitle,
                     systemImage: SwiftRipSymbols.rip,
                     accessibilityIdentifier: "ripToolbarButton",
-                    isEnabled: actions.canRip,
+                    isEnabled: actions.availability.canRip,
                     action: actions.rip
                 )
 
@@ -156,7 +148,7 @@ struct RipToolbar: ToolbarContent {
                     label: AppStrings.stopTitle,
                     systemImage: SwiftRipSymbols.stop,
                     accessibilityIdentifier: "stopToolbarButton",
-                    isEnabled: actions.canStop,
+                    isEnabled: actions.availability.canStop,
                     action: actions.stop
                 )
             }
@@ -178,37 +170,5 @@ struct RipToolbar: ToolbarContent {
         .help(title)
         .accessibilityLabel(title)
         .accessibilityIdentifier(accessibilityIdentifier)
-    }
-}
-
-enum FirstRunOutputPermissionPrompter {
-    static func isForced(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT",
-            environment: environment,
-            arguments: arguments
-        )
-    }
-
-    static func isSuppressed(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        if isForced(environment: environment, arguments: arguments) {
-            return false
-        }
-
-        if AppLaunchConfiguration.isRunningUnderXCTest(environment: environment, arguments: arguments) {
-            return true
-        }
-
-        return AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT",
-            environment: environment,
-            arguments: arguments
-        )
     }
 }

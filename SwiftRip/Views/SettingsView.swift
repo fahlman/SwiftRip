@@ -76,13 +76,13 @@ struct SettingsView: View {
         Group {
             completionSoundRow
 
-            Toggle(AppStrings.settingsNotificationTitle, isOn: isCompletionNotificationEnabledBinding)
+            Toggle(AppStrings.settingsNotificationTitle, isOn: $settings.isCompletionNotificationEnabled)
                 .accessibilityIdentifier("completionNotificationToggle")
 
-            Toggle(AppStrings.settingsRevealCompletedFileTitle, isOn: shouldRevealCompletedFileBinding)
+            Toggle(AppStrings.settingsRevealCompletedFileTitle, isOn: $settings.shouldRevealCompletedFile)
                 .accessibilityIdentifier("revealCompletedFileToggle")
 
-            Toggle(AppStrings.settingsAutoEjectTitle, isOn: shouldAutoEjectAfterSuccessfulRipBinding)
+            Toggle(AppStrings.settingsAutoEjectTitle, isOn: $settings.shouldAutoEjectAfterSuccessfulRip)
                 .accessibilityIdentifier("autoEjectToggle")
         }
     }
@@ -122,7 +122,7 @@ struct SettingsView: View {
     }
 
     private var filenameFormatRow: some View {
-        Picker(AppStrings.settingsFilenameFormatTitle, selection: outputFilenameFormatBinding) {
+        Picker(AppStrings.settingsFilenameFormatTitle, selection: $settings.outputFilenameFormat) {
             ForEach(OutputFilenameFormat.allCases) { format in
                 Text(format.title)
                     .tag(format)
@@ -133,7 +133,7 @@ struct SettingsView: View {
     }
 
     private var completionSoundRow: some View {
-        Picker(AppStrings.settingsCompletionSoundTitle, selection: completionSoundBinding) {
+        Picker(AppStrings.settingsCompletionSoundTitle, selection: $settings.completionSound) {
             ForEach(CompletionSound.allCases) { sound in
                 Text(sound.title)
                     .tag(sound)
@@ -141,46 +141,6 @@ struct SettingsView: View {
         }
         .accessibilityLabel(AppStrings.settingsCompletionSoundTitle)
         .accessibilityIdentifier("completionSoundPicker")
-    }
-
-    private var outputFilenameFormatBinding: Binding<OutputFilenameFormat> {
-        Binding {
-            settings.outputFilenameFormat
-        } set: {
-            settings.outputFilenameFormat = $0
-        }
-    }
-
-    private var completionSoundBinding: Binding<CompletionSound> {
-        Binding {
-            settings.completionSound
-        } set: {
-            settings.completionSound = $0
-        }
-    }
-
-    private var isCompletionNotificationEnabledBinding: Binding<Bool> {
-        Binding {
-            settings.isCompletionNotificationEnabled
-        } set: {
-            settings.isCompletionNotificationEnabled = $0
-        }
-    }
-
-    private var shouldRevealCompletedFileBinding: Binding<Bool> {
-        Binding {
-            settings.shouldRevealCompletedFile
-        } set: {
-            settings.shouldRevealCompletedFile = $0
-        }
-    }
-
-    private var shouldAutoEjectAfterSuccessfulRipBinding: Binding<Bool> {
-        Binding {
-            settings.shouldAutoEjectAfterSuccessfulRip
-        } set: {
-            settings.shouldAutoEjectAfterSuccessfulRip = $0
-        }
     }
 
     private func handleOutputDirectoryPickerResult(_ result: Result<[URL], Error>) {

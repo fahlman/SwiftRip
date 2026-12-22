@@ -9,7 +9,8 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   has a VIDEO_TS folder, runs bundled HandBrakeCLI, presents progress, and
   records logs.
 - Preserve rip lifecycle semantics: cancellation deletes incomplete output;
-  completed and failed output and diagnostic logs remain available.
+  completed and failed output and diagnostic logs remain available. Only a
+  finished movie gets the name of one.
 - Bundled tool maintenance belongs to three repositories: SwiftRip-Tools builds
   and packages the tools; SwiftRip-HandBrake carries SwiftRip's HandBrake patch
   (app-bundle libdvdcss loading) in tagged source; SwiftRip-libdvdcss holds the
@@ -91,9 +92,14 @@ Only when the change touches them, and record each result separately:
 
 - `SwiftRipUITests`: for changes to windows, menus, controls, the About or
   Licenses commands, or other on-screen behavior. These drive the screen, so
-  the Mac must be hands-off while they run. The shared `SwiftRip` scheme lists
-  only `SwiftRipTests`, so select the UI test target explicitly and confirm in
-  the results that its cases ran before claiming UI coverage.
+  the Mac must be hands-off while they run. XCTest closes any running app with
+  the tested app's bundle ID, so Debug builds have their own,
+  `fahlsing.com.SwiftRip.debug`, and the tests refuse to launch any other build:
+  that could close an installed SwiftRip, even during a rip. Get the app from
+  `XCUIApplication.testedSwiftRip()`, which launches the app it checked;
+  `XCUIApplication()` launches whichever one Xcode is set to. The shared
+  `SwiftRip` scheme lists only `SwiftRipTests`, so select the UI test target explicitly
+  and confirm in the results that its cases ran before claiming UI coverage.
 - `Scripts/signed-sandbox-rip-smoke.zsh --app PATH`: signed-app preflight for
   changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
   access, or signing. It needs a signed app; the DVD and output paths are
