@@ -130,17 +130,24 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
         /// would crash.
         private nonisolated(unsafe) var swiftUIDelegate: NSWindowDelegate?
         private let interruptionCoordinator: RipInterruptionCoordinator
+        /// The window the view is in. This can still be about to become its delegate.
+        private weak var window: NSWindow?
+        private(set) var installation: Task<Void, Never>?
 
         init(interruptionCoordinator: RipInterruptionCoordinator) {
             self.interruptionCoordinator = interruptionCoordinator
         }
 
         func attach(to window: NSWindow) {
+            guard window !== self.window else { return }
+
+            detach()
+            self.window = window
             interruptionCoordinator.window = window
 
             // SwiftUI may still be setting the window up, with its own delegate.
-            Task {
-                guard window.delegate !== self else { return }
+            installation = Task {
+                guard !Task.isCancelled else { return }
                 swiftUIDelegate = window.delegate
                 window.delegate = self
             }
@@ -149,7 +156,11 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
         /// Gives the window its own delegate back. If the window is already going away,
         /// this keeps that delegate for whatever calls are left.
         func detach() {
-            guard let window = interruptionCoordinator.window, window.delegate === self else { return }
+            installation?.cancel()
+            installation = nil
+            defer { window = nil }
+
+            guard let window, window.delegate === self else { return }
             window.delegate = swiftUIDelegate
             swiftUIDelegate = nil
         }
