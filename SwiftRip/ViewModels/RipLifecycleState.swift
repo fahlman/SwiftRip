@@ -16,7 +16,6 @@ struct RipCommandAvailability: Equatable, Sendable {
 
 struct RipProgress: Equatable, Sendable {
     static let zero = RipProgress(value: 0)
-    static let complete = RipProgress(value: 1, remainingTime: 0)
 
     let value: Double
     let remainingTime: TimeInterval?
@@ -33,7 +32,6 @@ struct RipProgress: Equatable, Sendable {
 }
 
 enum RipLifecycleCommand: Sendable {
-    case replaceMountedDVDs([DVDVolume])
     case selectDVD(dvd: DVDVolume, outputURL: URL, statusMessage: String)
     case setOutputURL(URL)
     case clearDVDSelection(statusMessage: String)
@@ -59,7 +57,6 @@ struct RipLifecycleState: Sendable {
         case canceled(dvd: DVDVolume, outputURL: URL, logFileURL: URL?, statusMessage: String)
     }
 
-    private(set) var dvdVolumes: [DVDVolume] = []
     private(set) var logFileURL: URL?
     /// The file the current or last rip made, if there is one. `outputURL` is only
     /// the name a rip asks for, where another app's file can be.
@@ -191,8 +188,6 @@ struct RipLifecycleState: Sendable {
 
     mutating func apply(_ command: RipLifecycleCommand) {
         switch command {
-        case .replaceMountedDVDs(let volumes):
-            replaceMountedDVDs(volumes)
         case let .selectDVD(dvd, outputURL, statusMessage):
             selectDVD(dvd, outputURL: outputURL, statusMessage: statusMessage)
         case .setOutputURL(let outputURL):
@@ -218,10 +213,6 @@ struct RipLifecycleState: Sendable {
         case .resetAfterEject:
             resetAfterEject()
         }
-    }
-
-    mutating func replaceMountedDVDs(_ volumes: [DVDVolume]) {
-        dvdVolumes = volumes
     }
 
     mutating func selectDVD(_ dvd: DVDVolume, outputURL: URL, statusMessage: String) {
@@ -333,16 +324,6 @@ struct RipLifecycleState: Sendable {
             statusMessage: statusMessage
         )
         self.activeRip = nil
-    }
-
-    mutating func returnToReady(statusMessage: String) {
-        guard let selectedDVD, let outputURL else {
-            setStatusMessage(statusMessage)
-            return
-        }
-
-        activeRip = nil
-        phase = .ready(dvd: selectedDVD, outputURL: outputURL, statusMessage: statusMessage)
     }
 
     mutating func resetAfterEject() {

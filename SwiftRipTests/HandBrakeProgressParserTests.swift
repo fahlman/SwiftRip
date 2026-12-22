@@ -26,24 +26,24 @@ struct HandBrakeProgressParserTests {
     }
 
     @Test func parsesLastProgressWhenChunkContainsMultipleUpdates() {
-        let progress = HandBrakeProgressParser.progressValue(
+        let progress = HandBrakeProgressParser.progressUpdate(
             from: "Encoding: task 1 of 1, 12.00 %\nEncoding: task 1 of 1, 45.00 %"
         )
 
-        #expect(progress == 0.45)
+        #expect(progress?.value == 0.45)
     }
 
     @Test func ignoresMalformedProgress() {
-        let progress = HandBrakeProgressParser.progressValue(from: "Scanning title 1")
+        let progress = HandBrakeProgressParser.progressUpdate(from: "Scanning title 1")
 
         #expect(progress == nil)
     }
 
     @Test func clampsProgressAboveOne() {
-        let progress = HandBrakeProgressParser.progressValue(
+        let progress = HandBrakeProgressParser.progressUpdate(
             from: "Encoding: task 1 of 1, 150.00 %"
         )
 
-        #expect(progress == 1)
+        #expect(progress?.value == 1)
     }
 }
