@@ -148,8 +148,14 @@ extension RipTestSupport {
             gate.signal()
         }
 
+        /// It has answered before, but the next answer takes as long again.
+        func fallAsleep() {
+            gate.wait()
+            isWaiting.withLock { $0 = false }
+        }
+
         override func fileExists(atPath path: String, isDirectory: UnsafeMutablePointer<ObjCBool>?) -> Bool {
-            if path.hasPrefix(slowDrive.path) {
+            if path == slowDrive.path || path.hasPrefix(slowDrive.path + "/") {
                 isWaiting.withLock { $0 = true }
                 gate.wait()
                 // Once the drive has answered, it's awake.

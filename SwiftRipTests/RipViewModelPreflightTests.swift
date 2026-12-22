@@ -165,6 +165,64 @@ struct RipViewModelPreflightTests {
         }
     }
 
+    /// Looking for the disc can take a while too. Someone who stops and takes it out
+    /// meanwhile knows why there's no movie.
+    @Test(arguments: [true, false])
+    func aStopCountsMoreThanADiscThatIsThenGone(isStopped: Bool) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        let outputAccessProvider = RipTestSupport.RecordingAccessProvider()
+        let appSettings = AppSettings(
+            userDefaults: try TestUserDefaults.make(),
+            fileManager: .default,
+            bookmarks: RipTestSupport.PathBookmarks(),
+            accessProvider: outputAccessProvider
+        )
+        try appSettings.setOutputDirectory(testEnvironment.rootURL)
+
+        let fileManager = RipTestSupport.SlowDriveFileManager(slowDrive: testEnvironment.dvd.url)
+        let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
+        let runner = RipTestSupport.RecordingHandBrakeRunner()
+        let viewModel = RipTestSupport.makeViewModel(
+            configuration: testEnvironment.configuration,
+            fileManager: fileManager,
+            handBrakeRunner: runner,
+            dvdInputAccessProvider: inputAccessProvider,
+            appSettings: appSettings,
+            logDirectoryURL: testEnvironment.logDirectory
+        )
+        fileManager.finishWaitingForDrive()
+        #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .selected)
+        fileManager.fallAsleep()
+        let ripTask = Task { await viewModel.startRip { _ in } }
+        await RipTestSupport.waitUntil { fileManager.isWaitingForDrive }
+
+        if isStopped {
+            viewModel.cancelRip()
+        }
+        try FileManager.default.removeItem(at: testEnvironment.dvd.url)
+        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
+        fileManager.finishWaitingForDrive()
+        let result = await ripTask.value
+
+        #expect(runner.runCount == 0)
+        #expect(testEnvironment.outputPaths.isEmpty)
+        #expect(!viewModel.hasSelectedDVD)
+        #expect(inputAccessProvider.accesses.map(\.stopCount) == [1])
+        #expect(outputAccessProvider.accesses.map(\.stopCount) == [1])
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        if isStopped {
+            #expect(result == .ended)
+            #expect(viewModel.failureMessage == nil)
+            #expect(logText.contains("Outcome: Canceled"))
+        } else {
+            let message = try #require(viewModel.failureMessage)
+            #expect(message.hasPrefix(AppStrings.dvdNoLongerAvailable))
+            #expect(result == .failed(message: message))
+            #expect(logText.contains("Outcome: Preflight failed"))
+        }
+    }
+
     /// The rip fails because of it, and that still has to be said.
     @Test func aDiscRemovedDuringARipIsNotOfferedAfterIt() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
