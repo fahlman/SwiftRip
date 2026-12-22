@@ -67,8 +67,6 @@ private nonisolated struct RipPreflightFailure: Error {
 /// sleeping drive, where that takes seconds, so none of it runs on the main actor.
 nonisolated struct RipEngine: Sendable {
     private static let unknownExitCode: Int32 = -1
-    /// A movie needs far more than this, so a drive with less is as good as full.
-    private static let fullDriveFreeSpace: Int64 = 100_000_000
 
     let configuration: RipConfiguration
     /// Safe to share between tasks: Apple documents file managers as safe on any
@@ -117,7 +115,7 @@ nonisolated struct RipEngine: Sendable {
                 continuation.yield(.encodingStarted)
 
                 var loggedPercent: Int?
-                var readErrors = HandBrakeReadErrors()
+                var diagnostics = HandBrakeDiagnostics()
                 var outcome = HandBrakeOutcome.exited(code: Self.unknownExitCode)
                 for await event in handBrakeRunner.events(
                     executablePath: configuration.handBrakeCLIPath,
@@ -126,7 +124,7 @@ nonisolated struct RipEngine: Sendable {
                 ) {
                     switch event {
                     case .output(let output):
-                        readErrors.read(output.text)
+                        diagnostics.read(output)
                         guard let progress = HandBrakeProgressParser.progress(from: output.text) else {
                             continuation.yield(.toolOutput(output.text))
                             continue
@@ -148,7 +146,7 @@ nonisolated struct RipEngine: Sendable {
                     in: workingFolder,
                     after: outcome,
                     requestedURL: plan.outputURL,
-                    hasMissingParts: readErrors.haveCutTheMovie
+                    diagnostics: diagnostics
                 )
                 if let message = workingFolder.removeIfEmpty() {
                     continuation.yield(.workingFolderKept(message: message))
@@ -182,7 +180,7 @@ nonisolated struct RipEngine: Sendable {
         in workingFolder: RipWorkingFolder,
         after outcome: HandBrakeOutcome,
         requestedURL: URL,
-        hasMissingParts: Bool
+        diagnostics: HandBrakeDiagnostics
     ) -> RipResult {
         switch outcome {
         case .exited(let exitCode):
@@ -194,7 +192,7 @@ nonisolated struct RipEngine: Sendable {
                     to: isFinished ? requestedURL : OutputURLResolver.incompleteURL(for: requestedURL)
                 ),
                 requestedURL: requestedURL,
-                hasMissingParts: hasMissingParts
+                diagnostics: diagnostics
             )
         case .stopped(let exitCode):
             return .canceled(exitCode: exitCode, cleanup: workingFolder.deleteMovie())
@@ -205,31 +203,16 @@ nonisolated struct RipEngine: Sendable {
         }
     }
 
-    /// 2 and 5 are HandBrake's own `HB_ERROR_WRONG_INPUT` and `HB_ERROR_READ`. It has
-    /// no code for a full drive.
-    private func failureCause(exitCode: Int32, outputURL: URL) -> RipFailureCause {
-        switch exitCode {
-        case 2:
-            return .noMovieFound
-        case 5:
-            return .unreadableDisc
-        default:
-            let drive = try? fileManager.attributesOfFileSystem(forPath: outputURL.deletingLastPathComponent().path)
-            guard let freeSpace = drive?[.systemFreeSize] as? NSNumber else { return .unknown }
-            return freeSpace.int64Value < Self.fullDriveFreeSpace ? .fullOutputDrive : .unknown
-        }
-    }
-
     private func result(
         exitCode: Int32,
         placement: RipPlacement,
         requestedURL: URL,
-        hasMissingParts: Bool
+        diagnostics: HandBrakeDiagnostics
     ) -> RipResult {
         guard exitCode == 0 else {
             return .failed(
                 exitCode: exitCode,
-                cause: failureCause(exitCode: exitCode, outputURL: requestedURL),
+                cause: diagnostics.failureCause(exitCode: exitCode),
                 placement: placement
             )
         }
@@ -239,7 +222,7 @@ nonisolated struct RipEngine: Sendable {
             if let message = RipPostflightCheck(fileManager: fileManager).failureMessage(outputURL: movieURL) {
                 return .outputValidationFailed(exitCode: exitCode, movieURL: movieURL, message: message)
             }
-            return .completed(exitCode: exitCode, movieURL: movieURL, hasMissingParts: hasMissingParts)
+            return .completed(exitCode: exitCode, movieURL: movieURL, hasMissingParts: diagnostics.hasMissingParts)
         case let .notMoved(movieURL, message):
             return .outputValidationFailed(exitCode: exitCode, movieURL: movieURL, message: message)
         case .noMovie:

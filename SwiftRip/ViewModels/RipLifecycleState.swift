@@ -91,6 +91,19 @@ struct RipLifecycleState: Sendable {
         }
     }
 
+    /// The words under the progress bar.
+    var progressCaption: String? {
+        switch phase {
+        case .ripping(let progress):
+            guard let remainingTime = progress.remainingTime else { return nil }
+            return AppStrings.remainingTime(remainingTime)
+        case .stopping:
+            return AppStrings.ripStopping
+        case .idle, .ready, .preflighting, .completed, .ejecting, .failed, .canceled:
+            return nil
+        }
+    }
+
     var isEncoding: Bool {
         switch phase {
         case .preflighting, .ripping, .stopping:
