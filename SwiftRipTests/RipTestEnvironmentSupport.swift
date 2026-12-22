@@ -4,16 +4,24 @@
 //
 
 import Foundation
+import Testing
 @testable import SwiftRip
 
 extension RipTestSupport {
+    /// Returns once `condition` is true. A busy Mac can take seconds to get there, so
+    /// this gives up only after a minute, and then fails the test instead of letting
+    /// it carry on.
     @MainActor
-    static func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
-        for _ in 0..<100 {
-            if condition() {
+    static func waitUntil(
+        sourceLocation: SourceLocation = #_sourceLocation,
+        _ condition: @escaping @MainActor () -> Bool
+    ) async {
+        let deadline = ContinuousClock.now + .seconds(60)
+        while !condition() {
+            guard ContinuousClock.now < deadline else {
+                Issue.record("Waited a minute for a state change that never came.", sourceLocation: sourceLocation)
                 return
             }
-
             try? await Task.sleep(for: .milliseconds(10))
         }
     }
@@ -22,7 +30,7 @@ extension RipTestSupport {
     static func makeViewModel(
         configuration: RipConfiguration = .production,
         fileManager: FileManager = .default,
-        handBrakeRunner: HandBrakeRunning = StubHandBrakeRunner(exitCode: 0, outputURLToCreate: nil),
+        handBrakeRunner: HandBrakeRunning = StubHandBrakeRunner(exitCode: 0, writesOutput: false),
         volumeFinder: DVDVolumeFinding = FileSystemDVDVolumeFinder(),
         dvdInputAccessProvider: any DVDInputAccessProviding = NoOpDVDInputAccessProvider(),
         appSettings: AppSettings? = nil,
@@ -47,13 +55,14 @@ extension RipTestSupport {
     static func makeRunnableViewModel(
         environment: RunnableTestEnvironment,
         runner: HandBrakeRunning,
+        fileManager: FileManager = .default,
         appSettings: AppSettings? = nil,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
         dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector()
     ) -> RipViewModel {
         let viewModel = RipViewModel(environment: RipEnvironment(
             configuration: environment.configuration,
-            fileManager: .default,
+            fileManager: fileManager,
             handBrakeRunner: runner,
             volumeFinder: FileSystemDVDVolumeFinder(),
             dvdInputAccessProvider: NoOpDVDInputAccessProvider(),
@@ -116,12 +125,31 @@ extension RipTestSupport {
         )
     }
 
+    /// Can't read a file's attributes the first time it's asked.
+    final class UnreadableOnceFileManager: FileManager, @unchecked Sendable {
+        private var hasFailed = false
+
+        override func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+            guard hasFailed else {
+                hasFailed = true
+                throw CocoaError(.fileReadUnknown)
+            }
+            return try super.attributesOfItem(atPath: path)
+        }
+    }
+
     struct RunnableTestEnvironment {
         let rootURL: URL
         let configuration: RipConfiguration
         let dvd: DVDVolume
         let outputURL: URL
         let logDirectory: URL
+
+        /// Every movie and working folder in the output folder.
+        var outputPaths: [String] {
+            let paths = FileManager.default.subpaths(atPath: rootURL.path) ?? []
+            return paths.filter { $0.hasSuffix(".m4v") || $0.hasPrefix("SwiftRip-") }.sorted()
+        }
 
         func cleanup() {
             try? FileManager.default.removeItem(at: rootURL)

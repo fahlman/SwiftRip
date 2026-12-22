@@ -3,12 +3,19 @@
 //  SwiftRipTests
 //
 
+import AppKit
 import Foundation
 import Testing
 @testable import SwiftRip
 
 @MainActor
 struct RipViewModelCancellationTests {
+    /// What was true each time the app was told to quit.
+    private final class QuitRecorder {
+        var replies: [NSApplication.TerminateReply] = []
+        var hadHandBrakeExited: [Bool] = []
+        var wasFileLeft: [Bool] = []
+    }
 
     @Test func liveLogIsWrittenDuringActiveRip() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
@@ -17,7 +24,7 @@ struct RipViewModelCancellationTests {
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
 
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
 
@@ -50,7 +57,7 @@ struct RipViewModelCancellationTests {
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
         let originalDVD = viewModel.selectedDVD
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
 
@@ -71,12 +78,12 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.CountingWaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let firstRipTask = Task {
+        let firstRipTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
 
         await RipTestSupport.waitUntil { runner.runCount == 1 }
-        let secondRipTask = Task {
+        let secondRipTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         try? await Task.sleep(for: .milliseconds(50))
@@ -94,8 +101,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let outputURL = testEnvironment.outputURL
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
@@ -106,7 +112,7 @@ struct RipViewModelCancellationTests {
         let logURL = try #require(viewModel.logFileURL)
         let logText = try String(contentsOf: logURL, encoding: .utf8)
 
-        #expect(!FileManager.default.fileExists(atPath: outputURL.path))
+        #expect(testEnvironment.outputPaths.isEmpty)
         #expect(logText.contains("Outcome: Canceled"))
         #expect(logText.contains("SwiftRip: User requested stop"))
         #expect(logText.contains("Deleted incomplete output file"))
@@ -119,7 +125,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
@@ -128,7 +134,7 @@ struct RipViewModelCancellationTests {
         viewModel.cancelRip()
         await ripTask.value
 
-        #expect(!FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
+        #expect(testEnvironment.outputPaths.isEmpty)
         #expect(!viewModel.isEncoding)
     }
 
@@ -138,7 +144,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 0,
-            outputURLToCreate: testEnvironment.outputURL
+            writesOutput: true
         )
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
         await viewModel.startRip { _ in }
@@ -148,24 +154,361 @@ struct RipViewModelCancellationTests {
         #expect(viewModel.primaryAction == .eject)
     }
 
+    /// HandBrake can still write its file after it's told to stop, so nothing is
+    /// cleaned up, let go or reported as stopped until it has exited.
+    @Test func stopCleansUpOnlyAfterHandBrakeExits() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.SlowToExitHandBrakeRunner()
+        let inputAccessProvider = RipTestSupport.RecordingDVDInputAccessProvider()
+        let viewModel = RipTestSupport.makeViewModel(
+            configuration: testEnvironment.configuration,
+            handBrakeRunner: runner,
+            dvdInputAccessProvider: inputAccessProvider,
+            logDirectoryOverride: testEnvironment.logDirectory
+        )
+        #expect(viewModel.chooseDVD(at: testEnvironment.dvd.url))
+        viewModel.setOutputURL(testEnvironment.outputURL)
+        let ripTask = Task<Void, Never> {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+
+        viewModel.cancelRip()
+        let closeTask = Task {
+            await viewModel.stopRipForWindowCloseOrAppQuit()
+        }
+        await RipTestSupport.waitUntil { runner.isStopping }
+        #expect(!runner.hasExited)
+        #expect(viewModel.isEncoding)
+        #expect(!viewModel.commandAvailability.canRip)
+        #expect(inputAccessProvider.accesses.first?.stopCount == 0)
+
+        runner.finishExiting()
+        await closeTask.value
+        await ripTask.value
+
+        #expect(runner.hasExited)
+        #expect(testEnvironment.outputPaths.isEmpty)
+        #expect(inputAccessProvider.accesses.first?.stopCount == 1)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.components(separatedBy: "Outcome: Canceled").count == 2)
+        #expect(logText.contains("Deleted incomplete output file"))
+
+        // And the same disc can be ripped again.
+        #expect(viewModel.primaryAction == .rip)
+        let retryTask = Task<Void, Never> {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { runner.runCount == 2 }
+        #expect(runner.runCount == 2)
+        viewModel.cancelRip()
+        await retryTask.value
+    }
+
+    /// HandBrake has exited, but its last output is still being read. Stop is too
+    /// late to change how the rip ended, so its file must stay.
+    @Test(arguments: [0, 3] as [Int32])
+    func stopAfterHandBrakeExitsKeepsTheOutput(_ exitCode: Int32) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: exitCode)
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task<Void, Never> {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { runner.hasExited }
+        #expect(viewModel.commandAvailability.canStop)
+
+        viewModel.cancelRip()
+        await ripTask.value
+
+        #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "finished output")
+        #expect(viewModel.primaryAction == (exitCode == 0 ? .eject : .rip))
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains("Exit code: \(exitCode)"))
+        #expect(!logText.contains("Outcome: Canceled"))
+    }
+
+    /// The rip had already failed when the user confirmed closing or quitting. An
+    /// alert would hold up a window that's on its way out.
+    @Test(arguments: [true, false])
+    func failureIsReportedUnlessTheWindowIsClosing(_ isClosing: Bool) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: 3)
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { runner.hasExited }
+
+        if isClosing {
+            await viewModel.stopRipForWindowCloseOrAppQuit()
+        } else {
+            viewModel.cancelRip()
+        }
+
+        let result = await ripTask.value
+        #expect(viewModel.failureMessage != nil)
+        #expect(result == (isClosing ? .ended : .failed(message: viewModel.statusMessage)))
+    }
+
+    /// The movie's name was free when the rip began, but nothing reserves it. And
+    /// without a launch, nothing where HandBrake would have written is this rip's.
+    @Test(arguments: [false, true])
+    func stopBeforeLaunchDeletesNoFiles(_ findsAnotherAppsFile: Bool) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.NeverLaunchedHandBrakeRunner(
+            outcome: .stoppedBeforeLaunch,
+            findsAnotherAppsFile: findsAnotherAppsFile
+        )
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task<Void, Never> {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { runner.outputURL != nil }
+        let workingMovieURL = try #require(runner.outputURL)
+        #expect(!viewModel.commandAvailability.canRevealOutput)
+
+        try "another app's file".write(to: testEnvironment.outputURL, atomically: true, encoding: .utf8)
+        viewModel.cancelRip()
+        await ripTask.value
+
+        #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "another app's file")
+        if findsAnotherAppsFile {
+            #expect(try String(contentsOf: workingMovieURL, encoding: .utf8) == "another app's file")
+        } else {
+            #expect(testEnvironment.outputPaths == ["Movie.m4v"])
+        }
+        #expect(!viewModel.commandAvailability.canRevealOutput)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains("Outcome: Canceled"))
+        #expect(!logText.contains("Deleted incomplete output file"))
+    }
+
+    /// HandBrake scans the disc before it writes anything, which leaves time for
+    /// another app to take the name. Only this rip's own file may go.
+    @Test(arguments: [false, true])
+    func stopWhileHandBrakeRunsLeavesAnotherAppsFile(_ hasWrittenOutput: Bool) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.SlowToExitHandBrakeRunner(writesOutput: hasWrittenOutput)
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task<Void, Never> {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+
+        try "another app's file".write(to: testEnvironment.outputURL, atomically: true, encoding: .utf8)
+        viewModel.cancelRip()
+        runner.finishExiting()
+        await ripTask.value
+
+        #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "another app's file")
+        #expect(testEnvironment.outputPaths == ["Movie.m4v"])
+        #expect(!viewModel.commandAvailability.canRevealOutput)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains("Outcome: Canceled"))
+        #expect(logText.contains("Deleted incomplete output file") == hasWrittenOutput)
+    }
+
+    /// The incomplete movie goes, but a file someone put beside it doesn't. Its
+    /// folder stays for that file, and there's no movie left to reveal.
+    @Test func stopDeletesOnlyTheIncompleteMovie() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.SlowToExitHandBrakeRunner()
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task<Void, Never> {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+
+        let workingMovieURL = try #require(viewModel.movieURL)
+        let otherURL = workingMovieURL.deletingLastPathComponent().appendingPathComponent("Notes.txt")
+        try "someone's file".write(to: otherURL, atomically: true, encoding: .utf8)
+        viewModel.cancelRip()
+        runner.finishExiting()
+        await ripTask.value
+
+        #expect(try String(contentsOf: otherURL, encoding: .utf8) == "someone's file")
+        #expect(!FileManager.default.fileExists(atPath: workingMovieURL.path))
+        #expect(!viewModel.commandAvailability.canRevealOutput)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains(AppStrings.ripLogDeletedIncompleteOutputFile(workingMovieURL.path)))
+        #expect(logText.contains(AppStrings.workingFolderNotRemoved(
+            path: workingMovieURL.deletingLastPathComponent().path,
+            errorDescription: ""
+        )))
+    }
+
+    /// When it isn't certain what's there, the file stays and the user hears where.
+    @Test func stopKeepsAndReportsAMovieItCannotCheck() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.SlowToExitHandBrakeRunner()
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: runner,
+            fileManager: RipTestSupport.UnreadableOnceFileManager()
+        )
+        let ripTask = Task {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+        let workingMovieURL = try #require(viewModel.movieURL)
+
+        viewModel.cancelRip()
+        runner.finishExiting()
+        let result = await ripTask.value
+
+        #expect(try String(contentsOf: workingMovieURL, encoding: .utf8) == "late output")
+        #expect(viewModel.movieURL == workingMovieURL)
+        #expect(viewModel.commandAvailability.canRevealOutput)
+        #expect(viewModel.primaryAction == .rip)
+        let message = AppStrings.incompleteMovieNotDeleted(path: workingMovieURL.path, errorDescription: "")
+        #expect(viewModel.statusMessage.contains(message))
+        #expect(result == .failed(message: viewModel.statusMessage))
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains(message))
+        #expect(logText.contains("Outcome: Canceled"))
+        #expect(!logText.contains("Deleted incomplete output file"))
+    }
+
+    /// The disc isn't among the mounted ones, as when it's pulled out mid-rip. The
+    /// rip still has to finish and say what became of its file.
+    @Test func changesToDiscsDuringARipDoNotDropIt() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.WaitingHandBrakeRunner()
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task<Void, Never> {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+
+        viewModel.refreshDVDs()
+        viewModel.selectDVD(DVDVolume(id: "/other", name: "Other", path: "/other"))
+        #expect(viewModel.selectedDVD == testEnvironment.dvd)
+        #expect(viewModel.isEncoding)
+
+        viewModel.cancelRip()
+        await ripTask.value
+        #expect(testEnvironment.outputPaths.isEmpty)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains("Outcome: Canceled"))
+    }
+
+    /// A rip that ends by itself keeps its file, under the next free name.
+    @Test(arguments: [0, 3] as [Int32])
+    func finishedRipDoesNotReplaceAnotherAppsFile(_ exitCode: Int32) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: exitCode)
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task<Void, Never> {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { runner.hasExited }
+
+        try "another app's file".write(to: testEnvironment.outputURL, atomically: true, encoding: .utf8)
+        viewModel.cancelRip()
+        await ripTask.value
+
+        let numberedURL = testEnvironment.rootURL.appendingPathComponent("Movie 2.m4v")
+        #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "another app's file")
+        #expect(try String(contentsOf: numberedURL, encoding: .utf8) == "finished output")
+        #expect(testEnvironment.outputPaths == ["Movie 2.m4v", "Movie.m4v"])
+        #expect(viewModel.movieURL == numberedURL)
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains(
+            exitCode == 0
+                ? AppStrings.ripLogCompletedOutputProtected(numberedURL.path)
+                : AppStrings.ripLogOutputPreserved(numberedURL.path)
+        ))
+    }
+
+    /// Quit can come later, or as HandBrake launches, before the window has redrawn.
+    /// Either way it asks first, and then waits for HandBrake's last output and exit.
+    @Test(arguments: [true, false])
+    func quitAsksAndThenWaitsForHandBrakeToExit(asItLaunches: Bool) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.SlowToExitHandBrakeRunner()
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let appDelegate = SwiftRipAppDelegate()
+        let quits = QuitRecorder()
+        let interruptionCoordinator = RipInterruptionCoordinator {
+            quits.replies.append(appDelegate.applicationShouldTerminate(.shared))
+            quits.hadHandBrakeExited.append(runner.hasExited)
+            quits.wasFileLeft.append(!testEnvironment.outputPaths.isEmpty)
+        }
+        interruptionCoordinator.isRipActive = { viewModel.isEncoding }
+        appDelegate.interruptionCoordinator = interruptionCoordinator
+
+        let quitAndConfirm: @MainActor () -> Void = {
+            quits.replies.append(appDelegate.applicationShouldTerminate(.shared))
+            interruptionCoordinator.confirmPendingRequest {
+                await viewModel.stopRipForWindowCloseOrAppQuit()
+            }
+        }
+        if asItLaunches {
+            runner.onLaunch = quitAndConfirm
+        }
+        let ripTask = Task<Void, Never> {
+            await viewModel.startRip { _ in }
+        }
+        if !asItLaunches {
+            await RipTestSupport.waitUntil { viewModel.progress > 0 }
+            quitAndConfirm()
+        }
+
+        await RipTestSupport.waitUntil { runner.isStopping }
+        #expect(quits.replies == [.terminateCancel])
+        #expect(quits.hadHandBrakeExited.isEmpty)
+        #expect(interruptionCoordinator.shouldConfirmAppQuit)
+
+        runner.finishExiting()
+        await ripTask.value
+        await RipTestSupport.waitUntil { !quits.hadHandBrakeExited.isEmpty }
+
+        #expect(quits.replies == [.terminateCancel, .terminateNow])
+        #expect(quits.hadHandBrakeExited == [true])
+        #expect(quits.wasFileLeft == [false])
+    }
+
     @Test func windowCloseOrAppQuitCancelsRipAndDeletesIncompleteOutputFile() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
 
-        viewModel.cancelRipForWindowCloseOrAppQuit()
+        await viewModel.stopRipForWindowCloseOrAppQuit()
+
+        #expect(testEnvironment.outputPaths.isEmpty)
         await ripTask.value
 
         let logURL = try #require(viewModel.logFileURL)
         let logText = try String(contentsOf: logURL, encoding: .utf8)
 
-        #expect(!FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
+        #expect(testEnvironment.outputPaths.isEmpty)
         #expect(logText.contains("Outcome: Canceled"))
         #expect(!viewModel.isEncoding)
     }

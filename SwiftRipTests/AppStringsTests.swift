@@ -30,10 +30,12 @@ struct AppStringsTests {
     }
 
     @Test func formatsCompletionAndFailureMessages() {
-        #expect(AppStrings.ripFailedNotificationTitle == "Rip Failed")
+        #expect(AppStrings.ripFailedTitle == "Rip Failed")
         #expect(AppStrings.ripFailedNotificationBody(fileName: "Movie.m4v", exitCode: 4) == "Movie.m4v failed with exit code 4.")
-        #expect(AppStrings.done(outputPath: "/tmp/Movie.m4v", logPath: "/tmp/Movie.log") == "Done. Saved to /tmp/Movie.m4v. Log saved to /tmp/Movie.log.")
-        #expect(AppStrings.handBrakeFailed(exitCode: 4, logPath: "/tmp/Movie.log") == "HandBrakeCLI failed with exit code 4. Log saved to /tmp/Movie.log.")
+        #expect(AppStrings.done(outputPath: "/tmp/Movie.m4v") == "Done. Saved to /tmp/Movie.m4v.")
+        #expect(AppStrings.handBrakeFailed(exitCode: 4) == "HandBrakeCLI failed with exit code 4.")
+        #expect(AppStrings.logSaved(to: "/tmp/Movie.log") == "Log saved to /tmp/Movie.log.")
+        #expect(AppStrings.couldNotWriteLog("Disk full.") == "Could not write log: Disk full.")
     }
 
     @Test func formatsAboutMessages() {
@@ -88,8 +90,16 @@ struct AppStringsTests {
         #expect(AppStrings.ripLogOutputValidationFailed() == "SwiftRip: Output validation failed")
         #expect(AppStrings.ripLogDeletedIncompleteOutputFile("/tmp/Movie.m4v") == "Deleted incomplete output file: /tmp/Movie.m4v")
         #expect(
-            AppStrings.ripLogCouldNotDeleteIncompleteOutputFile("Denied")
-                == "Could not delete incomplete output file: Denied"
+            AppStrings.movieNotMoved(path: "/tmp/Movie.m4v", errorDescription: "Denied")
+                == "SwiftRip could not move the movie to the output folder. Look for it at /tmp/Movie.m4v. Denied"
+        )
+        #expect(
+            AppStrings.incompleteMovieNotDeleted(path: "/tmp/Movie.m4v", errorDescription: "Denied")
+                == "SwiftRip could not delete the incomplete movie. Look for it at /tmp/Movie.m4v. Denied"
+        )
+        #expect(
+            AppStrings.workingFolderNotRemoved(path: "/tmp/Rip", errorDescription: "Denied")
+                == "SwiftRip could not remove its folder at /tmp/Rip. Denied"
         )
         #expect(AppStrings.ripLogUserRequestedStop() == "SwiftRip: User requested stop")
         #expect(AppStrings.ripLogRipStoppedByUser == "Rip stopped by user.")

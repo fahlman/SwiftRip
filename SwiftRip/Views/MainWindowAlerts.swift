@@ -1,0 +1,129 @@
+//
+//  MainWindowAlerts.swift
+//  SwiftRip
+//
+
+import AppKit
+import Observation
+import SwiftUI
+
+struct AppAlert: Identifiable {
+    enum Kind {
+        case usageNotice
+        case warning
+    }
+
+    let id = UUID()
+    let kind: Kind
+    let title: String
+    let message: String
+
+    static var usageNotice: AppAlert {
+        AppAlert(
+            kind: .usageNotice,
+            title: AppStrings.usageNoticeTitle,
+            message: AppStrings.usageNoticeMessage
+        )
+    }
+
+    static func warning(title: String, message: String) -> AppAlert {
+        AppAlert(kind: .warning, title: title, message: message)
+    }
+}
+
+/// The main window's alerts: whether to stop the rip, and one-off messages.
+@MainActor
+@Observable
+final class MainWindowAlerts {
+    var current: AppAlert?
+
+    @ObservationIgnored
+    let interruptionCoordinator: RipInterruptionCoordinator
+
+    init(interruptionCoordinator: RipInterruptionCoordinator) {
+        self.interruptionCoordinator = interruptionCoordinator
+    }
+
+    /// Says why a rip failed. A rip can fail while "Stop Rip?" is still asking
+    /// about it, or while an earlier failure is showing. A window shows one alert
+    /// at a time, so this withdraws the question and waits for the screen to
+    /// clear. By then the user may have moved on, which `isCurrent` checks.
+    func showRipFailure(_ message: String, isCurrent: () -> Bool) async {
+        interruptionCoordinator.clearPendingRequest()
+        await interruptionCoordinator.window?.sheetsDidEnd()
+
+        guard isCurrent() else { return }
+        current = .warning(title: AppStrings.ripFailedTitle, message: message)
+    }
+}
+
+private extension NSWindow {
+    /// Returns once no sheet is attached. SwiftUI shows alerts as sheets but
+    /// doesn't say when one has left the screen, so this asks AppKit.
+    func sheetsDidEnd() async {
+        while attachedSheet != nil, !Task.isCancelled {
+            let endings = NotificationCenter.default
+                .notifications(named: NSWindow.didEndSheetNotification, object: self)
+                .map { _ in () }
+            for await _ in endings { break }
+        }
+    }
+}
+
+struct MainWindowAlertsModifier: ViewModifier {
+    @Bindable var alerts: MainWindowAlerts
+    let stopRip: @MainActor () async -> Void
+    let acknowledgeUsageNotice: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .background(WindowCloseConfirmationGate(interruptionCoordinator: alerts.interruptionCoordinator))
+            .alert(AppStrings.stopRipConfirmationTitle, isPresented: stopRipConfirmationBinding) {
+                Button(AppStrings.keepRippingTitle, role: .cancel) {
+                    alerts.interruptionCoordinator.clearPendingRequest()
+                }
+
+                Button(AppStrings.stopTitle, role: .destructive) {
+                    alerts.interruptionCoordinator.confirmPendingRequest(stopRip: stopRip)
+                }
+            } message: {
+                Text(AppStrings.stopRipConfirmationMessage)
+            }
+            .alert(alerts.current?.title ?? "", isPresented: currentAlertBinding, presenting: alerts.current) { alert in
+                switch alert.kind {
+                case .warning:
+                    Button(AppStrings.settingsOKTitle) {}
+                case .usageNotice:
+                    Button(AppStrings.usageNoticeAcknowledgeTitle) {
+                        acknowledgeUsageNotice()
+                    }
+
+                    Button(AppStrings.quitTitle, role: .cancel) {
+                        NSApp.terminate(nil)
+                    }
+                }
+            } message: { alert in
+                Text(alert.message)
+            }
+    }
+
+    private var stopRipConfirmationBinding: Binding<Bool> {
+        Binding {
+            alerts.interruptionCoordinator.hasPendingRequest
+        } set: { isPresented in
+            if !isPresented {
+                alerts.interruptionCoordinator.clearPendingRequest()
+            }
+        }
+    }
+
+    private var currentAlertBinding: Binding<Bool> {
+        Binding {
+            alerts.current != nil
+        } set: { isPresented in
+            if !isPresented {
+                alerts.current = nil
+            }
+        }
+    }
+}

@@ -47,15 +47,14 @@ struct SwiftRipApp: App {
 
 @MainActor
 final class SwiftRipAppDelegate: NSObject, NSApplicationDelegate {
+    var interruptionCoordinator = RipInterruptionCoordinator.shared
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        let coordinator = RipInterruptionCoordinator.shared
-
-        guard coordinator.shouldConfirmAppQuit else {
+        guard interruptionCoordinator.shouldConfirmAppQuit else {
             return .terminateNow
         }
 
-        coordinator.requestAppQuitConfirmation()
+        interruptionCoordinator.requestAppQuitConfirmation()
         return .terminateCancel
     }
 }
