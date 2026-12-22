@@ -1,5 +1,5 @@
 //
-//  RipCompletionNotifier.swift
+//  RipNotifier.swift
 //  SwiftRip
 //
 
@@ -7,29 +7,22 @@ import AppKit
 import Foundation
 import UserNotifications
 
+/// macOS can ask the user before it shows a notification, so `logError` can be called
+/// long after the rip that sent it has ended.
 protocol RipNotifying: Sendable {
     @MainActor
     func notifyRipCompleted(
         outputURL: URL,
         sound: CompletionSound,
         isNotificationEnabled: Bool,
-        logError: @escaping @MainActor @Sendable (String) -> Void
+        logError: @escaping @Sendable (String) async -> Void
     )
 
     @MainActor
     func notifyRipFailed(
-        outputURL: URL,
-        exitCode: Int32,
-        isNotificationEnabled: Bool,
-        logError: @escaping @MainActor @Sendable (String) -> Void
-    )
-
-    @MainActor
-    func notifyRipFailed(
-        outputURL: URL,
         message: String,
         isNotificationEnabled: Bool,
-        logError: @escaping @MainActor @Sendable (String) -> Void
+        logError: @escaping @Sendable (String) async -> Void
     )
 }
 
@@ -63,7 +56,7 @@ struct SystemRipNotifier: RipNotifying {
         outputURL: URL,
         sound: CompletionSound,
         isNotificationEnabled: Bool,
-        logError: @escaping @MainActor @Sendable (String) -> Void
+        logError: @escaping @Sendable (String) async -> Void
     ) {
         if let soundName = sound.soundName {
             NSSound(named: soundName)?.play()
@@ -82,28 +75,9 @@ struct SystemRipNotifier: RipNotifying {
 
     @MainActor
     func notifyRipFailed(
-        outputURL: URL,
-        exitCode: Int32,
-        isNotificationEnabled: Bool,
-        logError: @escaping @MainActor @Sendable (String) -> Void
-    ) {
-        guard isNotificationEnabled else { return }
-
-        showNotification(
-            title: AppStrings.ripFailedTitle,
-            body: AppStrings.ripFailedNotificationBody(fileName: outputURL.lastPathComponent, exitCode: exitCode),
-            errorPrefix: AppStrings.ripNotificationFailureErrorPrefix,
-            hasSound: true,
-            logError: logError
-        )
-    }
-
-    @MainActor
-    func notifyRipFailed(
-        outputURL: URL,
         message: String,
         isNotificationEnabled: Bool,
-        logError: @escaping @MainActor @Sendable (String) -> Void
+        logError: @escaping @Sendable (String) async -> Void
     ) {
         guard isNotificationEnabled else { return }
 
@@ -122,13 +96,13 @@ struct SystemRipNotifier: RipNotifying {
         body: String,
         errorPrefix: String,
         hasSound: Bool,
-        logError: @escaping @MainActor @Sendable (String) -> Void
+        logError: @escaping @Sendable (String) async -> Void
     ) {
         Task {
             do {
                 try await deliver(RipNotification(title: title, body: body, hasSound: hasSound))
             } catch {
-                logError("\(errorPrefix): \(error.localizedDescription)")
+                await logError("\(errorPrefix): \(error.localizedDescription)")
             }
         }
     }

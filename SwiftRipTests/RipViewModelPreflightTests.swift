@@ -134,7 +134,7 @@ struct RipViewModelPreflightTests {
         await viewModel.startRip { _ in }
 
         #expect(ripNotifier.completedOutputURLs.isEmpty)
-        #expect(ripNotifier.failedOutputURLs.isEmpty)
+        #expect(ripNotifier.failureMessages.isEmpty)
         #expect(viewModel.statusMessage.contains("HandBrakeCLI was not found"))
     }
 }

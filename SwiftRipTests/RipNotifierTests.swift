@@ -30,7 +30,6 @@ struct RipNotifierTests {
     @Test func aFailedRipsNotificationHasASound() async throws {
         let content = try await deliveredContent { notifier in
             notifier.notifyRipFailed(
-                outputURL: outputURL,
                 message: "The output folder does not exist.",
                 isNotificationEnabled: true,
                 logError: { Issue.record("\($0)") }
