@@ -64,6 +64,7 @@ CI (`.github/workflows/ci.yml`) runs these on the hosted runner:
 
 ```sh
 Scripts/swiftrip-script validate-repo
+xcrun swift test --package-path Scripts
 SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
 xcodebuild analyze -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
 SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
@@ -140,6 +141,7 @@ queued or running.
 | Release SwiftRip (`release.yml`) | Any pushed `v*` tag, from a person or from either job below | The workflow's enabled state: `gh workflow disable` / `enable release.yml`. While disabled, no tag (old or new) starts a run and re-runs are blocked; it uses no approval environment | **Disabled** since 2026-12-17 (Ryan's decision); switched on, through the manager, only for a release Ryan says is next, then off again |
 | Sparkle Updates (`sparkle-updates.yml`) | Weekly schedule (Mondays 14:30 UTC) or manual run; commits, then pushes a `v*` tag that starts Release SwiftRip | The workflow's enabled state: `gh workflow disable` / `enable sparkle-updates.yml` | **Disabled** since 2026-12-15 (Ryan's decision); stays off until he decides |
 | Consume SwiftRip-Tools Update (`consume-tool-update.yml`) | A `swiftrip-tools-updated` repository dispatch, sent by SwiftRip-Tools' Upstream Updates job or by anyone with a token for this repository; commits, then pushes a `v*` tag | The workflow's enabled state: `gh workflow disable` / `enable consume-tool-update.yml`. Its usual sender, SwiftRip-Tools' Upstream Updates, is also disabled, but only this switch stops a manual dispatch | **Disabled** since 2026-12-17 (Ryan's decision); stays off until he decides |
+| Publishing by hand (`Scripts/swiftrip-script release-sparkle`, or the zsh `Scripts/release-sparkle.zsh` in an older checkout) | A person or agent running it. It creates the GitHub release, which also creates its tag, and pushes the appcast to `gh-pages`. `--skip-notarization` only skips notarizing: it still publishes. For a local packaging check, use `Scripts/swiftrip-script release-zip --skip-notarization`, which publishes nothing | **None.** Disabling the workflows doesn't stop it. Only the written hold does, and it binds everyone who could run it | Not to be run, except for a release Ryan says is next |
 | Appcast on GitHub Pages (`gh-pages` branch) | Pushes to `gh-pages`, normally by Release SwiftRip; Sparkle offers whatever the appcast lists | Branch rules on `gh-pages`, a repository setting (Ryan's) | Publishes on push |
 
 ## Toolchain and platforms
