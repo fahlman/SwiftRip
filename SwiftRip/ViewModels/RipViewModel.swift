@@ -293,6 +293,8 @@ final class RipViewModel {
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch event {
+        case .discFoundMissing:
+            state.removeDVD()
         case .encodingStarted:
             await beginEncoding(plan.input)
         case .movieStarted(let movieURL):
@@ -374,13 +376,10 @@ final class RipViewModel {
             await markFailed(message)
         case let .canceled(exitCode, cleanup):
             await finishCanceledRip(exitCode: exitCode, cleanup: cleanup)
-        case .preflightFailed(let failure):
-            if failure == .missingDisc {
-                state.removeDVD()
-            }
-            await activeLog?.appendLine(failure.message)
+        case .preflightFailed(let message):
+            await activeLog?.appendLine(message)
             await activeLog?.appendOutcome(AppStrings.ripLogOutcomePreflightFailed)
-            await markFailed(failure.message)
+            await markFailed(message)
         }
     }
 

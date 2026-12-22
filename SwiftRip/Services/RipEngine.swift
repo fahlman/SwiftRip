@@ -44,10 +44,13 @@ nonisolated enum RipResult: Sendable {
     case outputValidationFailed(exitCode: Int32, movieURL: URL?, message: String)
     /// The exit code is nil if HandBrake never launched.
     case canceled(exitCode: Int32?, cleanup: RipCleanup)
-    case preflightFailed(RipPreflightFailure)
+    case preflightFailed(message: String)
 }
 
 nonisolated enum RipEngineEvent: Sendable {
+    /// There's no disc to rip any more, however the rip then ends. macOS doesn't always
+    /// say so itself.
+    case discFoundMissing
     case encodingStarted
     /// HandBrake has scanned the disc and is writing the movie here.
     case movieStarted(URL)
@@ -59,19 +62,9 @@ nonisolated enum RipEngineEvent: Sendable {
     case finished(RipResult)
 }
 
-/// Why HandBrake wasn't launched.
-nonisolated enum RipPreflightFailure: Error, Equatable {
+private nonisolated enum RipPreflightFailure: Error {
     case missingDisc
     case other(message: String)
-
-    var message: String {
-        switch self {
-        case .missingDisc:
-            return AppStrings.dvdNoLongerAvailable
-        case .other(let message):
-            return message
-        }
-    }
 }
 
 /// Does a rip's file work. The disc and the output folder can be on a network or
@@ -117,13 +110,17 @@ nonisolated struct RipEngine: Sendable {
                 switch makeWorkingFolder(for: plan) {
                 case .success(let folder):
                     workingFolder = folder
-                case .failure(.missingDisc) where stopRequest.isRequested:
-                    // The user had given up on this disc before it turned out to be gone.
-                    continuation.yield(.finished(.canceled(exitCode: nil, cleanup: .noMovie)))
+                case .failure(.missingDisc):
+                    // If the user had given up on the disc by now, that's how the rip ends.
+                    let result = stopRequest.isRequested
+                        ? RipResult.canceled(exitCode: nil, cleanup: .noMovie)
+                        : RipResult.preflightFailed(message: AppStrings.dvdNoLongerAvailable)
+                    continuation.yield(.discFoundMissing)
+                    continuation.yield(.finished(result))
                     continuation.finish()
                     return
-                case .failure(let failure):
-                    continuation.yield(.finished(.preflightFailed(failure)))
+                case .failure(.other(let message)):
+                    continuation.yield(.finished(.preflightFailed(message: message)))
                     continuation.finish()
                     return
                 }
@@ -216,7 +213,7 @@ nonisolated struct RipEngine: Sendable {
         case .stoppedBeforeLaunch:
             return .canceled(exitCode: nil, cleanup: .noMovie)
         case .discGoneBeforeLaunch:
-            return .preflightFailed(.missingDisc)
+            return .preflightFailed(message: AppStrings.dvdNoLongerAvailable)
         case .launchFailed:
             return .failed(exitCode: Self.unknownExitCode, cause: .unknown, placement: .noMovie)
         }

@@ -166,9 +166,10 @@ struct RipViewModelPreflightTests {
     }
 
     /// Looking for the disc can take a while too. Someone who stops and takes it out
-    /// meanwhile knows why there's no movie.
-    @Test(arguments: [true, false])
-    func aStopCountsMoreThanADiscThatIsThenGone(isStopped: Bool) async throws {
+    /// meanwhile knows why there's no movie. macOS reports a volume that's gone, but not
+    /// a DVD folder that was deleted.
+    @Test(arguments: [true, false], [true, false])
+    func aStopCountsMoreThanADiscThatIsThenGone(isStopped: Bool, isRemovalReported: Bool) async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
         let outputAccessProvider = RipTestSupport.RecordingAccessProvider()
@@ -201,13 +202,16 @@ struct RipViewModelPreflightTests {
             viewModel.cancelRip()
         }
         try FileManager.default.removeItem(at: testEnvironment.dvd.url)
-        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
+        if isRemovalReported {
+            viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
+        }
         fileManager.finishWaitingForDrive()
         let result = await ripTask.value
 
         #expect(runner.runCount == 0)
         #expect(testEnvironment.outputPaths.isEmpty)
         #expect(!viewModel.hasSelectedDVD)
+        #expect(!viewModel.commandAvailability.canRip)
         #expect(inputAccessProvider.accesses.map(\.stopCount) == [1])
         #expect(outputAccessProvider.accesses.map(\.stopCount) == [1])
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
