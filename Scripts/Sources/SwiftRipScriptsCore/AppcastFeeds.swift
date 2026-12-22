@@ -34,9 +34,7 @@ public enum AppcastFeeds {
 
             try Data().write(to: pages.appending(path: ".nojekyll"))
             for name in fileNames {
-                let feed = pages.appending(path: name)
-                try removeFileIfPresent(feed)
-                try FileManager.default.copyItem(at: appcast, to: feed)
+                try OutputFile(pages.appending(path: name), madeFrom: appcast).replace(with: appcast)
             }
 
             try Tool.run("git", ["add", ".nojekyll"] + fileNames, in: pages)

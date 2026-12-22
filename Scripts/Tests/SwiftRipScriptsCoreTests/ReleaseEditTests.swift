@@ -334,26 +334,52 @@ struct ReleaseCheckTests {
         #expect(folders.allSatisfy { !$0.exists })
     }
 
-    @Test func removingAFileLeavesWhatItLinksTo() throws {
+    @Test func aFinishedFileReplacesAnEarlierOneButNotWhatItLinksTo() throws {
         let output = try TemporaryDirectory(prefix: "output")
-        let zip = output.url.appending(path: "SwiftRip-1.8.zip")
-        try removeFileIfPresent(zip)
+        let path = { (name: String) in output.url.appending(path: name) }
+        let finished = path("finished.zip")
+        try finished.writeText("first")
+        let zip = try OutputFile(path("SwiftRip-1.8.zip"), madeFrom: nil)
+        try zip.replace(with: finished)
+        #expect(try zip.url.readText() == "first")
 
-        let linked = output.url.appending(path: "linked.zip")
-        try linked.writeText("kept")
-        try FileManager.default.createSymbolicLink(at: zip, withDestinationURL: linked)
-        try removeFileIfPresent(zip)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: output.url.path) == ["linked.zip"])
+        try FileManager.default.removeItem(at: zip.url)
+        try path("linked.zip").writeText("kept")
+        try FileManager.default.createSymbolicLink(at: zip.url, withDestinationURL: path("linked.zip"))
+        try finished.writeText("second")
+        try zip.replace(with: finished)
+        #expect(try zip.url.readText() == "second")
+        #expect(try path("linked.zip").readText() == "kept")
+        #expect(try finished.readText() == "second")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: output.url.path).count == 3)
+    }
+
+    @Test func anEarlierFileStaysIfTheNewOneCannotBeCopied() throws {
+        let output = try TemporaryDirectory(prefix: "output")
+        let zip = try OutputFile(output.url.appending(path: "SwiftRip-1.8.zip"), madeFrom: nil)
+        try zip.url.writeText("kept")
+
+        #expect(throws: (any Error).self) { try zip.replace(with: output.url.appending(path: "missing.zip")) }
+        #expect(try zip.url.readText() == "kept")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: output.url.path) == ["SwiftRip-1.8.zip"])
     }
 
     @Test func aFolderInAFilesPlaceIsKept() throws {
         let output = try TemporaryDirectory(prefix: "output")
         let zip = output.url.appending(path: "SwiftRip-1.8.zip")
+        let finished = output.url.appending(path: "finished.zip")
+        try finished.writeText("new")
         let kept = zip.appending(path: "inside/kept.txt")
-        try FileManager.default.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try kept.writeText("kept")
+        let addFolder = {
+            try FileManager.default.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try kept.writeText("kept")
+        }
 
-        #expect(throws: ScriptFailure.self) { try removeFileIfPresent(zip) }
+        // Someone else can put it there after the first look, too.
+        let checked = try OutputFile(zip, madeFrom: nil)
+        try addFolder()
+        #expect(throws: ScriptFailure.self) { try checked.replace(with: finished) }
+        #expect(throws: ScriptFailure.self) { try OutputFile(zip, madeFrom: nil) }
         #expect(try kept.readText() == "kept")
     }
 
@@ -361,20 +387,18 @@ struct ReleaseCheckTests {
     @Test(arguments: ["SwiftRip-1.8.zip", "SWIFTRIP-1.8.ZIP", "symbolic.zip", "hard.zip", "folder/SwiftRip-1.8.zip"])
     func theZIPBeingPackagedIsKept(_ input: String) throws {
         let output = try TemporaryDirectory(prefix: "output")
-        let path = { output.url.appending(path: $0) }
+        let path = { (name: String) in output.url.appending(path: name) }
         let zip = path("SwiftRip-1.8.zip")
         try zip.writeText("kept")
         try FileManager.default.createSymbolicLink(at: path("symbolic.zip"), withDestinationURL: zip)
         try FileManager.default.linkItem(at: zip, to: path("hard.zip"))
         try FileManager.default.createSymbolicLink(at: path("folder"), withDestinationURL: output.url)
 
-        #expect(throws: ScriptFailure.self) { try removeFileIfPresent(zip, madeFrom: path(input)) }
+        #expect(throws: ScriptFailure.self) { try OutputFile(zip, madeFrom: path(input)) }
         #expect(try zip.readText() == "kept")
 
-        let other = path("other.zip")
-        try other.writeText("another file")
-        try removeFileIfPresent(zip, madeFrom: other)
-        #expect(!zip.exists)
+        try path("other.zip").writeText("another file")
+        #expect(throws: Never.self) { try OutputFile(zip, madeFrom: path("other.zip")) }
     }
 
     /// Option values can be passwords or tokens, so a failure never shows them.
@@ -524,47 +548,150 @@ struct ReleaseVersionTests {
     }
 }
 
-/// Runs the update jobs' real git steps against a throwaway local remote.
-struct ReleaseTaggingTests {
+/// Runs the real git steps against throwaway local repositories. The checkout's
+/// `origin` is a different one, which must never get anything.
+struct ReleaseCheckoutTests {
     let remote: TemporaryDirectory
+    let origin: TemporaryDirectory
     let checkout: TemporaryDirectory
     let repository: Repository
     let release: ReleaseVersion
 
     init() throws {
         remote = try TemporaryDirectory(prefix: "remote")
+        origin = try TemporaryDirectory(prefix: "origin")
         checkout = try TemporaryDirectory(prefix: "checkout")
         repository = Repository(root: checkout.url)
         release = try ReleaseVersion(after: "MARKETING_VERSION = 1.8;\nCURRENT_PROJECT_VERSION = 15;", requested: nil, next: \.nextSparkleRelease)
-        try Tool.run("git", ["init", "--quiet", "--bare", "--initial-branch=main"], in: remote.url)
+        for bare in [remote, origin] {
+            try Tool.run("git", ["init", "--quiet", "--bare", "--initial-branch=main"], in: bare.url)
+        }
         try repository.git(["init", "--quiet", "--initial-branch=main"])
-        try repository.git(["remote", "add", "origin", remote.url.path])
+        try repository.git(["config", "user.name", "Someone"])
+        try repository.git(["config", "user.email", "someone@example.invalid"])
+        try repository.git(["remote", "add", "origin", origin.url.path])
+        try commit("app.txt")
+        try publish("main")
     }
 
-    @Test func pushesTheCommitAndItsTag() throws {
-        try repository.requireUnusedTag(release)
-        let file = repository.path("notes.md")
-        try file.writeText("Notes\n")
+    private func commit(_ name: String) throws {
+        try FileManager.default.createDirectory(at: repository.path(name).deletingLastPathComponent(), withIntermediateDirectories: true)
+        try repository.path(name).writeText("Something\n")
+        try repository.git(["add", name])
+        try repository.git(["commit", "--quiet", "-m", name])
+    }
+
+    private func publish(_ reference: String) throws {
+        try repository.git(["push", "--quiet", remote.url.path, reference])
+    }
+
+    private func makeCheckout(isDryRun: Bool = false) throws -> ReleaseCheckout {
+        try ReleaseCheckout(repository, release: release, remote: remote.url.path, branch: "main", isDryRun: isDryRun)
+    }
+
+    private func references(in bare: TemporaryDirectory) throws -> String {
+        try Tool.output("git", ["for-each-ref", "--format=%(refname) %(objectname)"], in: bare.url)
+    }
+
+    @Test func pushesOnlyTheUpdateAndItsTag() throws {
+        try repository.git(["tag", "-a", "v0.1", "-m", "Never published"])
+        try repository.git(["config", "push.followTags", "true"])
+
+        let update = try makeCheckout()
+        let file = repository.path("app.txt")
+        try file.writeText("Updated\n")
+        try update.writeReleaseNotes("Notes\n")
         try repository.path("unrelated.md").writeText("Not part of the update\n")
-        try repository.commitAndTag(release, files: [file], message: "Update", author: "Test", branch: "main")
+        try update.release(files: [file], message: "Update", author: "Test")
 
-        let commit = try repository.gitOutput(["rev-parse", "HEAD"])
-        #expect(try Tool.output("git", ["rev-parse", "main"], in: remote.url) == commit)
-        #expect(try Tool.output("git", ["rev-parse", "v1.9^{commit}"], in: remote.url) == commit)
-        #expect(try Tool.output("git", ["ls-tree", "--name-only", "v1.9"], in: remote.url) == "notes.md\n")
+        let head = try repository.gitOutput(["rev-parse", "HEAD"])
+        #expect(try Tool.output("git", ["rev-parse", "main"], in: remote.url) == head)
+        #expect(try Tool.output("git", ["rev-parse", "v1.9^{commit}"], in: remote.url) == head)
+        #expect(try Tool.output("git", ["tag"], in: remote.url) == "v1.9\n")
+        #expect(try Tool.output("git", ["ls-tree", "-r", "--name-only", "v1.9"], in: remote.url) == "ReleaseNotes/v1.9.md\napp.txt\n")
+        #expect(try Tool.output("git", ["log", "-1", "--format=%an"], in: remote.url) == "Test\n")
+        #expect(try references(in: origin).isEmpty)
+        #expect(try repository.gitOutput(["config", "user.name"]) == "Someone\n")
+    }
 
-        #expect(throws: ScriptFailure("ERROR: SwiftRip release tag already exists locally: v1.9")) {
-            try repository.requireUnusedTag(release)
-        }
-        try repository.git(["tag", "-d", "v1.9"])
-        #expect(throws: ScriptFailure("ERROR: SwiftRip release tag already exists remotely: v1.9")) {
-            try repository.requireUnusedTag(release)
+    enum Obstacle: CaseIterable {
+        case changedFile, stagedFile, newFile
+        case unpublishedCommit, outdatedCheckout
+        case localTag, publishedTag, releaseNotes
+    }
+
+    private func add(_ obstacle: Obstacle) throws {
+        switch obstacle {
+        case .changedFile:
+            try repository.path("app.txt").writeText("Unfinished\n")
+        case .stagedFile:
+            try repository.path("app.txt").writeText("Unfinished\n")
+            try repository.git(["add", "app.txt"])
+        case .newFile:
+            try repository.git(["config", "status.showUntrackedFiles", "no"])
+            try repository.path("new.txt").writeText("Unfinished\n")
+        case .unpublishedCommit:
+            try commit("more.txt")
+        case .outdatedCheckout:
+            try commit("more.txt")
+            try publish("main")
+            try repository.git(["reset", "--quiet", "--hard", "HEAD~1"])
+        case .localTag:
+            try repository.git(["tag", "v1.9"])
+        case .publishedTag:
+            try repository.git(["tag", "-a", "v1.9", "-m", "Published"])
+            try publish("v1.9")
+            try repository.git(["tag", "-d", "v1.9"])
+        case .releaseNotes:
+            try commit("ReleaseNotes/v1.9.md")
+            try publish("main")
         }
     }
 
-    /// An unreachable remote isn't proof that the tag is free.
+    @Test(arguments: Obstacle.allCases)
+    func anUpdateCannotStartIfAnythingElseCouldGoOutOrBeReplaced(_ obstacle: Obstacle) throws {
+        #expect(throws: Never.self) { try makeCheckout() }
+        try add(obstacle)
+        #expect(throws: ScriptFailure.self) { try makeCheckout() }
+    }
+
+    @Test func aDryRunCanStartAnywhereAndPushesNothing() throws {
+        try commit("more.txt")
+        let published = try references(in: remote)
+        let head = try repository.gitOutput(["rev-parse", "HEAD"])
+
+        let update = try makeCheckout(isDryRun: true)
+        try update.writeReleaseNotes("Notes\n")
+        try update.release(files: [], message: "Update", author: "Test")
+        #expect(try references(in: remote) == published)
+        #expect(try repository.gitOutput(["rev-parse", "HEAD"]) == head)
+        #expect(try repository.gitOutput(["tag"]).isEmpty)
+
+        #expect(throws: ScriptFailure.self) { try makeCheckout(isDryRun: true) }
+    }
+
+    @Test func aReleaseComesFromTheCommitItsTagNames() throws {
+        let head = try repository.gitOutput(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let releaseCommit = { try repository.releaseCommit(tag: "v1.9", remote: remote.url.path) }
+        #expect(try releaseCommit() == head)
+
+        try add(.publishedTag)
+        #expect(try releaseCommit() == head)
+
+        try add(.newFile)
+        #expect(throws: ScriptFailure.self) { try releaseCommit() }
+
+        try FileManager.default.removeItem(at: repository.path("new.txt"))
+        try commit("more.txt")
+        #expect(throws: ScriptFailure.self) { try releaseCommit() }
+    }
+
+    /// A repository that can't be read isn't proof that a tag is free.
     @Test func failsWhenTheRemoteCannotBeRead() throws {
-        try repository.git(["remote", "set-url", "origin", remote.url.appending(path: "missing").path])
-        #expect(throws: ScriptFailure.self) { try repository.requireUnusedTag(release) }
+        let missing = remote.url.appending(path: "missing").path
+        #expect(throws: ScriptFailure.self) {
+            try ReleaseCheckout(repository, release: release, remote: missing, branch: "main", isDryRun: true)
+        }
+        #expect(throws: ScriptFailure.self) { try repository.releaseCommit(tag: "v1.9", remote: missing) }
     }
 }

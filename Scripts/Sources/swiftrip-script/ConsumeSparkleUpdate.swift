@@ -58,11 +58,6 @@ struct ConsumeSparkleUpdate {
     let targetBranch = environmentValue("SWIFTRIP_RELEASE_BRANCH") ?? "main"
 
     func run() async throws {
-        if !(try repository.gitOutput(["status", "--porcelain"]).isEmpty) {
-            let status = (try? repository.gitOutput(["status", "--short"])) ?? ""
-            throw ScriptFailure("ERROR: SwiftRip working tree must be clean before a Sparkle update.\n\(status)")
-        }
-
         let current = try PackageResolved.sparklePin(in: repository.packageResolved.readText())
         guard let currentVersion = DottedVersion(current.version), currentVersion.components.count == 3 else {
             throw ScriptFailure("ERROR: Current Sparkle version is invalid: \(current.version)")
@@ -100,11 +95,7 @@ struct ConsumeSparkleUpdate {
 
         var projectText = try repository.projectFile.readText()
         let release = try ReleaseVersion(after: projectText, requested: options.releaseVersion, next: \.nextSparkleRelease)
-        try repository.requireUnusedTag(release)
-        let notes = repository.releaseNotesDirectory.appending(path: "\(release.tag).md")
-        if notes.exists {
-            throw ScriptFailure("ERROR: Release notes already exist: \(notes.path)")
-        }
+        let checkout = try ReleaseCheckout(repository, release: release, branch: targetBranch, isDryRun: options.dryRun)
 
         let resolved = try PackageResolved.settingSparklePin(
             .init(revision: commit, version: versionText),
@@ -121,8 +112,7 @@ struct ConsumeSparkleUpdate {
         projectText = try ProjectFile.settingVersions(marketing: release.version, project: release.build, in: projectText)
         try repository.projectFile.writeText(projectText)
 
-        try FileManager.default.createDirectory(at: repository.releaseNotesDirectory, withIntermediateDirectories: true)
-        try notes.writeText(ReleaseNotes.sparkleUpdate(
+        try checkout.writeReleaseNotes(ReleaseNotes.sparkleUpdate(
             appVersion: release.version, sparkleVersion: versionText, sparkleTag: sparkleTag, sparkleCommit: commit, build: release.build
         ))
 
@@ -142,19 +132,11 @@ struct ConsumeSparkleUpdate {
         // matching the notice.
         try requirePinMatchesNotice(commit)
 
-        if options.dryRun {
-            say("Dry run complete; no commit or release tag was created.")
-            return
-        }
-
-        try repository.commitAndTag(
-            release,
-            files: [repository.packageResolved, repository.projectFile, repository.sparkleLicense, notes],
+        try checkout.release(
+            files: [repository.packageResolved, repository.projectFile, repository.sparkleLicense],
             message: "Update Sparkle to \(versionText)",
-            author: "SwiftRip Sparkle release automation",
-            branch: targetBranch
+            author: "SwiftRip Sparkle release automation"
         )
-        say("SwiftRip Sparkle update committed and release tag pushed: \(release.tag)")
     }
 
     private func githubHeaders() -> [String: String] {
@@ -173,15 +155,11 @@ struct ConsumeSparkleUpdate {
 
     /// The commit a tag names in the official repository, peeling annotated tags.
     private func officialCommit(forTag tag: String) throws -> String {
-        let environment = ["GIT_TERMINAL_PROMPT": "0"]
-        for ref in ["refs/tags/\(tag)^{}", "refs/tags/\(tag)"] {
-            let output = try Tool.output("git", ["ls-remote", "--tags", Self.sparkleRepositoryURL, ref], environment: environment)
-            if let commit = output.split(separator: "\n").first?.split(separator: "\t").first.map(String.init), !commit.isEmpty {
-                guard isFullCommitSHA(commit) else { break }
-                return commit
-            }
+        guard let commit = try Repository.commit(of: "refs/tags/\(tag)", at: Self.sparkleRepositoryURL),
+              isFullCommitSHA(commit) else {
+            throw ScriptFailure("ERROR: Could not resolve Sparkle tag \(tag) from the official repository.")
         }
-        throw ScriptFailure("ERROR: Could not resolve Sparkle tag \(tag) from the official repository.")
+        return commit
     }
 
     /// Takes Sparkle's license verbatim from the commit being pinned. A failed
