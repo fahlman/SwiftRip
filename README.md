@@ -6,14 +6,14 @@ It bundles the required ripping tools, checks that they are present before start
 
 ## Current features
 
-- Detects mounted DVD volumes with a `VIDEO_TS` folder.
+- Rips the DVD you choose, and checks first that it has a `VIDEO_TS` folder.
 - Runs bundled `HandBrakeCLI` with the SwiftRip preset.
 - Uses bundled `libdvdcss.2.dylib` for encrypted DVD support.
 - Shows rip progress.
 - Stops an active rip and deletes incomplete output.
 - Preserves completed and failed output files.
 - Writes rip logs.
-- Includes bundled tool license information in the About window.
+- Includes the bundled tools' licenses. **Help → Show Licenses** opens the folder they're in.
 - Ships a signed/notarized Apple silicon app ZIP with Sparkle updates.
 - Supports localized user-facing strings.
 
