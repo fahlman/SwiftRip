@@ -69,10 +69,6 @@ jobs:
         run: Scripts/swiftrip-script validate-repo
 
       - name: Build, notarize, and publish release
-        env:
-          SWIFTRIP_RELEASE_WORK_DIR: ${{ runner.temp }}/swiftrip-release
-          SWIFTRIP_APPCAST_WORK_DIR: ${{ runner.temp }}/swiftrip-appcasts
-          SWIFTRIP_PAGES_WORKTREE: ${{ runner.temp }}/swiftrip-gh-pages
         run: |
           set -euo pipefail
           release_version="${GITHUB_REF_NAME#v}"
