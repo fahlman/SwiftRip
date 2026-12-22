@@ -34,7 +34,7 @@ struct RipLifecycleState: Sendable {
     /// Nil while idle, and once the last rip's disc is gone.
     private(set) var selectedDVD: DVDVolume?
     /// The disc went away while it was in use. It's let go when that ends.
-    private var isDVDGone = false
+    private(set) var isDVDGone = false
     /// The current or last rip's own file: where HandBrake is writing it, then where it
     /// ended up. Nil until HandBrake has scanned the disc, and if the rip left no file.
     var movieURL: URL?
@@ -88,6 +88,19 @@ struct RipLifecycleState: Sendable {
             return AppStrings.ripFailedTitle
         case .canceled:
             return AppStrings.ripStopped
+        }
+    }
+
+    /// The words under the progress bar.
+    var progressCaption: String? {
+        switch phase {
+        case .ripping(let progress):
+            guard let remainingTime = progress.remainingTime else { return nil }
+            return AppStrings.remainingTime(remainingTime)
+        case .stopping:
+            return AppStrings.ripStopping
+        case .idle, .ready, .preflighting, .completed, .ejecting, .failed, .canceled:
+            return nil
         }
     }
 

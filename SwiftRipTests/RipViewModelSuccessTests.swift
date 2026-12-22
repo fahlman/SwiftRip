@@ -18,10 +18,11 @@ struct RipViewModelSuccessTests {
         testEnvironment.appSettings.shouldAutoEjectAfterSuccessfulRip = true
 
         let runner = RipTestSupport.ScriptedHandBrakeRunner()
-        runner.print("[11:35:06] Starting work at: Sat May 23 11:35:06 2026\n")
+        runner.print("[11:35:06] Starting work at: Sat May 23 11:35:06 2026\n", to: .standardError)
+        runner.print("[11:35:06]   + /Volumes/ERROR: dvdnav: Read Error/Movie\n", to: .standardError)
         runner.print("Encoding: task 1 of 1, 50.00 %\n")
         if hasReadError {
-            runner.print("ERROR: dvdnav: Read Error, Error reading NAV packet.\n")
+            runner.print("ERROR: dvdnav: Read Error, Error reading NAV packet.\n", to: .standardError)
         }
         runner.exit(code: 0)
 

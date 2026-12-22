@@ -26,8 +26,14 @@ enum RipStartResult: Equatable {
 enum DVDSelectionResult: Equatable {
     case selected
     case notADVD
-    /// The disc is in use, or another one was chosen in the meantime.
+    /// The disc is in use, or this one was overtaken by another choice or removed.
     case ignored
+}
+
+/// A disc that's being looked at. The same one can be chosen twice.
+private struct PendingDVDSelection {
+    let id = UUID()
+    let dvd: DVDVolume
 }
 
 /// Runs rips and holds what the main window shows. The window reads `state`'s
@@ -48,8 +54,9 @@ final class RipViewModel {
     private var activeStopRequest: RipStopRequest?
     @ObservationIgnored
     private var isClosingOrQuitting = false
+    /// Nil as soon as something overtakes it, so a late answer is dropped.
     @ObservationIgnored
-    private var dvdSelectionCount = 0
+    private var pendingDVDSelection: PendingDVDSelection?
     @ObservationIgnored
     private var selectedDVDInputAccess: (any SecurityScopedResourceAccess)?
     @ObservationIgnored
@@ -89,20 +96,21 @@ final class RipViewModel {
 
     /// The last disc stays selected until this one has been looked at, which can take
     /// a while. If the user goes on without it, by choosing another or using the last
-    /// one, this one is dropped.
+    /// one, or takes it out, this one is dropped.
     func chooseDVD(at url: URL) async -> DVDSelectionResult {
         guard !state.isUsingDVD else { return .ignored }
 
-        dvdSelectionCount += 1
-        let selection = dvdSelectionCount
-        let access = environment.dvdInputAccessProvider.startAccessing(url)
         let dvd = DVDVolume(url: url)
+        let selection = PendingDVDSelection(dvd: dvd)
+        pendingDVDSelection = selection
+        let access = environment.dvdInputAccessProvider.startAccessing(url)
         let isAvailable = await ripEngine.isAvailable(dvd)
 
-        guard selection == dvdSelectionCount, !state.isUsingDVD else {
+        guard selection.id == pendingDVDSelection?.id, !state.isUsingDVD else {
             access.stopAccessing()
             return .ignored
         }
+        pendingDVDSelection = nil
         guard isAvailable else {
             access.stopAccessing()
             clearDVDSelection()
@@ -114,9 +122,12 @@ final class RipViewModel {
         return .selected
     }
 
-    /// A disc that was ejected in Finder or unplugged can't be ripped. During a rip,
-    /// HandBrake finds out by itself, so the disc is let go once it has ended.
+    /// A disc that was ejected in Finder or unplugged can't be ripped. Once HandBrake is
+    /// running, it finds out by itself, so the disc is let go when it has ended.
     func volumeDidUnmount(at volumeURL: URL) {
+        if pendingDVDSelection?.dvd.isOnVolume(at: volumeURL) == true {
+            pendingDVDSelection = nil
+        }
         guard state.selectedDVD?.isOnVolume(at: volumeURL) == true else { return }
 
         state.removeDVD()
@@ -147,7 +158,7 @@ final class RipViewModel {
     func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async -> RipStartResult {
         guard !state.isUsingDVD, ripTask == nil else { return .ignored }
 
-        dvdSelectionCount += 1
+        pendingDVDSelection = nil
         let stopRequest = RipStopRequest()
         let task = Task { [weak self] in
             guard let self else { return RipStartResult.ended }
@@ -190,7 +201,7 @@ final class RipViewModel {
     func ejectCompletedDVD() async {
         guard state.canEjectCompletedDVD, let selectedDVD = state.selectedDVD else { return }
 
-        dvdSelectionCount += 1
+        pendingDVDSelection = nil
         state.beginEjecting()
         do {
             try await environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
@@ -230,7 +241,12 @@ final class RipViewModel {
     ) async -> RipStartResult {
         guard let selectedDVD = state.selectedDVD else { return .ignored }
 
-        // Opening the folder can take a while, so the rip is under way from here.
+        // Opening the folder can take a while, so the rip is under way from here. It uses
+        // the settings as they are now. Changes made meanwhile are for the next one.
+        let outputName = outputFilenameFormatter.outputName(
+            for: selectedDVD.name,
+            format: environment.appSettings.outputFilenameFormat
+        )
         let stateBefore = state
         state.beginPreflight()
 
@@ -245,10 +261,6 @@ final class RipViewModel {
             activeLog = nil
         }
 
-        let outputName = outputFilenameFormatter.outputName(
-            for: selectedDVD.name,
-            format: environment.appSettings.outputFilenameFormat
-        )
         let plan = await ripEngine.makePlan(
             for: selectedDVD,
             outputURL: directoryAccess.url.appendingPathComponent(outputName)
@@ -256,7 +268,8 @@ final class RipViewModel {
         await beginLog(for: plan)
 
         var result = RipStartResult.ended
-        for await event in ripEngine.events(for: plan, stopRequest: stopRequest) {
+        let events = ripEngine.events(for: plan, stopRequest: stopRequest) { !self.state.isDVDGone }
+        for await event in events {
             await handleRipEngineEvent(event, of: plan, revealOutput: revealOutput)
 
             // Read as the rip ends, before the user can choose another disc.
@@ -361,10 +374,13 @@ final class RipViewModel {
             await markFailed(message)
         case let .canceled(exitCode, cleanup):
             await finishCanceledRip(exitCode: exitCode, cleanup: cleanup)
-        case .preflightFailed(let message):
-            await activeLog?.appendLine(message)
+        case .preflightFailed(let failure):
+            if failure == .missingDisc {
+                state.removeDVD()
+            }
+            await activeLog?.appendLine(failure.message)
             await activeLog?.appendOutcome(AppStrings.ripLogOutcomePreflightFailed)
-            await markFailed(message)
+            await markFailed(failure.message)
         }
     }
 

@@ -95,9 +95,9 @@ struct RipViewModelPreflightTests {
         #expect(!viewModel.isEncoding)
     }
 
-    /// It can go before macOS says so, or during the last rip. That rip's log is
-    /// still there to look at once the disc is out.
-    @Test func aMissingDiscStopsTheRip() async throws {
+    /// macOS may not have said so yet, and never does for a deleted DVD folder. The log
+    /// is still there to look at.
+    @Test func aMissingDiscStopsTheRipAndIsNoLongerOffered() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
         try FileManager.default.removeItem(at: testEnvironment.dvd.url)
@@ -109,10 +109,47 @@ struct RipViewModelPreflightTests {
         #expect(runner.runCount == 0)
         #expect(viewModel.failureMessage?.hasPrefix(AppStrings.dvdNoLongerAvailable) == true)
         #expect(testEnvironment.outputPaths.isEmpty)
-
-        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
         #expect(!viewModel.hasSelectedDVD)
+        #expect(!viewModel.commandAvailability.canRip)
         #expect(viewModel.commandAvailability.canRevealLog)
+    }
+
+    /// Another disc can be in the drive by the time a slow output folder has opened. Its
+    /// place looks the same, but nobody chose it.
+    @Test func aDiscSwappedWhileARipGetsReadyIsNotRipped() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        let slowFolder = testEnvironment.rootURL.appendingPathComponent("Slow", isDirectory: true)
+        try FileManager.default.createDirectory(at: slowFolder, withIntermediateDirectories: false)
+        try testEnvironment.appSettings.setOutputDirectory(slowFolder)
+
+        let fileManager = RipTestSupport.SlowDriveFileManager(slowDrive: slowFolder)
+        let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
+        let runner = RipTestSupport.RecordingHandBrakeRunner()
+        let viewModel = RipTestSupport.makeViewModel(
+            configuration: testEnvironment.configuration,
+            fileManager: fileManager,
+            handBrakeRunner: runner,
+            dvdInputAccessProvider: inputAccessProvider,
+            appSettings: testEnvironment.appSettings,
+            logDirectoryURL: testEnvironment.logDirectory
+        )
+        #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .selected)
+        let ripTask = Task { await viewModel.startRip { _ in } }
+        await RipTestSupport.waitUntil { fileManager.isWaitingForDrive }
+
+        // The folder is still there, as another disc's would be.
+        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
+        fileManager.finishWaitingForDrive()
+        let result = await ripTask.value
+
+        #expect(runner.runCount == 0)
+        let message = try #require(viewModel.failureMessage)
+        #expect(message.hasPrefix(AppStrings.dvdNoLongerAvailable))
+        #expect(result == .failed(message: message))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: slowFolder.path).isEmpty)
+        #expect(!viewModel.hasSelectedDVD)
+        #expect(inputAccessProvider.accesses.map(\.stopCount) == [1])
     }
 
     /// The rip fails because of it, and that still has to be said.
