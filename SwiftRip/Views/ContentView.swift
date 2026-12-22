@@ -59,7 +59,6 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            viewModel.refreshDVDs()
             alerts.interruptionCoordinator.isRipActive = viewModel.isEncoding
             Task { @MainActor in
                 await Task.yield()

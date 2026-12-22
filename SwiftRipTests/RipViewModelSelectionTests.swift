@@ -166,51 +166,6 @@ struct RipViewModelSelectionTests {
         #expect(viewModel.selectedDVD?.name == "SECOND")
     }
 
-    @Test func refreshDVDsFindsMountedDVDsWithoutSelectingThem() {
-        let firstDVD = DVDVolume(id: "/Volumes/FIRST", name: "FIRST", path: "/Volumes/FIRST")
-        let viewModel = RipTestSupport.makeViewModel(
-            volumeFinder: RipTestSupport.StubDVDVolumeFinder(volumes: [firstDVD])
-        )
-
-        viewModel.refreshDVDs()
-
-        #expect(viewModel.dvdVolumes == [firstDVD])
-        #expect(viewModel.selectedDVD == nil)
-        #expect(viewModel.dvdDisplayName == AppStrings.noValidDVDTitle)
-        #expect(!viewModel.commandAvailability.canRip)
-        #expect(viewModel.primaryAction == .chooseDVD)
-    }
-
-    @Test func refreshDVDsPreservesSelectedDVDWhenStillMounted() throws {
-        let selectedDVD = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
-        let viewModel = RipTestSupport.makeViewModel(
-            volumeFinder: RipTestSupport.StubDVDVolumeFinder(volumes: [selectedDVD])
-        )
-        viewModel.selectDVD(selectedDVD, outputURL: URL(fileURLWithPath: "/tmp/Custom.m4v"))
-
-        viewModel.refreshDVDs()
-
-        #expect(viewModel.selectedDVD == selectedDVD)
-        #expect(viewModel.outputURL?.path == "/tmp/Custom.m4v")
-    }
-
-    @Test func refreshDVDsClearsStaleSelectionWithoutAuthorizingDetectedDVD() {
-        let firstDVD = DVDVolume(id: "/Volumes/FIRST", name: "FIRST", path: "/Volumes/FIRST")
-        let staleDVD = DVDVolume(id: "/Volumes/STALE", name: "STALE", path: "/Volumes/STALE")
-        let viewModel = RipTestSupport.makeViewModel(
-            volumeFinder: RipTestSupport.StubDVDVolumeFinder(volumes: [firstDVD])
-        )
-        viewModel.selectDVD(staleDVD)
-
-        viewModel.refreshDVDs()
-
-        #expect(viewModel.dvdVolumes == [firstDVD])
-        #expect(viewModel.selectedDVD == nil)
-        #expect(viewModel.outputURL == nil)
-        #expect(viewModel.dvdDisplayName == AppStrings.noValidDVDTitle)
-        #expect(!viewModel.commandAvailability.canRip)
-    }
-
     @Test func defaultLogDirectoryUsesUserLibraryLogs() {
         let viewModel = RipTestSupport.makeViewModel()
         let expectedURL = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!

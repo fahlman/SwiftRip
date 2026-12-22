@@ -409,7 +409,6 @@ struct RipViewModelCancellationTests {
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
 
-        viewModel.refreshDVDs()
         viewModel.selectDVD(DVDVolume(id: "/other", name: "Other", path: "/other"))
         #expect(viewModel.selectedDVD == testEnvironment.dvd)
         #expect(viewModel.isEncoding)

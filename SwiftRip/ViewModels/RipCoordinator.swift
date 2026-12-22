@@ -10,7 +10,6 @@ struct RipEnvironment {
     let configuration: RipConfiguration
     let fileManager: FileManager
     let handBrakeRunner: HandBrakeRunning
-    let volumeFinder: DVDVolumeFinding
     let dvdInputAccessProvider: any DVDInputAccessProviding
     let appSettings: AppSettings
     let ripNotifier: RipNotifying
@@ -23,7 +22,6 @@ struct RipEnvironment {
             configuration: .production,
             fileManager: .default,
             handBrakeRunner: ProcessHandBrakeRunner(),
-            volumeFinder: FileSystemDVDVolumeFinder(),
             dvdInputAccessProvider: SecurityScopedDVDInputAccessProvider(),
             appSettings: .shared,
             ripNotifier: SystemRipNotifier(),
@@ -35,7 +33,6 @@ struct RipEnvironment {
         configuration: RipConfiguration,
         fileManager: FileManager,
         handBrakeRunner: HandBrakeRunning,
-        volumeFinder: DVDVolumeFinding,
         dvdInputAccessProvider: any DVDInputAccessProviding = SecurityScopedDVDInputAccessProvider(),
         appSettings: AppSettings,
         ripNotifier: RipNotifying = SystemRipNotifier(),
@@ -46,7 +43,6 @@ struct RipEnvironment {
         self.configuration = configuration
         self.fileManager = fileManager
         self.handBrakeRunner = handBrakeRunner
-        self.volumeFinder = volumeFinder
         self.dvdInputAccessProvider = dvdInputAccessProvider
         self.appSettings = appSettings
         self.ripNotifier = ripNotifier
@@ -152,17 +148,6 @@ final class RipCoordinator {
         return libraryURL
             .appendingPathComponent("Logs", isDirectory: true)
             .appendingPathComponent("SwiftRip", isDirectory: true)
-    }
-
-    func refreshDVDs() {
-        let mountedDVDs = environment.volumeFinder.findMountedDVDs()
-        updateState { $0.apply(.replaceMountedDVDs(mountedDVDs)) }
-
-        // An active rip keeps its disc, even one that has just disappeared.
-        guard !state.isEncoding, let selectedDVD = state.selectedDVD else { return }
-        guard !mountedDVDs.contains(selectedDVD) else { return }
-
-        clearDVDSelection()
     }
 
     @discardableResult

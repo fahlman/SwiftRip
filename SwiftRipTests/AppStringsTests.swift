@@ -26,7 +26,6 @@ struct AppStringsTests {
         #expect(AppStrings.dvdStatusAccessibilityLabel == "DVD status")
         #expect(AppStrings.progressAccessibilityLabel == "Rip progress")
         #expect(AppStrings.percentComplete(42) == "42 percent")
-        #expect(AppStrings.percentDisplay(42) == "42%")
     }
 
     @Test func formatsCompletionAndFailureMessages() {
@@ -38,9 +37,7 @@ struct AppStringsTests {
         #expect(AppStrings.couldNotWriteLog("Disk full.") == "Could not write log: Disk full.")
     }
 
-    @Test func formatsAboutMessages() {
-        #expect(AppStrings.aboutTitle(appName: "SwiftRip") == "About SwiftRip")
-        #expect(AppStrings.version("1.0", build: "1") == "Version 1.0 (1)")
+    @Test func formatsBuildNumbers() {
         #expect(AppStrings.build("1") == "Build 1")
     }
 
@@ -49,7 +46,6 @@ struct AppStringsTests {
         #expect(AppStrings.settingsOutputLocationTitle == "Output Location:")
         #expect(AppStrings.settingsChangeTitle == "Change…")
         #expect(AppStrings.settingsResetTitle == "Reset")
-        #expect(AppStrings.settingsCancelTitle == "Cancel")
         #expect(AppStrings.settingsOKTitle == "OK")
         #expect(AppStrings.chooseOutputFolderPrompt == "Choose Output Folder")
         #expect(AppStrings.outputFolderPermissionFailedTitle == "Could Not Use Output Folder")

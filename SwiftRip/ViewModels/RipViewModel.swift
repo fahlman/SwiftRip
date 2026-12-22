@@ -25,10 +25,6 @@ final class RipViewModel {
         }
     }
 
-    var dvdVolumes: [DVDVolume] {
-        state.dvdVolumes
-    }
-
     var selectedDVD: DVDVolume? {
         state.selectedDVD
     }
@@ -107,10 +103,6 @@ final class RipViewModel {
 
     var defaultLogDirectory: URL {
         coordinator.defaultLogDirectory
-    }
-
-    func refreshDVDs() {
-        coordinator.refreshDVDs()
     }
 
     @discardableResult
