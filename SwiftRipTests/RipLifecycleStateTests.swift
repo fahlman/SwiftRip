@@ -10,28 +10,27 @@ import Testing
 @MainActor
 struct RipLifecycleStateTests {
 
-    @Test func primaryActionFollowsPhase() {
+    @Test func availableActionsFollowPhase() {
         let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
         let outputURL = URL(fileURLWithPath: "/tmp/Movie.m4v")
         var state = RipLifecycleState()
 
-        #expect(state.primaryAction == .chooseDVD)
         #expect(!state.hasSelectedDVD)
         #expect(state.selectedDVDName == nil)
 
         state.selectDVD(dvd, outputURL: outputURL, statusMessage: "Ready")
-        #expect(state.primaryAction == .rip)
+        #expect(state.commandAvailability.canRip)
         #expect(state.hasSelectedDVD)
         #expect(state.selectedDVDName == "MOVIE")
 
         state.beginPreflight(outputURL: outputURL)
-        #expect(state.primaryAction == .stop)
+        #expect(state.commandAvailability.canStop)
 
         state.beginEncoding(statusMessage: "Ripping")
-        #expect(state.primaryAction == .stop)
+        #expect(state.commandAvailability.canStop)
 
         state.markCompleted(statusMessage: "Done")
-        #expect(state.primaryAction == .eject)
+        #expect(state.commandAvailability.canEject)
     }
 
     @Test func onlyAFailedRipHasAFailureMessage() {

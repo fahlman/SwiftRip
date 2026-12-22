@@ -68,4 +68,33 @@ struct RipEngineTests {
             return
         }
     }
+
+    /// The output folder can disappear after it's opened, as when its drive is unplugged.
+    @Test func missingOutputFolderStopsTheRipBeforeHandBrakeRuns() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.RecordingHandBrakeRunner()
+        let engine = RipEngine(
+            configuration: testEnvironment.configuration,
+            fileManager: .default,
+            handBrakeRunner: runner
+        )
+        let request = RipRequest(
+            input: testEnvironment.dvd,
+            outputURL: testEnvironment.rootURL
+                .appendingPathComponent("Missing", isDirectory: true)
+                .appendingPathComponent("Movie.m4v")
+        )
+
+        var failureMessages: [String] = []
+        for await event in engine.events(for: request, stopRequest: RipStopRequest()) {
+            if case .finished(.preflightFailed(let message)) = event {
+                failureMessages.append(message)
+            }
+        }
+
+        #expect(failureMessages == [AppStrings.outputDirectoryMissing])
+        #expect(runner.runCount == 0)
+    }
 }

@@ -35,7 +35,8 @@ extension RipTestSupport {
         appSettings: AppSettings? = nil,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
         dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector(),
-        logDirectoryOverride: URL? = nil,
+        logDirectoryURL: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true),
         dateProvider: @escaping @Sendable () -> Date = Date.init
     ) -> RipViewModel {
         RipViewModel(environment: RipEnvironment(
@@ -46,7 +47,7 @@ extension RipTestSupport {
             appSettings: appSettings ?? makeTestAppSettings(),
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector,
-            logDirectoryOverride: logDirectoryOverride,
+            logDirectoryURL: logDirectoryURL,
             dateProvider: dateProvider
         ))
     }
@@ -56,7 +57,6 @@ extension RipTestSupport {
         environment: RunnableTestEnvironment,
         runner: HandBrakeRunning,
         fileManager: FileManager = .default,
-        appSettings: AppSettings? = nil,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
         dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector(),
         dateProvider: @escaping @Sendable () -> Date = Date.init
@@ -66,14 +66,14 @@ extension RipTestSupport {
             fileManager: fileManager,
             handBrakeRunner: runner,
             dvdInputAccessProvider: NoOpDVDInputAccessProvider(),
-            appSettings: appSettings ?? makeTestAppSettings(),
+            appSettings: environment.appSettings,
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector,
-            logDirectoryOverride: environment.logDirectory,
+            logDirectoryURL: environment.logDirectory,
             dateProvider: dateProvider
         ))
 
-        viewModel.selectDVD(environment.dvd, outputURL: environment.outputURL)
+        viewModel.selectDVD(environment.dvd)
         return viewModel
     }
 
@@ -84,10 +84,13 @@ extension RipTestSupport {
         userDefaults.removePersistentDomain(forName: suiteName)
         return AppSettings(
             userDefaults: userDefaults,
-            fileManager: .default
+            fileManager: .default,
+            bookmarks: PathBookmarks(),
+            accessProvider: RecordingOutputDirectoryAccessProvider()
         )
     }
 
+    @MainActor
     static func makeRunnableTestEnvironment() throws -> RunnableTestEnvironment {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -113,6 +116,9 @@ extension RipTestSupport {
             ofItemAtPath: handBrakeURL.path
         )
 
+        let appSettings = makeTestAppSettings()
+        try appSettings.setOutputDirectory(rootURL)
+
         return RunnableTestEnvironment(
             rootURL: rootURL,
             configuration: RipConfiguration(
@@ -121,6 +127,7 @@ extension RipTestSupport {
                 presetURL: presetURL
             ),
             dvd: DVDVolume(id: dvdURL.path, name: dvdURL.lastPathComponent, path: dvdURL.path),
+            appSettings: appSettings,
             outputURL: outputURL,
             logDirectory: logDirectory
         )
@@ -143,6 +150,9 @@ extension RipTestSupport {
         let rootURL: URL
         let configuration: RipConfiguration
         let dvd: DVDVolume
+        /// Rips are saved in `rootURL`.
+        let appSettings: AppSettings
+        /// Where a rip of `dvd` is saved.
         let outputURL: URL
         let logDirectory: URL
 

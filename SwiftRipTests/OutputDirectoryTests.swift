@@ -45,7 +45,7 @@ struct OutputDirectoryTests {
             configuration: testEnvironment.configuration,
             handBrakeRunner: runner,
             appSettings: settings,
-            logDirectoryOverride: testEnvironment.logDirectory
+            logDirectoryURL: testEnvironment.logDirectory
         )
         viewModel.selectDVD(DVDVolume(name: "MY_MOVIE", url: testEnvironment.dvd.url))
         #expect(viewModel.outputURL?.path == oldDirectory.appendingPathComponent("My Movie.m4v").path)
@@ -111,7 +111,7 @@ struct OutputDirectoryTests {
             configuration: testEnvironment.configuration,
             handBrakeRunner: runner,
             appSettings: settings,
-            logDirectoryOverride: testEnvironment.logDirectory
+            logDirectoryURL: testEnvironment.logDirectory
         )
         viewModel.selectDVD(DVDVolume(name: "MY_MOVIE", url: testEnvironment.dvd.url))
         #expect(!viewModel.needsOutputDirectoryPermission)
@@ -152,33 +152,22 @@ struct OutputDirectoryTests {
         #expect(try makeSettings().outputDirectoryURL.path == drive.path)
     }
 
-    /// A file asked for by name stays put when Settings changes the folder. The
-    /// main window's folder prompt is a new choice of where to save, so it wins.
-    @Test func fileAskedForByNameIsKeptUntilTheMainWindowPicksAFolder() async throws {
+    /// The main window asks for a folder when a rip can't open one.
+    @Test func aFolderPickedInTheMainWindowIsUsedForTheSelectedDisc() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
-        defer {
-            testEnvironment.cleanup()
-            removeDefaults()
-        }
+        defer { testEnvironment.cleanup() }
         let folder = try RipTestSupport.makeOutputDirectory(named: "Folder", in: testEnvironment.rootURL)
-        let settings = try makeSettings()
-        let runner = RipTestSupport.ArgumentOutputCreatingHandBrakeRunner()
+        try "existing output".write(to: folder.appendingPathComponent("Movie.m4v"), atomically: true, encoding: .utf8)
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: runner,
-            appSettings: settings
+            runner: RipTestSupport.ArgumentOutputCreatingHandBrakeRunner()
         )
-        try "existing output".write(to: testEnvironment.outputURL, atomically: true, encoding: .utf8)
+        let expectedPath = folder.appendingPathComponent("Movie 2.m4v").path
 
-        try settings.setOutputDirectory(folder)
-        await viewModel.startRip { _ in }
-        let numberedURL = testEnvironment.rootURL.appendingPathComponent("Movie 2.m4v")
-        #expect(viewModel.movieURL?.path == numberedURL.path)
-
-        try "existing output".write(to: folder.appendingPathComponent("Movie.m4v"), atomically: true, encoding: .utf8)
         try viewModel.setOutputDirectory(folder)
+        #expect(viewModel.outputURL?.path == expectedPath)
         await viewModel.startRip { _ in }
-        #expect(viewModel.movieURL?.path == folder.appendingPathComponent("Movie 2.m4v").path)
+        #expect(viewModel.movieURL?.path == expectedPath)
     }
 
     @Test func resettingForgetsTheChosenFolder() throws {

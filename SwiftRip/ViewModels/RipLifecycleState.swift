@@ -106,25 +106,12 @@ struct RipLifecycleState: Sendable {
         return true
     }
 
-    var primaryAction: RipPrimaryAction {
-        switch phase {
-        case .idle:
-            return .chooseDVD
-        case .ready, .failed, .canceled:
-            return .rip
-        case .preflighting, .ripping:
-            return .stop
-        case .completed:
-            return .eject
-        }
-    }
-
     var commandAvailability: RipCommandAvailability {
         RipCommandAvailability(
             canChooseDVD: !isEncoding,
-            canRip: primaryAction == .rip,
-            canStop: primaryAction == .stop,
-            canEject: primaryAction == .eject,
+            canRip: hasSelectedDVD && !isEncoding && !canEjectCompletedDVD,
+            canStop: isEncoding,
+            canEject: canEjectCompletedDVD,
             canRevealOutput: movieURL != nil,
             canRevealLog: logFileURL != nil
         )
@@ -135,12 +122,6 @@ struct RipLifecycleState: Sendable {
         self.outputURL = outputURL
         movieURL = nil
         self.statusMessage = statusMessage
-        phase = .ready
-    }
-
-    mutating func setOutputURL(_ outputURL: URL) {
-        guard hasSelectedDVD, !isEncoding else { return }
-        self.outputURL = outputURL
         phase = .ready
     }
 

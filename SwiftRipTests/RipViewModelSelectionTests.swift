@@ -30,14 +30,6 @@ struct RipViewModelSelectionTests {
         #expect(viewModel.outputURL?.lastPathComponent == "My Movie - \(FileNameDate.day(date)).m4v")
     }
 
-    @Test func setOutputURLNormalizesExtensionToM4V() {
-        let viewModel = RipTestSupport.makeViewModel()
-        viewModel.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
-        viewModel.setOutputURL(URL(fileURLWithPath: "/tmp/Movie.mp4"))
-
-        #expect(viewModel.outputURL?.path == "/tmp/Movie.m4v")
-    }
-
     @Test func selectedOutputAvoidsExistingFiles() throws {
         let testDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -48,11 +40,10 @@ struct RipViewModelSelectionTests {
         let existingOutputURL = testDirectory.appendingPathComponent("Movie.m4v")
         try "existing movie".write(to: existingOutputURL, atomically: true, encoding: .utf8)
 
-        let viewModel = RipTestSupport.makeViewModel()
-        viewModel.selectDVD(
-            DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"),
-            outputURL: existingOutputURL
-        )
+        let appSettings = RipTestSupport.makeTestAppSettings()
+        try appSettings.setOutputDirectory(testDirectory)
+        let viewModel = RipTestSupport.makeViewModel(appSettings: appSettings)
+        viewModel.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
 
         #expect(viewModel.outputURL == testDirectory.appendingPathComponent("Movie 2.m4v"))
     }
@@ -111,7 +102,7 @@ struct RipViewModelSelectionTests {
         #expect(viewModel.selectedDVD == nil)
         #expect(viewModel.outputURL == nil)
         #expect(!viewModel.commandAvailability.canRip)
-        #expect(viewModel.primaryAction == .chooseDVD)
+        #expect(!viewModel.hasSelectedDVD)
         #expect(viewModel.statusMessage == AppStrings.chooseVideoTSFolder(directoryName: DVDVolume.videoTSDirectoryName))
     }
 
@@ -130,7 +121,7 @@ struct RipViewModelSelectionTests {
 
         #expect(!didChooseDVD)
         #expect(viewModel.selectedDVD == nil)
-        #expect(viewModel.primaryAction == .chooseDVD)
+        #expect(!viewModel.hasSelectedDVD)
         #expect(viewModel.statusMessage == AppStrings.chooseVideoTSFolder(directoryName: DVDVolume.videoTSDirectoryName))
     }
 
@@ -156,13 +147,12 @@ struct RipViewModelSelectionTests {
         #expect(viewModel.selectedDVD?.name == "SECOND")
     }
 
-    @Test func defaultLogDirectoryUsesUserLibraryLogs() {
-        let viewModel = RipTestSupport.makeViewModel()
+    @Test func logsGoInTheUsersLibrary() {
         let expectedURL = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
             .appendingPathComponent("Logs", isDirectory: true)
             .appendingPathComponent("SwiftRip", isDirectory: true)
 
-        #expect(viewModel.defaultLogDirectory == expectedURL)
+        #expect(RipEnvironment.production.logDirectoryURL.path == expectedURL.path)
     }
 
     private func makeDVDDirectory(named name: String) throws -> URL {
