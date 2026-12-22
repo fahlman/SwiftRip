@@ -11,13 +11,22 @@ import Testing
 struct RipViewModelSelectionTests {
 
     @Test(arguments: zip([OutputFilenameFormat.titleCase, .originalName], ["My Movie.m4v", "MY_MOVIE.m4v"]))
-    func theFormatInSettingsNamesTheOutput(_ format: OutputFilenameFormat, _ expectedName: String) {
-        let appSettings = RipTestSupport.makeTestAppSettings()
+    func theFormatInSettingsNamesTheOutput(_ format: OutputFilenameFormat, _ expectedName: String) throws {
+        // Empty, so no other movie has the name already.
+        let folderURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folderURL)
+        }
+
+        let appSettings = RipTestSupport.makeTestAppSettings(bookmarks: RipTestSupport.PathBookmarks())
+        try appSettings.setOutputDirectory(folderURL)
         appSettings.outputFilenameFormat = format
         let viewModel = RipTestSupport.makeViewModel(appSettings: appSettings)
         viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
 
-        #expect(viewModel.outputURL?.lastPathComponent == expectedName)
+        #expect(viewModel.outputURL?.path == folderURL.appendingPathComponent(expectedName).path)
     }
 
     @Test func theDateInTheOutputNameComesFromTheAppsClock() {
@@ -86,7 +95,8 @@ struct RipViewModelSelectionTests {
         let moviesURL = AppSettings.defaultMoviesDirectory(using: .default)
 
         #expect(viewModel.selectedDVD?.name == "MY_MOVIE")
-        #expect(viewModel.outputURL == moviesURL.appendingPathComponent("My Movie.m4v"))
+        // Not the name: it depends on what the real Movies folder already has.
+        #expect(viewModel.outputURL?.deletingLastPathComponent().path == moviesURL.path)
         #expect(viewModel.commandAvailability.canRip)
         #expect(viewModel.needsOutputDirectoryPermission)
     }

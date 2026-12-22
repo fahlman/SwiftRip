@@ -261,10 +261,6 @@ final class RipCoordinator {
         )
     }
 
-    private func clearDVDSelection() {
-        clearDVDSelection(statusMessage: AppStrings.initialStatusMessage)
-    }
-
     private func clearDVDSelection(statusMessage: String) {
         clearDVDInputAccess()
         updateState { $0.clearDVDSelection(statusMessage: statusMessage) }
