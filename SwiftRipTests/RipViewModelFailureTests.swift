@@ -34,6 +34,35 @@ struct RipViewModelFailureTests {
         #expect(await retry.value == .failed(message: viewModel.statusMessage))
     }
 
+    /// People can act on a reason, but not on HandBrake's exit code. That's in the log.
+    @Test(arguments: [
+        (2, false, AppStrings.noMovieFound),
+        (5, false, AppStrings.unreadableDVD),
+        (4, true, AppStrings.outputDriveFull),
+        (4, false, AppStrings.ripNotCompleted),
+        (3, false, AppStrings.ripNotCompleted)
+    ] as [(Int32, Bool, String)])
+    func aFailureGivesItsReason(exitCode: Int32, isDriveFull: Bool, reason: String) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let ripNotifier = RipTestSupport.RecordingRipNotifier()
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: exitCode, writesOutput: true),
+            fileManager: RipTestSupport.FreeSpaceFileManager(isDriveFull ? 5_000_000 : 50_000_000_000),
+            ripNotifier: ripNotifier
+        )
+        await viewModel.startRip { _ in }
+
+        let message = try #require(viewModel.failureMessage)
+        #expect(message.hasPrefix(reason))
+        #expect(!message.contains("exit code"))
+        #expect(ripNotifier.failureMessages == [reason])
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains("Exit code: \(exitCode)"))
+    }
+
     @Test func failureSaysTheLogCouldNotBeWritten() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
@@ -48,7 +77,7 @@ struct RipViewModelFailureTests {
             return
         }
 
-        #expect(message.hasPrefix("\(AppStrings.handBrakeFailed(exitCode: 4)) \(AppStrings.couldNotWriteLog(""))"))
+        #expect(message.hasPrefix("\(AppStrings.ripNotCompleted) \(AppStrings.couldNotWriteLog(""))"))
         #expect(!message.contains("Log saved"))
     }
 
@@ -209,7 +238,7 @@ struct RipViewModelFailureTests {
         #expect(ripNotifier.failureMessages.first?.contains(
             exitCode == 0
                 ? message
-                : AppStrings.ripFailedNotificationBody(fileName: "Movie.m4v", exitCode: exitCode)
+                : AppStrings.ripNotCompleted
         ) == true)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains(message))
@@ -274,18 +303,15 @@ struct RipViewModelFailureTests {
             ripNotifier: ripNotifier
         )
         await viewModel.startRip { _ in }
-        await RipTestSupport.waitUntil { viewModel.statusMessage.contains("HandBrakeCLI failed with exit code 4") }
 
         let logURL = try #require(viewModel.logFileURL)
         let logText = try String(contentsOf: logURL, encoding: .utf8)
 
         #expect(testEnvironment.outputPaths == ["Movie (incomplete).m4v"])
         #expect(viewModel.failureMessage?.contains("The incomplete movie was saved as Movie (incomplete).m4v.") == true)
-        #expect(ripNotifier.failureMessages == [
-            AppStrings.ripFailedNotificationBody(fileName: "Movie.m4v", exitCode: 4)
-        ])
+        #expect(ripNotifier.failureMessages == [AppStrings.ripNotCompleted])
         #expect(ripNotifier.failureNotificationEnabledValues == [true])
-        #expect(viewModel.statusMessage.contains("HandBrakeCLI failed with exit code 4"))
+        #expect(viewModel.statusMessage.contains(AppStrings.ripNotCompleted))
         #expect(logText.contains("Outcome: Failed"))
         #expect(logText.contains("SwiftRip: Rip failed; output preserved for inspection"))
         #expect(logText.contains("Output preserved for inspection"))
@@ -343,7 +369,7 @@ struct RipViewModelFailureTests {
         #expect(viewModel.logFileURL != nil)
         #expect(viewModel.commandAvailability.canRevealOutput)
         #expect(viewModel.commandAvailability.canRevealLog)
-        #expect(viewModel.statusMessage.contains("HandBrakeCLI failed with exit code 4"))
+        #expect(viewModel.statusMessage.contains(AppStrings.ripNotCompleted))
         #expect(viewModel.statusMessage.contains("Log saved to"))
         #expect(viewModel.commandAvailability.canRip)
     }
@@ -390,9 +416,7 @@ struct RipViewModelFailureTests {
 
         await viewModel.startRip { _ in }
 
-        #expect(ripNotifier.failureMessages == [
-            AppStrings.ripFailedNotificationBody(fileName: "Movie.m4v", exitCode: 4)
-        ])
+        #expect(ripNotifier.failureMessages == [AppStrings.ripNotCompleted])
         #expect(ripNotifier.failureNotificationEnabledValues == [false])
     }
 }

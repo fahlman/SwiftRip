@@ -290,8 +290,8 @@ final class RipViewModel {
         switch result {
         case let .completed(exitCode, movieURL):
             await finishCompletedRip(exitCode: exitCode, movieURL: movieURL, revealOutput: revealOutput)
-        case let .failed(exitCode, placement):
-            await finishFailedRip(exitCode: exitCode, placement: placement, requestedURL: plan.outputURL)
+        case let .failed(exitCode, cause, placement):
+            await finishFailedRip(exitCode: exitCode, cause: cause, placement: placement, requestedURL: plan.outputURL)
         case let .outputValidationFailed(exitCode, movieURL, message):
             state.movieURL = movieURL
             await activeLog?.appendParagraph(AppStrings.ripLogOutputValidationFailed())
@@ -332,10 +332,15 @@ final class RipViewModel {
         }
     }
 
-    private func finishFailedRip(exitCode: Int32, placement: RipPlacement, requestedURL: URL) async {
+    private func finishFailedRip(
+        exitCode: Int32,
+        cause: RipFailureCause,
+        placement: RipPlacement,
+        requestedURL: URL
+    ) async {
         // Without a file, all there is to name is the one that was asked for.
         let outputURL = placement.movieURL ?? requestedURL
-        var reason = AppStrings.handBrakeFailed(exitCode: exitCode)
+        var reason = cause.message
 
         state.movieURL = placement.movieURL
         if placement == .noMovie {
@@ -356,10 +361,7 @@ final class RipViewModel {
         await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
         await activeLog?.appendExitCode(exitCode)
 
-        notifyRipFailed(message: AppStrings.ripFailedNotificationBody(
-            fileName: requestedURL.lastPathComponent,
-            exitCode: exitCode
-        ))
+        notifyRipFailed(message: cause.message)
         await markFailed(reason)
     }
 

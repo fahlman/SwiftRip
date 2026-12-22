@@ -30,9 +30,8 @@ struct AppStringsTests {
 
     @Test func formatsCompletionAndFailureMessages() {
         #expect(AppStrings.ripFailedTitle == "Rip Failed")
-        #expect(AppStrings.ripFailedNotificationBody(fileName: "Movie.m4v", exitCode: 4) == "Movie.m4v failed with exit code 4.")
         #expect(AppStrings.done(outputPath: "/tmp/Movie.m4v") == "Done. Saved to /tmp/Movie.m4v.")
-        #expect(AppStrings.handBrakeFailed(exitCode: 4) == "HandBrakeCLI failed with exit code 4.")
+        #expect(AppStrings.ripNotCompleted == "The rip could not be completed.")
         #expect(AppStrings.logSaved(to: "/tmp/Movie.log") == "Log saved to /tmp/Movie.log.")
         #expect(AppStrings.couldNotWriteLog("Disk full.") == "Could not write log: Disk full.")
     }

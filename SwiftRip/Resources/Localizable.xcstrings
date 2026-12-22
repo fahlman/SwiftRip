@@ -229,82 +229,6 @@
         }
       }
     },
-    "%@ failed with exit code %d.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ failed with exit code %d."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ falló con el código de salida %d."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ a échoué avec le code de sortie %d."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ist mit Exit-Code %d fehlgeschlagen."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@は終了コード%dで失敗しました。"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ non riuscito con codice di uscita %d."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ falhou com o código de saída %d."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ is mislukt met afsluitcode %d."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 失败，退出代码为 %d。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@이(가) 종료 코드 %d로 실패했습니다."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не удалось создать %@. Код завершения: %d."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 失敗，結束代碼為 %d。"
-          }
-        }
-      }
-    },
     "%@ preset was not found at %@.": {
       "localizations": {
         "en": {
@@ -3725,82 +3649,6 @@
         }
       }
     },
-    "HandBrakeCLI failed with exit code %d.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI failed with exit code %d."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI falló con el código de salida %d."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI a échoué avec le code de sortie %d."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI ist mit Exit-Code %d fehlgeschlagen."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLIは終了コード%dで失敗しました。"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI non riuscito con codice di uscita %d."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI falhou com o código de saída %d."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI is mislukt met afsluitcode %d."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI 失败，退出代码为 %d。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI가 종료 코드 %d로 실패했습니다."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ошибка HandBrakeCLI, код завершения: %d."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI 失敗，結束代碼為 %d。"
-          }
-        }
-      }
-    },
     "HandBrakeCLI finished, but %@ is a folder instead of a movie file.": {
       "localizations": {
         "en": {
@@ -4709,6 +4557,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "影片 名稱.m4v"
+          }
+        }
+      }
+    },
+    "No movie was found on the DVD. It may no longer be in the drive.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No movie was found on the DVD. It may no longer be in the drive."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró ninguna película en el DVD. Puede que ya no esté en la unidad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun film n’a été trouvé sur le DVD. Il n’est peut-être plus dans le lecteur."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf der DVD wurde kein Film gefunden. Vielleicht ist sie nicht mehr im Laufwerk."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDにムービーが見つかりませんでした。DVDがドライブに入っていない可能性があります。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun film trovato sul DVD. Potrebbe non essere più nell’unità."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum filme foi encontrado no DVD. Ele pode não estar mais na unidade."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er is geen film gevonden op de dvd. Mogelijk zit de dvd niet meer in het station."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未在 DVD 上找到影片。DVD 可能已不在光驱中。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD에서 동영상을 찾을 수 없습니다. DVD가 드라이브에 없을 수 있습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На DVD не найден фильм. Возможно, диска уже нет в дисководе."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 DVD 上找不到影片。DVD 可能已不在光碟機中。"
           }
         }
       }
@@ -7677,6 +7601,82 @@
         }
       }
     },
+    "The DVD could not be read. It may be dirty, scratched or no longer in the drive.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The DVD could not be read. It may be dirty, scratched or no longer in the drive."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer el DVD. Puede que esté sucio o rayado, o que ya no esté en la unidad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le DVD n’a pas pu être lu. Il est peut-être sale ou rayé, ou n’est plus dans le lecteur."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die DVD konnte nicht gelesen werden. Vielleicht ist sie verschmutzt, zerkratzt oder nicht mehr im Laufwerk."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDを読み取れませんでした。汚れや傷があるか、ドライブに入っていない可能性があります。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile leggere il DVD. Potrebbe essere sporco, graffiato o non più nell’unità."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o DVD. Ele pode estar sujo, arranhado ou não estar mais na unidade."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De dvd kon niet worden gelezen. Mogelijk is de dvd vuil of bekrast, of zit deze niet meer in het station."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取 DVD。它可能有污渍或划痕，或已不在光驱中。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD를 읽을 수 없습니다. DVD가 더럽거나 긁혔거나 드라이브에 없을 수 있습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать DVD. Возможно, диск загрязнён, поцарапан или его уже нет в дисководе."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取 DVD。它可能有髒污或刮痕，或已不在光碟機中。"
+          }
+        }
+      }
+    },
     "The incomplete movie was saved as %@.": {
       "localizations": {
         "en": {
@@ -7749,6 +7749,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "未完成的影片已儲存為 %@。"
+          }
+        }
+      }
+    },
+    "The output drive is full. Free up some space, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The output drive is full. Free up some space, then try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La unidad de salida está llena. Libera espacio e inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le disque de sortie est plein. Libérez de l’espace, puis réessayez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Ausgabelaufwerk ist voll. Schaffe Platz und versuche es noch einmal."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出力先のドライブがいっぱいです。空き領域を増やしてから、もう一度試してください。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’unità di output è piena. Libera spazio e riprova."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A unidade de saída está cheia. Libere espaço e tente novamente."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De uitvoerschijf is vol. Maak ruimte vrij en probeer het opnieuw."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输出驱动器已满。请释放一些空间，然后重试。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출력 드라이브가 가득 찼습니다. 공간을 확보한 다음 다시 시도하세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На диске для сохранения не осталось места. Освободите место и повторите попытку."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸出磁碟機已滿。請釋放一些空間，然後再試一次。"
           }
         }
       }
@@ -7901,6 +7977,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "輸出位置不是檔案夾。"
+          }
+        }
+      }
+    },
+    "The rip could not be completed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The rip could not be completed."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo completar la extracción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’extraction n’a pas pu être terminée."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Rip konnte nicht abgeschlossen werden."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リッピングを完了できませんでした。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile completare l’estrazione."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir a extração."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De rip kon niet worden voltooid."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法完成翻录。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "리핑을 완료할 수 없습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось завершить копирование."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法完成擷取。"
           }
         }
       }

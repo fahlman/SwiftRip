@@ -15,9 +15,30 @@ nonisolated struct RipPlan: Sendable {
     let arguments: [String]
 }
 
+/// Why HandBrake gave up, as far as a user can do something about it.
+nonisolated enum RipFailureCause: Equatable, Sendable {
+    case noMovieFound
+    case unreadableDisc
+    case fullOutputDrive
+    case unknown
+
+    var message: String {
+        switch self {
+        case .noMovieFound:
+            return AppStrings.noMovieFound
+        case .unreadableDisc:
+            return AppStrings.unreadableDVD
+        case .fullOutputDrive:
+            return AppStrings.outputDriveFull
+        case .unknown:
+            return AppStrings.ripNotCompleted
+        }
+    }
+}
+
 nonisolated enum RipResult: Sendable {
     case completed(exitCode: Int32, movieURL: URL)
-    case failed(exitCode: Int32, placement: RipPlacement)
+    case failed(exitCode: Int32, cause: RipFailureCause, placement: RipPlacement)
     /// The URL is nil if HandBrake left no file.
     case outputValidationFailed(exitCode: Int32, movieURL: URL?, message: String)
     /// The exit code is nil if HandBrake never launched.
@@ -45,6 +66,8 @@ private nonisolated struct RipPreflightFailure: Error {
 /// where that takes seconds, so none of it runs on the main actor.
 nonisolated struct RipEngine: Sendable {
     private static let unknownExitCode: Int32 = -1
+    /// A movie needs far more than this, so a drive with less is as good as full.
+    private static let fullDriveFreeSpace: Int64 = 100_000_000
 
     let configuration: RipConfiguration
     /// Safe to share between tasks: Apple documents file managers as safe on any
@@ -163,13 +186,32 @@ nonisolated struct RipEngine: Sendable {
         case .stoppedBeforeLaunch:
             return .canceled(exitCode: nil, cleanup: .noMovie)
         case .launchFailed:
-            return .failed(exitCode: Self.unknownExitCode, placement: .noMovie)
+            return .failed(exitCode: Self.unknownExitCode, cause: .unknown, placement: .noMovie)
+        }
+    }
+
+    /// 2 and 5 are HandBrake's own `HB_ERROR_WRONG_INPUT` and `HB_ERROR_READ`. It has
+    /// no code for a full drive.
+    private func failureCause(exitCode: Int32, outputURL: URL) -> RipFailureCause {
+        switch exitCode {
+        case 2:
+            return .noMovieFound
+        case 5:
+            return .unreadableDisc
+        default:
+            let drive = try? fileManager.attributesOfFileSystem(forPath: outputURL.deletingLastPathComponent().path)
+            guard let freeSpace = drive?[.systemFreeSize] as? NSNumber else { return .unknown }
+            return freeSpace.int64Value < Self.fullDriveFreeSpace ? .fullOutputDrive : .unknown
         }
     }
 
     private func result(exitCode: Int32, placement: RipPlacement, requestedURL: URL) -> RipResult {
         guard exitCode == 0 else {
-            return .failed(exitCode: exitCode, placement: placement)
+            return .failed(
+                exitCode: exitCode,
+                cause: failureCause(exitCode: exitCode, outputURL: requestedURL),
+                placement: placement
+            )
         }
 
         switch placement {
