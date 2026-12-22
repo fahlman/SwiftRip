@@ -318,48 +318,20 @@ struct ReleaseCheckTests {
         #expect(utcTimestamp(Date(timeIntervalSince1970: 0)) == "1970-01-01T00:00:00Z")
     }
 
-    /// Nothing on the way to the home folder can be emptied, nor the folder itself.
-    @Test func refusesTheHomeFolderAndEverythingAboveIt() {
-        var folder = FileManager.default.homeDirectoryForCurrentUser
-        while folder.path != "/" {
-            #expect(throws: ScriptFailure.self) { try refuseUnsafePath(folder, label: "work", apartFrom: []) }
-            folder.deleteLastPathComponent()
+    /// A finished run leaves nothing behind, and a failed one doesn't either.
+    @Test(arguments: [true, false])
+    func eachRunGetsItsOwnEmptyFolder(succeeds: Bool) throws {
+        var folders: [URL] = []
+        for _ in 1...2 {
+            try? withTemporaryDirectory(prefix: "work") { folder in
+                folders.append(folder)
+                #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+                try folder.appending(path: "leftover").writeText("old")
+                if !succeeds { throw ScriptFailure("failed") }
+            }
         }
-        #expect(throws: ScriptFailure.self) { try refuseUnsafePath(folder, label: "work", apartFrom: []) }
-    }
-
-    /// `work/SwiftRip` is the checkout. Its parent is as unsafe as the checkout, and
-    /// so is another way to reach either, even to a folder that doesn't exist yet.
-    @Test(arguments: [
-        "work", "work/SwiftRip", "work/SwiftRip/dist", "work/SwiftRip/new/work",
-        "link", "link/SwiftRip", "link/SwiftRip/new/work", "WORK", "WORK/SWIFTRIP/new"
-    ])
-    func refusesWorkDirectoriesThatOverlapTheCheckout(_ path: String) throws {
-        let parent = try TemporaryDirectory(prefix: "parent")
-        let checkout = parent.url.appending(path: "work/SwiftRip")
-        let source = checkout.appending(path: "Sources/kept.swift")
-        try FileManager.default.createDirectory(at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("kept".utf8).write(to: source)
-        try FileManager.default.createSymbolicLink(
-            at: parent.url.appending(path: "link"), withDestinationURL: parent.url.appending(path: "work")
-        )
-
-        #expect(throws: ScriptFailure.self) {
-            try createEmptyWorkDirectory(parent.url.appending(path: path), label: "work", apartFrom: [checkout])
-        }
-        #expect(try source.readText() == "kept")
-    }
-
-    @Test func workDirectoriesBesideTheCheckoutStartEmpty() throws {
-        let parent = try TemporaryDirectory(prefix: "parent")
-        let checkout = parent.url.appending(path: "SwiftRip")
-        try FileManager.default.createDirectory(at: checkout, withIntermediateDirectories: true)
-        let work = parent.url.appending(path: "SwiftRip-work")
-        try createEmptyWorkDirectory(work, label: "work", apartFrom: [checkout])
-        try Data().write(to: work.appending(path: "stale"))
-        try createEmptyWorkDirectory(work, label: "work", apartFrom: [checkout])
-        #expect(try FileManager.default.contentsOfDirectory(atPath: work.path).isEmpty)
-        #expect(checkout.isDirectory)
+        #expect(Set(folders).count == 2)
+        #expect(folders.allSatisfy { !$0.exists })
     }
 
     @Test func removingAFileLeavesWhatItLinksTo() throws {
@@ -374,33 +346,35 @@ struct ReleaseCheckTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: output.url.path) == ["linked.zip"])
     }
 
-    /// A folder that has the name of a ZIP or a feed keeps everything in it.
-    @Test(arguments: ["SwiftRip-1.8.zip", "appcast.xml", "appcast-arm64.xml"])
-    func aFolderInAFilesPlaceIsKept(_ name: String) throws {
+    @Test func aFolderInAFilesPlaceIsKept() throws {
         let output = try TemporaryDirectory(prefix: "output")
-        let kept = output.url.appending(path: "\(name)/inside/kept.txt")
+        let zip = output.url.appending(path: "SwiftRip-1.8.zip")
+        let kept = zip.appending(path: "inside/kept.txt")
         try FileManager.default.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
         try kept.writeText("kept")
 
-        #expect(throws: ScriptFailure.self) { try removeFileIfPresent(output.url.appending(path: name)) }
-        if AppcastFeeds.fileNames.contains(name) {
-            let elsewhere = try TemporaryDirectory(prefix: "appcast")
-            let appcast = elsewhere.url.appending(path: "appcast.xml")
-            try appcast.writeText("<rss/>")
-            #expect(throws: ScriptFailure.self) { try AppcastFeeds.install(appcast, in: output.url) }
-        }
+        #expect(throws: ScriptFailure.self) { try removeFileIfPresent(zip) }
         #expect(try kept.readText() == "kept")
     }
 
-    @Test func everyFeedIsReplaced() throws {
-        let pages = try TemporaryDirectory(prefix: "pages")
-        let elsewhere = try TemporaryDirectory(prefix: "appcast")
-        let appcast = elsewhere.url.appending(path: "appcast.xml")
-        try appcast.writeText("new")
-        try pages.url.appending(path: "appcast.xml").writeText("old")
-        try AppcastFeeds.install(appcast, in: pages.url)
-        #expect(try pages.url.appending(path: "appcast.xml").readText() == "new")
-        #expect(try pages.url.appending(path: "appcast-arm64.xml").readText() == "new")
+    /// A release can be made from an earlier ZIP, and the new one could get its name.
+    @Test(arguments: ["SwiftRip-1.8.zip", "SWIFTRIP-1.8.ZIP", "symbolic.zip", "hard.zip", "folder/SwiftRip-1.8.zip"])
+    func theZIPBeingPackagedIsKept(_ input: String) throws {
+        let output = try TemporaryDirectory(prefix: "output")
+        let path = { output.url.appending(path: $0) }
+        let zip = path("SwiftRip-1.8.zip")
+        try zip.writeText("kept")
+        try FileManager.default.createSymbolicLink(at: path("symbolic.zip"), withDestinationURL: zip)
+        try FileManager.default.linkItem(at: zip, to: path("hard.zip"))
+        try FileManager.default.createSymbolicLink(at: path("folder"), withDestinationURL: output.url)
+
+        #expect(throws: ScriptFailure.self) { try removeFileIfPresent(zip, madeFrom: path(input)) }
+        #expect(try zip.readText() == "kept")
+
+        let other = path("other.zip")
+        try other.writeText("another file")
+        try removeFileIfPresent(zip, madeFrom: other)
+        #expect(!zip.exists)
     }
 
     /// Option values can be passwords or tokens, so a failure never shows them.
@@ -419,6 +393,111 @@ struct ReleaseCheckTests {
             environment: gitAuthorization(token: "example")
         )
         #expect(header == "AUTHORIZATION: basic eC1hY2Nlc3MtdG9rZW46ZXhhbXBsZQ==\n")
+    }
+}
+
+/// Publishes appcasts with real git, to a throwaway local remote.
+struct AppcastFeedTests {
+    let remote: TemporaryDirectory
+    let elsewhere: TemporaryDirectory
+    let appcast: URL
+
+    init() throws {
+        remote = try TemporaryDirectory(prefix: "remote")
+        elsewhere = try TemporaryDirectory(prefix: "appcast")
+        appcast = elsewhere.url.appending(path: "appcast.xml")
+        try appcast.writeText("new")
+        try Tool.run("git", ["init", "--quiet", "--bare", "--initial-branch=main"], in: remote.url)
+    }
+
+    /// Puts files on the remote's `gh-pages`, from a checkout that's then gone.
+    private func publishPages(_ files: [String: String]) throws {
+        let checkout = try TemporaryDirectory(prefix: "checkout")
+        let pages = Repository(root: checkout.url)
+        try pages.git(["init", "--quiet", "--initial-branch=gh-pages"])
+        for (name, text) in files {
+            try FileManager.default.createDirectory(at: pages.path(name).deletingLastPathComponent(), withIntermediateDirectories: true)
+            try pages.path(name).writeText(text)
+        }
+        try pages.git(["add", "."])
+        try pages.git(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "-m", "Pages"])
+        try pages.git(["push", "--quiet", remote.url.path, "gh-pages"])
+    }
+
+    private func published(_ name: String) throws -> String {
+        try Tool.output("git", ["show", "gh-pages:\(name)"], in: remote.url)
+    }
+
+    private func publishedCommit() -> String? {
+        Tool.outputIfSuccessful("git", ["rev-parse", "--verify", "gh-pages"], in: remote.url)
+    }
+
+    @Test func everyFeedIsReplacedOnceTheReleaseIsOut() throws {
+        try publishPages(["appcast.xml": "old", "index.html": "kept"])
+        try AppcastFeeds.publish(appcast, message: "Publish", to: remote.url.path) {
+            #expect(try published("appcast.xml") == "old")
+        }
+        for name in AppcastFeeds.fileNames {
+            #expect(try published(name) == "new")
+        }
+        #expect(try published("index.html") == "kept")
+
+        // The same appcast again, as when a release's ZIP is replaced.
+        let commit = publishedCommit()
+        var releases = 0
+        try AppcastFeeds.publish(appcast, message: "Publish", to: remote.url.path) { releases += 1 }
+        #expect(releases == 1)
+        #expect(publishedCommit() == commit)
+    }
+
+    enum Obstacle: CaseIterable {
+        case noPagesBranch, folderNamedLikeTheSecondFeed
+    }
+
+    @Test(arguments: Obstacle.allCases)
+    func nothingIsReleasedIfItsFeedsCannotBeMade(_ obstacle: Obstacle) throws {
+        if obstacle == .folderNamedLikeTheSecondFeed {
+            try publishPages(["appcast.xml": "old", "appcast-arm64.xml/kept.txt": "kept"])
+        }
+        let commit = publishedCommit()
+
+        var releases = 0
+        #expect(throws: ScriptFailure.self) {
+            try AppcastFeeds.publish(appcast, message: "Publish", to: remote.url.path) { releases += 1 }
+        }
+        #expect(releases == 0)
+        #expect(publishedCommit() == commit)
+    }
+
+    /// Sparkle would offer users a download that isn't there.
+    @Test func aFailedReleaseIsNotOffered() throws {
+        try publishPages(["appcast.xml": "old"])
+        #expect(throws: ScriptFailure("No release")) {
+            try AppcastFeeds.publish(appcast, message: "Publish", to: remote.url.path) {
+                throw ScriptFailure("No release")
+            }
+        }
+        #expect(try published("appcast.xml") == "old")
+    }
+
+    @Test func aFeedThatCannotBePushedIsReported() throws {
+        try publishPages(["appcast.xml": "old"])
+        #expect {
+            try AppcastFeeds.publish(appcast, message: "Publish", to: remote.url.path) {
+                try publishPagesUpdate()
+            }
+        } throws: { ($0 as? ScriptFailure)?.message.contains("release is out") == true }
+        #expect(try published("appcast.xml") == "someone else's")
+    }
+
+    /// Another publisher gets there first.
+    private func publishPagesUpdate() throws {
+        let checkout = try TemporaryDirectory(prefix: "checkout")
+        let pages = Repository(root: checkout.url.appending(path: "pages"))
+        try Tool.run("git", ["clone", "--quiet", "--branch", "gh-pages", remote.url.path, pages.root.path])
+        try pages.path("appcast.xml").writeText("someone else's")
+        try pages.git(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "-am", "Update"])
+        try pages.git(["push", "--quiet", "origin", "gh-pages"])
     }
 }
 

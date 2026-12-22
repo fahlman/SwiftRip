@@ -28,7 +28,6 @@ struct ReleaseZip {
       SWIFTRIP_NOTARY_APPLE_ID
       SWIFTRIP_NOTARY_PASSWORD
       SWIFTRIP_SPARKLE_FEED_URL
-      SWIFTRIP_RELEASE_WORK_DIR
 
     Notarization requires a notarytool keychain profile or Apple notarization
     credentials provided through environment variables.
@@ -72,29 +71,21 @@ struct ReleaseZip {
 
     var outputDirectory: URL { options.outputDirectory ?? repository.path("dist") }
 
-    /// What emptying a work directory must never touch: the checkout, finished ZIPs,
-    /// and the app being packaged.
-    var protectedPaths: [URL] {
-        [repository.root, outputDirectory] + (options.sourceAppPath.map { [URL(fileURLWithPath: $0)] } ?? [])
-    }
-
-    /// Builds the ZIP and returns its path. With `expectedVersion`, stops
-    /// before signing or notarizing an app of any other version.
-    func run(expectedVersion: String? = nil) throws -> URL {
+    /// Builds the ZIP and returns its path. `workDirectory` is an empty folder for
+    /// everything else. With `expectedVersion`, stops before signing or notarizing an
+    /// app of any other version.
+    func run(in workDirectory: URL, expectedVersion: String? = nil) throws -> URL {
         let teamID = try require(options.teamID, named: "TEAM_ID")
         let notaryArguments = try notarizationArguments(teamID: teamID)
-        let workDirectory = environmentValue("SWIFTRIP_RELEASE_WORK_DIR").map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.temporaryDirectory.appending(path: "swiftrip-release-\(environmentValue("USER") ?? "user")-zip")
-
-        try createEmptyWorkDirectory(workDirectory, label: "release work directory", apartFrom: protectedPaths)
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
 
         say("SwiftRip ZIP release")
+        let source = options.sourceAppPath.map { URL(fileURLWithPath: $0) }
         let app: URL
         let builtLocally: Bool
-        if let source = options.sourceAppPath {
-            say("Source app:      \(source)")
-            app = try copySourceApp(URL(fileURLWithPath: source), into: workDirectory)
+        if let source {
+            say("Source app:      \(source.path)")
+            app = try copySourceApp(source, into: workDirectory)
             builtLocally = false
         } else {
             say("Source app:      local fallback build")
@@ -130,8 +121,7 @@ struct ReleaseZip {
         }
         try verify(app, bundleIdentifier: info.bundleIdentifier)
 
-        try removeFileIfPresent(zip)
-        try removeFileIfPresent(notaryZip)
+        try removeFileIfPresent(zip, madeFrom: source)
 
         say()
         say("Creating notarization ZIP...")
@@ -139,7 +129,7 @@ struct ReleaseZip {
 
         guard let notaryArguments else {
             try FileManager.default.copyItem(at: notaryZip, to: zip)
-            try writeManifest(manifest, info: info, app: app, zip: zip, notarized: false)
+            try writeManifest(manifest, info: info, zip: zip, notarized: false)
             say("Release manifest: \(manifest.path)")
             say("Skipped notarization.")
             say("ZIP: \(zip.path)")
@@ -166,7 +156,7 @@ struct ReleaseZip {
         say()
         say("Release ZIP is ready:")
         say(zip.path)
-        try writeManifest(manifest, info: info, app: app, zip: zip, notarized: true)
+        try writeManifest(manifest, info: info, zip: zip, notarized: true)
         say("Release manifest:")
         say(manifest.path)
         return zip
@@ -346,14 +336,13 @@ struct ReleaseZip {
         try BinaryChecks.requireNoPackageManagerLinks(libdvdcss, label: "Frameworks libdvdcss.2.dylib")
     }
 
-    private func writeManifest(_ manifest: URL, info: AppInfo, app: URL, zip: URL, notarized: Bool) throws {
+    private func writeManifest(_ manifest: URL, info: AppInfo, zip: URL, notarized: Bool) throws {
         try ZipReleaseManifest(
             appName: Self.appName,
             version: info.version,
             bundleIdentifier: info.bundleIdentifier,
             architecture: Self.architecture,
             sparkleFeedURL: options.sparkleFeedURL,
-            appPath: app.path,
             zipName: zip.lastPathComponent,
             zipPath: zip.path,
             zipSHA256: try sha256(of: zip),
