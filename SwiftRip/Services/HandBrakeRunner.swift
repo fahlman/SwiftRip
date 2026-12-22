@@ -201,9 +201,8 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
 
     /// Reads whatever has arrived, until the process closes its end.
     ///
-    /// This isn't `FileHandle.bytes`, which holds one of the few threads that all
-    /// tasks share while it waits. Enough silent processes would hold every one,
-    /// and output that had already arrived would go unread.
+    /// This isn't `FileHandle.bytes`: with enough silent processes to wait for, it
+    /// stops reading from the others too, even output that has already arrived.
     private nonisolated static func chunks(from outputHandle: FileHandle) -> AsyncThrowingStream<Data, Error> {
         AsyncThrowingStream { continuation in
             let queue = DispatchQueue(label: "HandBrakeCLI output")
