@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Synchronization
 import Testing
 @testable import SwiftRip
 
@@ -47,6 +48,39 @@ extension RipTestSupport {
                 }
             }
             return try PathBookmarks().resolve(bookmarkData)
+        }
+    }
+
+    /// Bookmarks whose first look fails, as for a drive that's away, but only once
+    /// `failFirstLook()` says so. Later looks find the folder at once.
+    nonisolated final class LateFailureBookmarks: DirectoryBookmarking {
+        let firstLook: AsyncStream<Void>
+        private let firstLookStarted: AsyncStream<Void>.Continuation
+        private let firstLookMayFail = DispatchSemaphore(value: 0)
+        private let lookCount = Mutex(0)
+
+        init() {
+            (firstLook, firstLookStarted) = AsyncStream.makeStream()
+        }
+
+        func failFirstLook() {
+            firstLookMayFail.signal()
+        }
+
+        func bookmarkData(for url: URL) throws -> Data {
+            try PathBookmarks().bookmarkData(for: url)
+        }
+
+        func resolve(_ bookmarkData: Data) throws -> (url: URL, isStale: Bool) {
+            let look = lookCount.withLock {
+                $0 += 1
+                return $0
+            }
+            guard look == 1 else { return try PathBookmarks().resolve(bookmarkData) }
+
+            firstLookStarted.finish()
+            firstLookMayFail.wait()
+            throw CocoaError(.fileNoSuchFile)
         }
     }
 
