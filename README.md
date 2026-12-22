@@ -15,7 +15,8 @@ It bundles the required ripping tools, checks that they are present before start
 - Writes rip logs.
 - Includes the bundled tools' licenses. **Help → Show Licenses** opens the folder they're in.
 - Ships a signed/notarized Apple silicon app ZIP with Sparkle updates.
-- Supports localized user-facing strings.
+- Is translated into Dutch, French, German, Italian, Japanese, Korean, Brazilian Portuguese, Russian, Spanish, and Simplified and Traditional Chinese.
+- Follows the Mac's light or dark appearance.
 
 ## Tests
 
