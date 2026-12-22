@@ -95,8 +95,9 @@ Only when the change touches them, and record each result separately:
   the tested app's bundle ID, so Debug builds have their own,
   `fahlsing.com.SwiftRip.debug`, and the tests refuse to launch any other build:
   that could close an installed SwiftRip, even during a rip. Get the app from
-  `XCUIApplication.testedSwiftRip()`, which checks. The shared `SwiftRip`
-  scheme lists only `SwiftRipTests`, so select the UI test target explicitly
+  `XCUIApplication.testedSwiftRip()`, which launches the app it checked;
+  `XCUIApplication()` launches whichever one Xcode is set to. The shared
+  `SwiftRip` scheme lists only `SwiftRipTests`, so select the UI test target explicitly
   and confirm in the results that its cases ran before claiming UI coverage.
 - `Scripts/signed-sandbox-rip-smoke.zsh --app PATH`: signed-app preflight for
   changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
