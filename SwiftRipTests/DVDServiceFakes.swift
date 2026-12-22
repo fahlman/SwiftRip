@@ -7,14 +7,6 @@ import Foundation
 @testable import SwiftRip
 
 extension RipTestSupport {
-    struct StubDVDVolumeFinder: DVDVolumeFinding {
-        let volumes: [DVDVolume]
-
-        func findMountedDVDs() -> [DVDVolume] {
-            volumes
-        }
-    }
-
     @MainActor
     final class RecordingDVDInputAccessProvider: DVDInputAccessProviding {
         private(set) var startedURLs: [URL] = []
