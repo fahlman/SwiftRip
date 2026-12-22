@@ -101,9 +101,10 @@ Only when the change touches them, and record each result separately:
   the tested app's bundle ID, so Debug builds have their own,
   `fahlsing.com.SwiftRip.debug`, and the tests refuse to launch any other build:
   that could close an installed SwiftRip, even during a rip. Get the app from
-  `XCUIApplication.testedSwiftRip()`, which checks. The shared `SwiftRip`
-  scheme lists only `SwiftRipTests`, so select the UI test target explicitly
-  and confirm in the results that its cases ran before claiming UI coverage.
+  `XCUIApplication.testedSwiftRip()`, which checks. The fast check only compiles
+  these tests. To run them in a booked slot, use their own scheme, and confirm in
+  the results that the cases ran before claiming UI coverage:
+  `xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRipUITests -destination platform=macOS -derivedDataPath .build/DerivedData`
 - `Scripts/swiftrip-script signed-sandbox-rip-smoke --app PATH`: signed-app preflight for
   changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
   access, or signing. It needs a signed app; the DVD and output paths are

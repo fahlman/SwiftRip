@@ -3,10 +3,12 @@ import Testing
 @testable import SwiftRipScriptsCore
 
 struct FastCheckTests {
-    @Test func analyzesAndThenRunsTheUnitTests() {
+    /// The screen tests take over the screen, so they're only compiled.
+    @Test func runsTheUnitTestsAndCompilesTheScreenTests() {
         let steps = FastCheck.steps(project: "SwiftRip.xcodeproj", hasTools: true, derivedDataPath: nil)
 
-        #expect(steps.map(\.arguments.first) == ["analyze", "test"])
+        #expect(steps.map(\.arguments.first) == ["analyze", "test", "build-for-testing"])
+        #expect(steps.map { $0.arguments.contains("SwiftRipUITests") } == [false, false, true])
         #expect(steps.allSatisfy { $0.environment["SWIFTRIP_SKIP_BUNDLED_TOOLS"] == nil })
         #expect(steps[1].arguments.contains("-only-testing:SwiftRipTests"))
         #expect(!steps[1].arguments.contains { $0.hasPrefix("-skip-testing") })

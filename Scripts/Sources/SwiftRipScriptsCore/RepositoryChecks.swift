@@ -63,8 +63,8 @@ public enum RepositoryValidation {
     }
 }
 
-/// The fast check: analyze and unit-test the app with the bundled tools. This is the
-/// only place that says how, for CI and people alike.
+/// The fast check: analyze and unit-test the app with the bundled tools, and compile its
+/// screen tests. This is the only place that says how, for CI and people alike.
 public enum FastCheck {
     /// If the bundled tools can't be downloaded, runs without them and says so.
     public static func run(_ repository: Repository, derivedDataPath: String? = nil) throws {
@@ -108,20 +108,24 @@ public enum FastCheck {
     }
 
     static func steps(project: String, hasTools: Bool, derivedDataPath: String?) -> [Step] {
-        var common = ["-project", project, "-scheme", "SwiftRip", "-destination", "platform=macOS"]
+        var common = ["-project", project, "-destination", "platform=macOS"]
         if let derivedDataPath {
             common += ["-derivedDataPath", derivedDataPath]
         }
         common.append("CODE_SIGNING_ALLOWED=NO")
+        let app = ["-scheme", "SwiftRip"] + common
+        // Running these takes over the screen, so a scheme of their own keeps them apart.
+        let screenTests = ["-scheme", "SwiftRipUITests"] + common
         let environment = hasTools ? [:] : ["SWIFTRIP_SKIP_BUNDLED_TOOLS": "1"]
 
         return [
-            Step(arguments: ["analyze"] + common, environment: environment),
+            Step(arguments: ["analyze"] + app, environment: environment),
             Step(
-                arguments: ["test"] + common + ["-only-testing:SwiftRipTests"]
+                arguments: ["test"] + app + ["-only-testing:SwiftRipTests"]
                     + (hasTools ? [] : ["-skip-testing:SwiftRipTests/BundleIntegrityTests"]),
                 environment: environment
-            )
+            ),
+            Step(arguments: ["build-for-testing"] + screenTests, environment: environment)
         ]
     }
 }
