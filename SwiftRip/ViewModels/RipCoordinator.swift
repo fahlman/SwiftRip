@@ -161,7 +161,7 @@ final class RipCoordinator {
     func setOutputURL(_ url: URL) {
         let outputURL = outputURLResolver.normalizedMovieURL(for: url)
         requestedOutputURL = outputURL
-        updateState { $0.apply(.setOutputURL(outputURL)) }
+        updateState { $0.setOutputURL(outputURL) }
     }
 
     func setOutputDirectory(_ url: URL) throws {
@@ -183,7 +183,7 @@ final class RipCoordinator {
         let resolvedOutputURL = availableOutputURL(for: dvd, in: defaultOutputDirectory)
         let resolvedStatusMessage = statusMessage ?? AppStrings.readyToRip(dvd.name)
         updateState {
-            $0.apply(.selectDVD(dvd: dvd, outputURL: resolvedOutputURL, statusMessage: resolvedStatusMessage))
+            $0.selectDVD(dvd, outputURL: resolvedOutputURL, statusMessage: resolvedStatusMessage)
         }
     }
 
@@ -232,12 +232,11 @@ final class RipCoordinator {
         do {
             try environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
         } catch {
-            updateState { $0.apply(.setStatusMessage(error.localizedDescription)) }
+            updateState { $0.statusMessage = error.localizedDescription }
             return
         }
 
-        clearDVDInputAccess()
-        updateState { $0.apply(.resetAfterEject) }
+        clearDVDSelection()
     }
 
     private func updateState(_ update: (inout RipLifecycleState) -> Void) {
@@ -268,7 +267,7 @@ final class RipCoordinator {
 
     private func clearDVDSelection(statusMessage: String) {
         clearDVDInputAccess()
-        updateState { $0.apply(.clearDVDSelection(statusMessage: statusMessage)) }
+        updateState { $0.clearDVDSelection(statusMessage: statusMessage) }
     }
 
     private func replaceDVDInputAccess(with access: any DVDInputAccess) {
@@ -301,7 +300,7 @@ final class RipCoordinator {
         }
 
         let outputURL = availableOutputURL(for: selectedDVD, in: directory)
-        updateState { $0.apply(.beginPreflight(outputURL: outputURL)) }
+        updateState { $0.beginPreflight(outputURL: outputURL) }
 
         let request = RipRequest(input: selectedDVD, outputURL: outputURL)
 
@@ -327,15 +326,15 @@ final class RipCoordinator {
         case .encodingStarted(let dvd):
             await beginEncoding(dvd)
         case .movieStarted(let movieURL):
-            updateState { $0.mutateActiveRip { $0.movieURL = movieURL } }
+            updateState { $0.movieURL = movieURL }
         case .toolOutput(let output):
             await activeLog?.append(output.text)
         case .progressUpdated(let progress):
             updateState {
-                $0.apply(.updateProgress(
-                    value: progress.value,
+                $0.updateProgress(
+                    progress.value,
                     remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
-                ))
+                )
             }
         case .workingFolderKept(let message):
             await activeLog?.appendParagraph(message)
@@ -354,8 +353,10 @@ final class RipCoordinator {
         activeLog = log
 
         let request = plan.request
-        let session = RipSession(input: request.input, outputURL: request.outputURL, logFileURL: log.url)
-        updateState { $0.apply(.prepareRipSession(session, statusMessage: AppStrings.readyToRip(request.input.name))) }
+        updateState {
+            $0.logFileURL = log.url
+            $0.statusMessage = AppStrings.readyToRip(request.input.name)
+        }
 
         await log.appendParagraph(AppStrings.ripLogSelectedDVD(request.input.name))
         await log.appendLine(AppStrings.ripLogOutputFile(request.outputURL.path))
@@ -364,7 +365,7 @@ final class RipCoordinator {
     private func beginEncoding(_ selectedDVD: DVDVolume) async {
         await activeLog?.appendParagraph(AppStrings.ripLogStartedRipping(selectedDVD.name))
         encodingStartedAt = environment.dateProvider()
-        updateState { $0.apply(.beginEncoding(statusMessage: AppStrings.ripping(selectedDVD.name))) }
+        updateState { $0.beginEncoding(statusMessage: AppStrings.ripping(selectedDVD.name)) }
     }
 
     private func estimatedRemainingTime(for progress: Double) -> TimeInterval? {
@@ -411,11 +412,10 @@ final class RipCoordinator {
         exitCode: Int32,
         outcome: RipFinishOutcome
     ) async {
-        guard let activeRip = state.activeRip else { return }
-
         // Without a file, all there is to name is the one that was asked for.
-        let outputURL = movieURL ?? activeRip.outputURL
-        updateState { $0.mutateActiveRip { $0.movieURL = movieURL } }
+        guard let outputURL = movieURL ?? state.outputURL else { return }
+
+        updateState { $0.movieURL = movieURL }
         await appendOutputPreservationLog(outputURL: outputURL, outcome: outcome)
 
         if case .completed = outcome {
@@ -461,7 +461,7 @@ final class RipCoordinator {
         case .completed(let revealOutput):
             let statusMessage = "\(AppStrings.done(outputPath: outputURL.path)) \(logStatus)"
             encodingStartedAt = nil
-            updateState { $0.apply(.markCompleted(statusMessage: statusMessage)) }
+            updateState { $0.markCompleted(statusMessage: statusMessage) }
             clearDVDInputAccess()
             if environment.appSettings.shouldRevealCompletedFile {
                 revealOutput(outputURL)
@@ -537,12 +537,12 @@ final class RipCoordinator {
         var cleanupFailure: String?
         switch cleanup {
         case .noMovie:
-            updateState { $0.mutateActiveRip { $0.movieURL = nil } }
+            updateState { $0.movieURL = nil }
         case .deletedMovie(let movieURL):
-            updateState { $0.mutateActiveRip { $0.movieURL = nil } }
+            updateState { $0.movieURL = nil }
             await activeLog?.appendParagraph(AppStrings.ripLogDeletedIncompleteOutputFile(movieURL.path))
         case let .notDeleted(movieURL, message):
-            updateState { $0.mutateActiveRip { $0.movieURL = movieURL } }
+            updateState { $0.movieURL = movieURL }
             await activeLog?.appendParagraph(message)
             cleanupFailure = message
         }
@@ -555,7 +555,7 @@ final class RipCoordinator {
             // should know about.
             markFailed("\(AppStrings.ripStopped) \(cleanupFailure)", logStatus: await logStatus())
         } else {
-            updateState { $0.apply(.markCanceled(statusMessage: AppStrings.ripStopped)) }
+            updateState { $0.markCanceled(statusMessage: AppStrings.ripStopped) }
         }
     }
 
@@ -564,7 +564,7 @@ final class RipCoordinator {
     }
 
     private func markFailed(_ reason: String, logStatus: String) {
-        updateState { $0.apply(.markFailed(statusMessage: "\(reason) \(logStatus)")) }
+        updateState { $0.markFailed(statusMessage: "\(reason) \(logStatus)") }
     }
 
     private func savePreflightFailure(_ message: String) async {

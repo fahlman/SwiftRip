@@ -24,10 +24,7 @@ struct RipLifecycleStateTests {
         #expect(state.hasSelectedDVD)
         #expect(state.selectedDVDName == "MOVIE")
 
-        state.prepareRipSession(
-            makeSession(dvd: dvd, outputURL: outputURL),
-            statusMessage: "Preparing"
-        )
+        state.beginPreflight(outputURL: outputURL)
         #expect(state.primaryAction == .stop)
 
         state.beginEncoding(statusMessage: "Ripping")
@@ -40,22 +37,21 @@ struct RipLifecycleStateTests {
     @Test func onlyAFailedRipHasAFailureMessage() {
         let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
         let outputURL = URL(fileURLWithPath: "/tmp/Movie.m4v")
-        let session = makeSession(dvd: dvd, outputURL: outputURL)
         var state = RipLifecycleState()
         #expect(state.failureMessage == nil)
 
         state.selectDVD(dvd, outputURL: outputURL, statusMessage: "Ready")
-        state.prepareRipSession(session, statusMessage: "Preparing")
+        state.beginPreflight(outputURL: outputURL)
         #expect(state.failureMessage == nil)
         state.markFailed(statusMessage: "The output folder does not exist.")
         #expect(state.failureMessage == "The output folder does not exist.")
 
         // Trying again clears it, and stopping or finishing isn't a failure.
-        state.prepareRipSession(session, statusMessage: "Preparing")
+        state.beginPreflight(outputURL: outputURL)
         #expect(state.failureMessage == nil)
         state.markCanceled(statusMessage: "Stopped")
         #expect(state.failureMessage == nil)
-        state.prepareRipSession(session, statusMessage: "Preparing")
+        state.beginPreflight(outputURL: outputURL)
         state.markCompleted(statusMessage: "Done")
         #expect(state.failureMessage == nil)
     }
@@ -84,10 +80,8 @@ struct RipLifecycleStateTests {
             canRevealLog: false
         ))
 
-        state.prepareRipSession(
-            makeSession(dvd: dvd, outputURL: outputURL),
-            statusMessage: "Preparing"
-        )
+        state.beginPreflight(outputURL: outputURL)
+        state.logFileURL = URL(fileURLWithPath: "/tmp/Movie.log")
         #expect(state.commandAvailability == RipCommandAvailability(
             canChooseDVD: false,
             canRip: false,
@@ -98,7 +92,7 @@ struct RipLifecycleStateTests {
         ))
 
         // There's nothing to reveal until the rip has a file of its own.
-        state.mutateActiveRip { $0.movieURL = outputURL }
+        state.movieURL = outputURL
         #expect(state.commandAvailability.canRevealOutput)
 
         state.beginEncoding(statusMessage: "Ripping")
@@ -114,13 +108,6 @@ struct RipLifecycleStateTests {
 
         state.selectDVD(dvd, outputURL: outputURL, statusMessage: "Ready")
         #expect(!state.commandAvailability.canRevealOutput)
-    }
-
-    private func makeSession(dvd: DVDVolume, outputURL: URL) -> RipSession {
-        RipSession(
-            input: dvd,
-            outputURL: outputURL,
-            logFileURL: URL(fileURLWithPath: "/tmp/Movie.log")
-        )
+        #expect(state.commandAvailability.canRevealLog)
     }
 }
