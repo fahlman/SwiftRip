@@ -72,8 +72,8 @@ struct ProcessHandBrakeRunnerTests {
         #expect(outcome == .stopped(exitCode: SIGTERM))
     }
 
-    /// One more process than there are threads for tasks to share, all silent
-    /// after their first line. None may hold up reading from the others.
+    /// More processes than the Mac has cores, all silent after their first line.
+    /// None may hold up reading from the others.
     @Test func silentProcessesDoNotDelayEachOthersOutput() async {
         let stopRequests = (0...ProcessInfo.processInfo.activeProcessorCount).map { _ in RipStopRequest() }
         let (firstLines, reportFirstLine) = AsyncStream<Void>.makeStream()
