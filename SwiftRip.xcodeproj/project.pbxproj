@@ -519,7 +519,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.8;
-				PRODUCT_BUNDLE_IDENTIFIER = fahlsing.com.SwiftRip;
+				PRODUCT_BUNDLE_IDENTIFIER = fahlsing.com.SwiftRip.debug;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;

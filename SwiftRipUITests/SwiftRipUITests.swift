@@ -12,7 +12,7 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testAccessibilitySurfacesAndMenus() throws {
-        let app = launchApp()
+        let app = try launchApp()
 
         XCTAssertTrue(element("chooseDVDToolbarButton", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(element("ripToolbarButton", in: app).exists)
@@ -53,7 +53,7 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testFirstRunOutputPermissionPromptCanBeCanceled() throws {
-        let app = launchApp(environment: [
+        let app = try launchApp(environment: [
             "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"
         ])
 
@@ -71,7 +71,7 @@ final class SwiftRipUITests: XCTestCase {
         try FileManager.default.createDirectory(at: invalidDVDURL, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: invalidDVDURL) }
 
-        let app = launchApp(environment: [
+        let app = try launchApp(environment: [
             "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "1"
         ])
 
@@ -87,8 +87,8 @@ final class SwiftRipUITests: XCTestCase {
     @MainActor
     private func launchApp(environment: [String: String] = [
         "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "1"
-    ]) -> XCUIApplication {
-        let app = XCUIApplication()
+    ]) throws -> XCUIApplication {
+        let app = try XCUIApplication.testedSwiftRip()
         var launchEnvironment = [
             "SWIFTRIP_APP_SETTINGS_SUITE": "SwiftRipUITests.\(UUID().uuidString)",
             "SWIFTRIP_SUPPRESS_USAGE_NOTICE": "1",
