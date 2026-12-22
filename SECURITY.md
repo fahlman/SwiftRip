@@ -73,7 +73,7 @@ Secrets should not be committed to the repository. This includes:
 - GitHub tokens.
 - Sparkle private keys.
 
-Release credentials should be stored in the Keychain and referenced by profile. Scripts should not accept Apple account passwords on the command line.
+Official releases read their credentials from GitHub Actions secrets, listed in [`Docs/GitHubActionsRelease.md`](Docs/GitHubActionsRelease.md#required-github-secrets). On a Mac, release credentials should be stored in the Keychain and referenced by profile. Scripts should not accept Apple account passwords on the command line.
 
 ## Out of Scope
 

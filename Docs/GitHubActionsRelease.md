@@ -1,12 +1,26 @@
 # GitHub Actions Release Publishing
 
-SwiftRip is distributed directly from GitHub as a signed and notarized macOS ZIP. The release pipeline is entirely GitHub-based:
+SwiftRip is distributed directly from GitHub as a signed and notarized macOS ZIP. The release pipeline is entirely GitHub-based, and it's switched off between releases.
 
-1. The SwiftRip-Tools automation publishes updated HandBrakeCLI and libdvdcss packages.
-2. SwiftRip consumes the exact tool manifests and pushes a new `vVERSION` tag.
-3. The Sparkle Updates workflow checks the official Sparkle repository weekly. When a stable Sparkle release is newer than the locked version, it updates the pin, runs validation and tests, and pushes a new `vVERSION` tag.
-4. The tag workflow builds the Apple silicon app on GitHub's `xcode-27` runner.
-5. The workflow signs the app and bundled tools with Developer ID, submits the ZIP to Apple's notary service, staples the ticket, publishes the GitHub release, and updates the Sparkle appcast on `gh-pages`.
+## Publishing a release
+
+The Release SwiftRip workflow runs only for tags matching `v*`, and only while it's switched on. A tag pushed while it's off publishes nothing, even after it's switched on again. [`REPO_AGENTS.md`](../REPO_AGENTS.md#publish-paths-and-release-holds) records whether each workflow is on, and who decides.
+
+For a release Ryan has approved, once the steps before it in [`RELEASE_CHECKLIST.md`](../RELEASE_CHECKLIST.md) are done:
+
+1. Switch the workflow on:
+
+   ```sh
+   gh workflow enable release.yml -R fahlman/SwiftRip
+   ```
+
+2. Push the release's `vVERSION` tag.
+3. The workflow builds the Apple silicon app on GitHub's `xcode-27` runner. It signs the app and bundled tools with Developer ID, submits the ZIP to Apple's notary service, staples the ticket, publishes the GitHub release, and updates the Sparkle appcast on `gh-pages`.
+4. Once the run has finished, switch the workflow off again:
+
+   ```sh
+   gh workflow disable release.yml -R fahlman/SwiftRip
+   ```
 
 ## Required GitHub secrets
 
@@ -28,17 +42,13 @@ Its permissions are limited in the workflow to repository contents and Pages.
 
 The repository's existing release scripts perform the build, signing, notarization, ZIP packaging, GitHub release upload, and appcast publication. The workflow does not require a Mac App Store listing or another release service.
 
-## Release trigger
+## Automatic updates
 
-The release workflow runs only for tags matching `v*`. Ordinary pushes and pull requests do not publish releases.
+Two workflows can update SwiftRip and push a new `vVERSION` tag by themselves. Ryan had both switched off in December 2026, and they stay off until he decides otherwise:
 
-The automatic release sources are:
+- **Consume SwiftRip-Tools Update** takes a new HandBrakeCLI or libdvdcss package when SwiftRip-Tools reports one. [`BundledTools.md`](BundledTools.md) describes it. SwiftRip-Tools' own upstream check is switched off too.
+- **Sparkle Updates** checks the official `sparkle-project/Sparkle` repository weekly. When a stable release is newer than the locked version, it updates the pin, runs validation and tests, and pushes the tag.
 
-- HandBrake release updates discovered by SwiftRip-Tools.
-- libdvdcss release updates discovered from the official VideoLAN Git repository.
-- Stable Sparkle releases discovered from the official `sparkle-project/Sparkle` GitHub repository.
-
-The HandBrake/libdvdcss consumer and Sparkle updater share a concurrency group so
-two dependency updates cannot calculate and publish the same SwiftRip version
-at the same time. Dependabot continues to monitor other Swift packages but does
-not open duplicate Sparkle pull requests.
+They share a concurrency group so two dependency updates cannot calculate and
+publish the same SwiftRip version at the same time. Dependabot continues to
+monitor other Swift packages but does not open duplicate Sparkle pull requests.
