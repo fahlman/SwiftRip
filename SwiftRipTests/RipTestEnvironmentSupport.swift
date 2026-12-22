@@ -31,7 +31,6 @@ extension RipTestSupport {
         configuration: RipConfiguration = .production,
         fileManager: FileManager = .default,
         handBrakeRunner: HandBrakeRunning = StubHandBrakeRunner(exitCode: 0, writesOutput: false),
-        volumeFinder: DVDVolumeFinding = FileSystemDVDVolumeFinder(),
         dvdInputAccessProvider: any DVDInputAccessProviding = NoOpDVDInputAccessProvider(),
         appSettings: AppSettings? = nil,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
@@ -42,7 +41,6 @@ extension RipTestSupport {
             configuration: configuration,
             fileManager: fileManager,
             handBrakeRunner: handBrakeRunner,
-            volumeFinder: volumeFinder,
             dvdInputAccessProvider: dvdInputAccessProvider,
             appSettings: appSettings ?? makeTestAppSettings(),
             ripNotifier: ripNotifier,
@@ -64,7 +62,6 @@ extension RipTestSupport {
             configuration: environment.configuration,
             fileManager: fileManager,
             handBrakeRunner: runner,
-            volumeFinder: FileSystemDVDVolumeFinder(),
             dvdInputAccessProvider: NoOpDVDInputAccessProvider(),
             appSettings: appSettings ?? makeTestAppSettings(),
             ripNotifier: ripNotifier,
@@ -77,13 +74,14 @@ extension RipTestSupport {
     }
 
     @MainActor
-    static func makeTestAppSettings() -> AppSettings {
+    static func makeTestAppSettings(bookmarks: any DirectoryBookmarking = SecurityScopedBookmarks()) -> AppSettings {
         let suiteName = "SwiftRipTests-\(UUID().uuidString)"
         let userDefaults = UserDefaults(suiteName: suiteName) ?? .standard
         userDefaults.removePersistentDomain(forName: suiteName)
         return AppSettings(
             userDefaults: userDefaults,
-            fileManager: .default
+            fileManager: .default,
+            bookmarks: bookmarks
         )
     }
 

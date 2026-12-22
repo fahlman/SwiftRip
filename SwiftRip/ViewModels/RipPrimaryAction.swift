@@ -10,17 +10,4 @@ enum RipPrimaryAction: Sendable {
     case rip
     case stop
     case eject
-
-    var title: String {
-        switch self {
-        case .chooseDVD:
-            return AppStrings.chooseDVDTitle
-        case .rip:
-            return AppStrings.ripTitle
-        case .stop:
-            return AppStrings.stopTitle
-        case .eject:
-            return AppStrings.ejectTitle
-        }
-    }
 }

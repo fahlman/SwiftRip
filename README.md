@@ -14,7 +14,7 @@ It bundles the required ripping tools, checks that they are present before start
 - Stops an active rip and deletes incomplete output.
 - Preserves completed and failed output files.
 - Writes rip logs.
-- Includes the bundled tools' licenses, opened with **Show Licenses** in the Help menu.
+- Includes the bundled tools' licenses. **Help → Show Licenses** opens the folder they're in.
 - Ships a signed/notarized Apple silicon app ZIP with Sparkle updates.
 - Supports localized user-facing strings.
 
