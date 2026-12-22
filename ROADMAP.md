@@ -13,7 +13,7 @@
 - Added cancellation cleanup for incomplete output files.
 - Preserved completed output files and failed output files.
 - Added detailed rip logs.
-- Added an About window with bundled tool and license information.
+- Added a Help menu item that opens the bundled tools' licenses.
 - Added localized user-facing strings.
 - Added tests for selection, preflight, progress parsing, rip lifecycle, cancellation cleanup, logging, bundled-tool integrity, and localization formatting.
 - Added a Sparkle update feed.
