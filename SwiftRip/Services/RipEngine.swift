@@ -44,7 +44,7 @@ nonisolated enum RipResult: Sendable {
     case outputValidationFailed(exitCode: Int32, movieURL: URL?, message: String)
     /// The exit code is nil if HandBrake never launched.
     case canceled(exitCode: Int32?, cleanup: RipCleanup)
-    case preflightFailed(message: String)
+    case preflightFailed(RipPreflightFailure)
 }
 
 nonisolated enum RipEngineEvent: Sendable {
@@ -59,8 +59,19 @@ nonisolated enum RipEngineEvent: Sendable {
     case finished(RipResult)
 }
 
-private nonisolated struct RipPreflightFailure: Error {
-    let message: String
+/// Why HandBrake wasn't launched.
+nonisolated enum RipPreflightFailure: Error, Equatable {
+    case missingDisc
+    case other(message: String)
+
+    var message: String {
+        switch self {
+        case .missingDisc:
+            return AppStrings.dvdNoLongerAvailable
+        case .other(let message):
+            return message
+        }
+    }
 }
 
 /// Does a rip's file work. The disc and the output folder can be on a network or
@@ -93,7 +104,15 @@ nonisolated struct RipEngine: Sendable {
 
     /// Runs one rip. `.finished` comes only once no HandBrake process is left,
     /// including after a stop.
-    func events(for plan: RipPlan, stopRequest: RipStopRequest) -> AsyncStream<RipEngineEvent> {
+    ///
+    /// Getting ready can take a while, and another disc can be in the same place by the
+    /// end of it. `isInputStillThere` is asked last, and says whether it's still the disc
+    /// that was chosen.
+    func events(
+        for plan: RipPlan,
+        stopRequest: RipStopRequest,
+        isInputStillThere: @escaping @MainActor @Sendable () -> Bool
+    ) -> AsyncStream<RipEngineEvent> {
         AsyncStream { continuation in
             Task {
                 if stopRequest.isRequested {
@@ -107,7 +126,17 @@ nonisolated struct RipEngine: Sendable {
                 case .success(let folder):
                     workingFolder = folder
                 case .failure(let failure):
-                    continuation.yield(.finished(.preflightFailed(message: failure.message)))
+                    continuation.yield(.finished(.preflightFailed(failure)))
+                    continuation.finish()
+                    return
+                }
+
+                // The runner deals with a stop that came first.
+                guard await isInputStillThere() || stopRequest.isRequested else {
+                    if let message = workingFolder.removeIfEmpty() {
+                        continuation.yield(.workingFolderKept(message: message))
+                    }
+                    continuation.yield(.finished(.preflightFailed(.missingDisc)))
                     continuation.finish()
                     return
                 }
@@ -160,14 +189,15 @@ nonisolated struct RipEngine: Sendable {
     /// Creating the folder is also what shows that the output folder can be written to.
     private func makeWorkingFolder(for plan: RipPlan) -> Result<RipWorkingFolder, RipPreflightFailure> {
         if let message = RipPreflightCheck(configuration: configuration, fileManager: fileManager)
-            .failureMessage(input: plan.input, outputURL: plan.outputURL) {
-            return .failure(RipPreflightFailure(message: message))
+            .failureMessage(outputURL: plan.outputURL) {
+            return .failure(.other(message: message))
         }
+        guard plan.input.isAvailable(using: fileManager) else { return .failure(.missingDisc) }
 
         do {
             return .success(try RipWorkingFolder(creatingFolderFor: plan.movieURL, fileManager: fileManager))
         } catch {
-            return .failure(RipPreflightFailure(message: AppStrings.outputDirectoryNotWritable(
+            return .failure(.other(message: AppStrings.outputDirectoryNotWritable(
                 plan.outputURL.deletingLastPathComponent().path,
                 errorDescription: error.localizedDescription
             )))

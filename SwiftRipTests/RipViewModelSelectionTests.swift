@@ -180,6 +180,37 @@ struct RipViewModelSelectionTests {
         #expect(viewModel.commandAvailability.canRevealLog)
     }
 
+    /// The answer about a disc can come once it's out of the drive.
+    @Test(arguments: [true, false])
+    func aDiscRemovedBeforeItsAnswerIsNotChosen(isItsOwnDrive: Bool) async throws {
+        let dvdURL = try makeDVDDirectory(named: "MOVIE")
+        let slowDVDURL = try makeDVDDirectory(named: "SLOW")
+        let otherDriveURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: dvdURL.deletingLastPathComponent())
+            try? FileManager.default.removeItem(at: slowDVDURL.deletingLastPathComponent())
+        }
+
+        let fileManager = RipTestSupport.SlowDriveFileManager(slowDrive: slowDVDURL)
+        let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
+        let viewModel = RipTestSupport.makeViewModel(
+            fileManager: fileManager,
+            dvdInputAccessProvider: inputAccessProvider,
+            appSettings: try RipTestSupport.makeTestAppSettings()
+        )
+        #expect(await viewModel.chooseDVD(at: dvdURL) == .selected)
+        let slowSelection = Task { await viewModel.chooseDVD(at: slowDVDURL) }
+        await RipTestSupport.waitUntil { fileManager.isWaitingForDrive }
+
+        viewModel.volumeDidUnmount(at: isItsOwnDrive ? slowDVDURL : otherDriveURL)
+        fileManager.finishWaitingForDrive()
+
+        #expect(await slowSelection.value == (isItsOwnDrive ? .ignored : .selected))
+        #expect(viewModel.selectedDVD?.name == (isItsOwnDrive ? "MOVIE" : "SLOW"))
+        #expect(inputAccessProvider.accesses.map(\.stopCount) == (isItsOwnDrive ? [0, 1] : [1, 0]))
+    }
+
     @Test func aRemovedDiscIsNoLongerOffered() async throws {
         let driveURL = try makeDVDDirectory(named: "MOVIE").deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: driveURL) }

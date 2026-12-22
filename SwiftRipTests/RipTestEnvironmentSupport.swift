@@ -152,6 +152,8 @@ extension RipTestSupport {
             if path.hasPrefix(slowDrive.path) {
                 isWaiting.withLock { $0 = true }
                 gate.wait()
+                // Once the drive has answered, it's awake.
+                gate.signal()
             }
             return super.fileExists(atPath: path, isDirectory: isDirectory)
         }
