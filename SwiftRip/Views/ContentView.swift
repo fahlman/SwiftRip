@@ -110,13 +110,7 @@ struct ContentView: View {
     private var remainingTimeText: String? {
         guard viewModel.isEncoding, let remainingTime = viewModel.progress.remainingTime else { return nil }
 
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        let now = Date()
-        return formatter.localizedString(
-            for: Date(timeInterval: remainingTime, since: now),
-            relativeTo: now
-        )
+        return AppStrings.remainingTime(remainingTime)
     }
 
     private func startRip() {
