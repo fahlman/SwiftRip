@@ -32,8 +32,8 @@ struct LaunchSwitchesTests {
         #expect(switches.hidesOutputFolderPrompt)
     }
 
-    /// Unit tests run inside the app, and a screen test can still ask for the prompt.
-    @Test func promptsStayAwayUnderXCTestUnlessForced() {
+    /// Unit tests run inside the app, and a screen test can still ask for either prompt.
+    @Test func promptsStayAwayUnderXCTestUnlessAskedFor() {
         let unitTests = LaunchSwitches(environment: [:], isRunningUnderXCTest: true)
         #expect(unitTests.hidesUsageNotice)
         #expect(unitTests.hidesOutputFolderPrompt)
@@ -47,6 +47,9 @@ struct LaunchSwitchesTests {
         )
         #expect(promptTest.forcesOutputFolderPrompt)
         #expect(!promptTest.hidesOutputFolderPrompt)
+
+        let noticeTest = LaunchSwitches(environment: ["SWIFTRIP_SUPPRESS_USAGE_NOTICE": "0"], isRunningUnderXCTest: true)
+        #expect(!noticeTest.hidesUsageNotice)
     }
 
     @Test func detectsXCTestLaunchConfiguration() {

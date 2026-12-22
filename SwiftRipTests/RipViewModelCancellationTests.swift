@@ -249,8 +249,8 @@ struct RipViewModelCancellationTests {
         }
 
         let result = await ripTask.value
-        #expect(viewModel.failureMessage != nil)
-        #expect(result == (isClosing ? .ended : .failed(message: viewModel.statusMessage)))
+        let failureMessage = try #require(viewModel.failureMessage)
+        #expect(result == (isClosing ? .ended : .failed(message: failureMessage)))
     }
 
     /// The movie's name was free when the rip began, but nothing reserves it. And
@@ -372,8 +372,9 @@ struct RipViewModelCancellationTests {
         #expect(viewModel.commandAvailability.canRevealOutput)
         #expect(viewModel.commandAvailability.canRip)
         let message = AppStrings.incompleteMovieNotDeleted(path: workingMovieURL.path, errorDescription: "")
-        #expect(viewModel.statusMessage.contains(message))
-        #expect(result == .failed(message: viewModel.statusMessage))
+        let failureMessage = try #require(viewModel.failureMessage)
+        #expect(failureMessage.contains(message))
+        #expect(result == .failed(message: failureMessage))
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains(message))
         #expect(logText.contains("Outcome: Canceled"))

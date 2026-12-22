@@ -16,7 +16,8 @@ nonisolated struct RipPlan: Sendable {
 }
 
 nonisolated enum RipResult: Sendable {
-    case completed(exitCode: Int32, movieURL: URL)
+    /// The movie has parts missing if HandBrake couldn't read all of the disc.
+    case completed(exitCode: Int32, movieURL: URL, hasMissingParts: Bool)
     case failed(exitCode: Int32, placement: RipPlacement)
     /// The URL is nil if HandBrake left no file.
     case outputValidationFailed(exitCode: Int32, movieURL: URL?, message: String)
@@ -88,6 +89,7 @@ nonisolated struct RipEngine: Sendable {
                 continuation.yield(.encodingStarted)
 
                 var loggedPercent: Int?
+                var readErrors = HandBrakeReadErrors()
                 var outcome = HandBrakeOutcome.exited(code: Self.unknownExitCode)
                 for await event in handBrakeRunner.events(
                     executablePath: configuration.handBrakeCLIPath,
@@ -96,6 +98,7 @@ nonisolated struct RipEngine: Sendable {
                 ) {
                     switch event {
                     case .output(let output):
+                        readErrors.read(output.text)
                         guard let progress = HandBrakeProgressParser.progress(from: output.text) else {
                             continuation.yield(.toolOutput(output.text))
                             continue
@@ -113,7 +116,12 @@ nonisolated struct RipEngine: Sendable {
                     }
                 }
 
-                let result = settleMovie(in: workingFolder, after: outcome, requestedURL: plan.outputURL)
+                let result = settleMovie(
+                    in: workingFolder,
+                    after: outcome,
+                    requestedURL: plan.outputURL,
+                    hasMissingParts: readErrors.haveCutTheMovie
+                )
                 if let message = workingFolder.removeIfEmpty() {
                     continuation.yield(.workingFolderKept(message: message))
                 }
@@ -145,7 +153,8 @@ nonisolated struct RipEngine: Sendable {
     private func settleMovie(
         in workingFolder: RipWorkingFolder,
         after outcome: HandBrakeOutcome,
-        requestedURL: URL
+        requestedURL: URL,
+        hasMissingParts: Bool
     ) -> RipResult {
         switch outcome {
         case .exited(let exitCode):
@@ -156,7 +165,8 @@ nonisolated struct RipEngine: Sendable {
                 placement: workingFolder.moveMovie(
                     to: isFinished ? requestedURL : OutputURLResolver.incompleteURL(for: requestedURL)
                 ),
-                requestedURL: requestedURL
+                requestedURL: requestedURL,
+                hasMissingParts: hasMissingParts
             )
         case .stopped(let exitCode):
             return .canceled(exitCode: exitCode, cleanup: workingFolder.deleteMovie())
@@ -167,7 +177,12 @@ nonisolated struct RipEngine: Sendable {
         }
     }
 
-    private func result(exitCode: Int32, placement: RipPlacement, requestedURL: URL) -> RipResult {
+    private func result(
+        exitCode: Int32,
+        placement: RipPlacement,
+        requestedURL: URL,
+        hasMissingParts: Bool
+    ) -> RipResult {
         guard exitCode == 0 else {
             return .failed(exitCode: exitCode, placement: placement)
         }
@@ -177,7 +192,7 @@ nonisolated struct RipEngine: Sendable {
             if let message = RipPostflightCheck(fileManager: fileManager).failureMessage(outputURL: movieURL) {
                 return .outputValidationFailed(exitCode: exitCode, movieURL: movieURL, message: message)
             }
-            return .completed(exitCode: exitCode, movieURL: movieURL)
+            return .completed(exitCode: exitCode, movieURL: movieURL, hasMissingParts: hasMissingParts)
         case let .notMoved(movieURL, message):
             return .outputValidationFailed(exitCode: exitCode, movieURL: movieURL, message: message)
         case .noMovie:

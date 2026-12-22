@@ -12,7 +12,7 @@ struct DVDStatusView: View {
     let progress: RipProgress
     let remainingTimeText: String?
     let displayName: String
-    let accessibilityValue: String
+    let spokenStatus: String
 
     var body: some View {
         VStack {
@@ -30,7 +30,7 @@ struct DVDStatusView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(AppStrings.dvdStatusAccessibilityLabel)
-                .accessibilityValue(accessibilityValue)
+                .accessibilityValue(spokenStatus)
                 .accessibilityIdentifier("dvdStatus")
             }
             .layoutPriority(1)
