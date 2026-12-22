@@ -382,7 +382,9 @@ final class RipViewModel {
         )
         await activeLog?.appendLine(AppStrings.ripLogCompletedOutputProtected(movieURL.path))
         notifyRipCompleted(outputURL: movieURL, hasMissingParts: hasMissingParts)
-        await activeLog?.appendOutcome(AppStrings.ripLogOutcomeCompleted)
+        await activeLog?.appendOutcome(
+            hasMissingParts ? AppStrings.missingPartsTitle : AppStrings.ripLogOutcomeCompleted
+        )
         await activeLog?.appendExitCode(exitCode)
 
         state.markCompleted(hasMissingParts: hasMissingParts)

@@ -47,6 +47,7 @@ struct RipViewModelSuccessTests {
         let missingParts = AppStrings.missingParts(fileName: "Movie.m4v")
         #expect(logText.contains(missingParts) == hasReadError)
         #expect(logText.contains(AppStrings.ripLogRipCompletedSuccessfully()) == !hasReadError)
+        #expect(logText.contains("Outcome: Completed") == !hasReadError)
 
         if hasReadError {
             let logStatus = AppStrings.logSaved(to: try #require(viewModel.logFileURL).path)

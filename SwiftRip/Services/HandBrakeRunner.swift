@@ -165,11 +165,12 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
     /// HandBrakeCLI doesn't handle this signal, so it can't exit any other way.
     private nonisolated static func outcome(of process: Process, stopRequest: RipStopRequest) -> HandBrakeOutcome {
         let code = process.terminationStatus
-        let wasStopped = stopRequest.isRequested
-            && process.terminationReason == .uncaughtSignal
-            && code == SIGTERM
+        guard process.terminationReason == .uncaughtSignal else { return .exited(code: code) }
+        if stopRequest.isRequested, code == SIGTERM { return .stopped(exitCode: code) }
 
-        return wasStopped ? .stopped(exitCode: code) : .exited(code: code)
+        // A crash gives a signal's number, which could pass for one of HandBrake's own
+        // exit codes. Shells add 128 to tell them apart.
+        return .exited(code: 128 + code)
     }
 
     private nonisolated static func forwardOutput(
