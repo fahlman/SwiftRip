@@ -58,7 +58,8 @@ extension RipTestSupport {
         fileManager: FileManager = .default,
         appSettings: AppSettings? = nil,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
-        dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector()
+        dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector(),
+        dateProvider: @escaping @Sendable () -> Date = Date.init
     ) -> RipViewModel {
         let viewModel = RipViewModel(environment: RipEnvironment(
             configuration: environment.configuration,
@@ -68,7 +69,8 @@ extension RipTestSupport {
             appSettings: appSettings ?? makeTestAppSettings(),
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector,
-            logDirectoryOverride: environment.logDirectory
+            logDirectoryOverride: environment.logDirectory,
+            dateProvider: dateProvider
         ))
 
         viewModel.selectDVD(environment.dvd, outputURL: environment.outputURL)

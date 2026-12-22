@@ -52,31 +52,6 @@ struct RipViewModelFailureTests {
         #expect(!message.contains("Log saved"))
     }
 
-    /// Writing can fail partway through, such as on a full disk, and then work.
-    @Test func logWriterKeepsReportingItsFirstFailure() async throws {
-        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
-        defer { testEnvironment.cleanup() }
-        let log = RipSession(
-            input: testEnvironment.dvd,
-            outputURL: testEnvironment.outputURL,
-            arguments: [],
-            logDirectoryURL: testEnvironment.logDirectory,
-            executablePath: "",
-            libdvdcssPath: "",
-            presetURL: testEnvironment.configuration.presetURL
-        ).log
-        let writer = FileRipLogWriter()
-        #expect(await writer.start(log: log) == nil)
-        #expect(await writer.append("one") == nil)
-
-        try FileManager.default.removeItem(at: log.url)
-        #expect(await writer.append("two") != nil)
-
-        try "".write(to: log.url, atomically: true, encoding: .utf8)
-        #expect(await writer.append("three") != nil)
-        #expect(try String(contentsOf: log.url, encoding: .utf8) == "three")
-    }
-
     @Test func successfulExitWithoutOutputFileFailsRip() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
@@ -211,9 +186,7 @@ struct RipViewModelFailureTests {
         case .lockedOutputFolder:
             // In these tests the log's folder is in here too, and it can still be
             // missing when HandBrake exits.
-            await RipTestSupport.waitUntil {
-                viewModel.logFileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-            }
+            await RipTestSupport.waitUntil { viewModel.logFileURL != nil }
             try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: rootPath)
         case .missingWorkingFolder:
             try FileManager.default.moveItem(at: workingFolderURL, to: movedFolderURL)

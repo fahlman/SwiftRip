@@ -268,7 +268,7 @@ struct RipLifecycleState: Sendable {
 
     mutating func prepareRipSession(_ session: RipSession, statusMessage: String) {
         activeRip = session
-        logFileURL = session.log.url
+        logFileURL = session.logFileURL
         movieURL = session.movieURL
         phase = .preflighting(dvd: session.input, outputURL: session.outputURL, statusMessage: statusMessage)
     }
@@ -298,7 +298,7 @@ struct RipLifecycleState: Sendable {
         phase = .completed(
             dvd: activeRip.input,
             outputURL: activeRip.outputURL,
-            logFileURL: activeRip.log.url,
+            logFileURL: activeRip.logFileURL,
             statusMessage: statusMessage
         )
         self.activeRip = nil
@@ -309,7 +309,7 @@ struct RipLifecycleState: Sendable {
         phase = .failed(
             dvd: activeRip.input,
             outputURL: activeRip.outputURL,
-            logFileURL: activeRip.log.url,
+            logFileURL: activeRip.logFileURL,
             statusMessage: statusMessage
         )
         self.activeRip = nil
@@ -320,7 +320,7 @@ struct RipLifecycleState: Sendable {
         phase = .canceled(
             dvd: activeRip.input,
             outputURL: activeRip.outputURL,
-            logFileURL: activeRip.log.url,
+            logFileURL: activeRip.logFileURL,
             statusMessage: statusMessage
         )
         self.activeRip = nil
@@ -337,7 +337,7 @@ struct RipLifecycleState: Sendable {
         guard var session = activeRip else { return }
         update(&session)
         activeRip = session
-        logFileURL = session.log.url
+        logFileURL = session.logFileURL
         movieURL = session.movieURL
     }
 }

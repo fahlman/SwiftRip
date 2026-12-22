@@ -24,8 +24,7 @@ struct RipEngineTests {
         )
         let request = RipRequest(
             input: testEnvironment.dvd,
-            outputURL: testEnvironment.outputURL,
-            logDirectoryURL: testEnvironment.logDirectory
+            outputURL: testEnvironment.outputURL
         )
 
         var progressValues: [Double] = []
@@ -50,8 +49,7 @@ struct RipEngineTests {
         )
         let request = RipRequest(
             input: testEnvironment.dvd,
-            outputURL: testEnvironment.outputURL,
-            logDirectoryURL: testEnvironment.logDirectory
+            outputURL: testEnvironment.outputURL
         )
         let stopRequest = RipStopRequest()
         stopRequest.request()

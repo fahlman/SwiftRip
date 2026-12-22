@@ -8,14 +8,12 @@ import Foundation
 struct RipRequest: Sendable {
     let input: DVDVolume
     let outputURL: URL
-    let logDirectoryURL: URL
 }
 
 struct RipPlan: Sendable {
     let request: RipRequest
     /// Where HandBrake is told to write the movie.
     let movieURL: URL
-    let session: RipSession
     let arguments: [String]
 }
 
@@ -123,17 +121,7 @@ struct RipEngine: Sendable {
     private func makePlan(for request: RipRequest) -> RipPlan {
         let movieURL = RipWorkingFolder.movieURL(for: request.outputURL)
         let arguments = configuration.handBrakeArguments(input: request.input, outputURL: movieURL)
-        let session = RipSession(
-            input: request.input,
-            outputURL: request.outputURL,
-            arguments: arguments,
-            logDirectoryURL: request.logDirectoryURL,
-            executablePath: configuration.handBrakeCLIPath,
-            libdvdcssPath: configuration.libdvdcssPath,
-            presetURL: configuration.presetURL
-        )
-
-        return RipPlan(request: request, movieURL: movieURL, session: session, arguments: arguments)
+        return RipPlan(request: request, movieURL: movieURL, arguments: arguments)
     }
 
     /// Creating the folder is also what shows that the output folder can be written to.
