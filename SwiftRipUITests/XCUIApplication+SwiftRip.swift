@@ -18,4 +18,9 @@ extension XCUIApplication {
         app.launch()
         return app
     }
+
+    /// The element with this accessibility identifier.
+    func element(_ identifier: String) -> XCUIElement {
+        descendants(matching: .any)[identifier]
+    }
 }
