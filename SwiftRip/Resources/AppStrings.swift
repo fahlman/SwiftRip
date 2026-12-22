@@ -214,8 +214,11 @@ enum AppStrings {
         String(localized: "Command: \(executablePath) \(arguments)")
     }
 
+    /// Logs keep one number format, whatever the Mac's region.
+    private nonisolated static let logLocale = Locale(identifier: "en_US_POSIX")
+
     nonisolated static func ripLogExitCode(_ exitCode: Int32) -> String {
-        String(localized: "Exit code: \(exitCode, specifier: "%d")")
+        String(localized: "Exit code: \(exitCode, specifier: "%d")", locale: logLocale)
     }
 
     nonisolated static func ripLogOutcome(_ outcome: String) -> String {
@@ -231,8 +234,7 @@ enum AppStrings {
     }
 
     nonisolated static func ripLogElapsedSeconds(_ seconds: Double) -> String {
-        // Logs keep one number format, whatever the Mac's region.
-        String(localized: "\(seconds, specifier: "%.2f") seconds", locale: Locale(identifier: "en_US_POSIX"))
+        String(localized: "\(seconds, specifier: "%.2f") seconds", locale: logLocale)
     }
 
     nonisolated static func ripLogSelectedDVD(_ dvdName: String) -> String {
