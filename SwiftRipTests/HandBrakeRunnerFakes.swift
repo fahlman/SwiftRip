@@ -72,6 +72,31 @@ extension RipTestSupport {
         }
     }
 
+    /// Prints what a test tells it to, and exits when it's told to.
+    final class ScriptedHandBrakeRunner: HandBrakeRunning {
+        private let script = AsyncStream<HandBrakeEvent>.makeStream()
+
+        func print(_ text: String) {
+            script.continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: text)))
+        }
+
+        func exit(code: Int32) {
+            script.continuation.yield(.ended(.exited(code: code)))
+            script.continuation.finish()
+        }
+
+        func events(
+            executablePath: String,
+            arguments: [String],
+            stopRequest: RipStopRequest
+        ) -> AsyncStream<HandBrakeEvent> {
+            if let outputURL = RipTestSupport.outputURL(from: arguments) {
+                try? "output".write(to: outputURL, atomically: true, encoding: .utf8)
+            }
+            return script.stream
+        }
+    }
+
     @MainActor
     final class RecordingHandBrakeRunner: HandBrakeRunning {
         private(set) var runCount = 0

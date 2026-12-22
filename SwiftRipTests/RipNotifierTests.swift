@@ -40,14 +40,32 @@ struct RipNotifierTests {
         #expect(content.sound == .default)
     }
 
+    /// The sound, the notification and the Finder window can all be off.
+    @Test func voiceOverIsToldOnlyThatARipFinished() {
+        var announcements: [String] = []
+        let notifier = SystemRipNotifier(
+            deliver: { _ in Issue.record("Notifications are off") },
+            announce: { announcements.append($0) }
+        )
+
+        notifier.notifyRipFailed(message: "Failed", isNotificationEnabled: false, logError: { _ in })
+        #expect(announcements.isEmpty)
+
+        notifier.notifyRipCompleted(outputURL: outputURL, sound: .none, isNotificationEnabled: false, logError: { _ in })
+        #expect(announcements == [AppStrings.ripCompleteNotificationTitle])
+    }
+
     private func deliveredContent(
         after notify: (SystemRipNotifier) -> Void
     ) async throws -> UNNotificationContent {
         let (notifications, continuation) = AsyncStream.makeStream(of: RipNotification.self)
-        notify(SystemRipNotifier { notification in
-            continuation.yield(notification)
-            continuation.finish()
-        })
+        notify(SystemRipNotifier(
+            deliver: { notification in
+                continuation.yield(notification)
+                continuation.finish()
+            },
+            announce: { _ in }
+        ))
 
         for await notification in notifications {
             return notification.content
