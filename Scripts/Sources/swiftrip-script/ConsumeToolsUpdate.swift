@@ -108,7 +108,7 @@ struct ConsumeToolsUpdate {
 
         var projectText = try repository.projectFile.readText()
         let release = try ReleaseVersion(after: projectText, requested: options.releaseVersion, next: \.nextToolsRelease)
-        try repository.requireUnusedTag(release)
+        let checkout = try ReleaseCheckout(repository, release: release, branch: targetBranch)
         projectText = try ProjectFile.settingVersions(marketing: release.version, project: release.build, in: projectText)
 
         try manifest.write(to: repository.toolsManifest)
@@ -116,21 +116,16 @@ struct ConsumeToolsUpdate {
         try repository.sourceOffer.writeText(offer)
         try repository.projectFile.writeText(projectText)
 
-        let notes = repository.releaseNotesDirectory.appending(path: "\(release.tag).md")
-        try FileManager.default.createDirectory(at: repository.releaseNotesDirectory, withIntermediateDirectories: true)
-        try notes.writeText(ReleaseNotes.toolsUpdate(appVersion: release.version, update))
+        try checkout.writeReleaseNotes(ReleaseNotes.toolsUpdate(appVersion: release.version, update))
 
         say("Validating SwiftRip update before committing...")
         try RepositoryValidation.run(repository)
 
-        try repository.commitAndTag(
-            release,
-            files: [repository.toolsManifest, repository.projectFile, repository.thirdPartyNotices, repository.sourceOffer, notes],
+        try checkout.release(
+            files: [repository.toolsManifest, repository.projectFile, repository.thirdPartyNotices, repository.sourceOffer],
             message: "Update bundled tools to HandBrake \(update.handBrakeVersion) and libdvdcss \(update.libdvdcssVersion)",
-            author: "SwiftRip release automation",
-            branch: targetBranch
+            author: "SwiftRip release automation"
         )
-        say("SwiftRip update committed and release tag pushed: \(release.tag)")
     }
 
     private func packageVersion(in manifest: Data, name: String) throws -> String {
