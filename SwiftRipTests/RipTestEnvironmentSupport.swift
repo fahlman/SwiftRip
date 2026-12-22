@@ -132,6 +132,31 @@ extension RipTestSupport {
         }
     }
 
+    /// Takes until it's told to finish to say whether anything on one drive exists.
+    nonisolated final class SlowDriveFileManager: FileManager, @unchecked Sendable {
+        private let slowDrive: URL
+        private let isWaiting = Mutex(false)
+        private let gate = DispatchSemaphore(value: 0)
+
+        var isWaitingForDrive: Bool { isWaiting.withLock { $0 } }
+
+        init(slowDrive: URL) {
+            self.slowDrive = slowDrive
+        }
+
+        func finishWaitingForDrive() {
+            gate.signal()
+        }
+
+        override func fileExists(atPath path: String, isDirectory: UnsafeMutablePointer<ObjCBool>?) -> Bool {
+            if path.hasPrefix(slowDrive.path) {
+                isWaiting.withLock { $0 = true }
+                gate.wait()
+            }
+            return super.fileExists(atPath: path, isDirectory: isDirectory)
+        }
+    }
+
     /// Counts the calls a rip makes, and those that hold up the main thread.
     nonisolated final class MainThreadWatchingFileManager: FileManager, @unchecked Sendable {
         private let counts = Mutex((all: 0, onMainThread: 0))

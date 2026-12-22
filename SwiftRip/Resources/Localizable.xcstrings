@@ -7449,6 +7449,82 @@
         }
       }
     },
+    "The DVD is no longer available. Insert it and choose it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The DVD is no longer available. Insert it and choose it again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El DVD ya no está disponible. Insértalo y elígelo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le DVD n’est plus disponible. Insérez-le, puis choisissez-le à nouveau."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die DVD ist nicht mehr verfügbar. Lege sie ein und wähle sie erneut aus."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDが見つからなくなりました。DVDを挿入して、もう一度選択してください。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il DVD non è più disponibile. Inseriscilo e sceglilo di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O DVD não está mais disponível. Insira-o e escolha-o novamente."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De dvd is niet meer beschikbaar. Plaats de dvd en kies deze opnieuw."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD 已不可用。请插入 DVD，然后重新选择。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD를 더 이상 사용할 수 없습니다. DVD를 넣고 다시 선택하세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD больше недоступен. Вставьте его и выберите ещё раз."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD 已無法使用。請放入 DVD，然後重新選擇。"
+          }
+        }
+      }
+    },
     "The output folder does not exist.": {
       "localizations": {
         "en": {

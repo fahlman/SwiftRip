@@ -36,6 +36,7 @@ enum AppStrings {
     nonisolated static let chooseOutputFolderPrompt = localized("Choose Output Folder")
     nonisolated static let outputFolderPermissionMessage = localized("SwiftRip needs permission to save ripped movies outside its app container. Choose Movies or another output folder.")
     nonisolated static let outputFolderPermissionFailedTitle = localized("Could Not Use Output Folder")
+    nonisolated static let dvdNoLongerAvailable = localized("The DVD is no longer available. Insert it and choose it again.")
     nonisolated static let outputDirectoryMissing = localized("The output folder does not exist.")
     nonisolated static let outputDirectoryNotFolder = localized("The output location is not a folder.")
     nonisolated static let firstRunOutputFolderMessage = localized("Choose where SwiftRip should save ripped movies. You can change this later in Settings.")

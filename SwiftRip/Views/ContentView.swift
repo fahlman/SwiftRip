@@ -66,6 +66,10 @@ struct ContentView: View {
                 await presentFirstRunPromptsIfNeeded()
             }
         }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { notification in
+            guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
+            viewModel.volumeDidUnmount(at: volumeURL)
+        }
         .onChange(of: viewModel.isEncoding) { _, isEncoding in
             if !isEncoding {
                 alerts.interruptionCoordinator.clearPendingRequest()
@@ -209,7 +213,8 @@ struct ContentView: View {
     }
 
     private func chooseDVD(at url: URL) {
-        if !viewModel.chooseDVD(at: url) {
+        Task {
+            guard await viewModel.chooseDVD(at: url) == .notADVD else { return }
             alerts.current = .warning(
                 title: AppStrings.invalidDVDSelectionTitle,
                 message: AppStrings.chooseVideoTSFolder(directoryName: DVDVolume.videoTSDirectoryName)

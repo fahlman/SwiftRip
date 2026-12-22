@@ -62,9 +62,9 @@ struct RipViewModelCancellationTests {
         }
 
         await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
-        let didChooseDVD = viewModel.chooseDVD(at: otherDVDURL)
+        let selection = await viewModel.chooseDVD(at: otherDVDURL)
 
-        #expect(!didChooseDVD)
+        #expect(selection == .ignored)
         #expect(!viewModel.commandAvailability.canChooseDVD)
         #expect(viewModel.selectedDVD == originalDVD)
 
@@ -164,7 +164,7 @@ struct RipViewModelCancellationTests {
             appSettings: testEnvironment.appSettings,
             logDirectoryURL: testEnvironment.logDirectory
         )
-        #expect(viewModel.chooseDVD(at: testEnvironment.dvd.url))
+        #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .selected)
         let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
@@ -394,6 +394,7 @@ struct RipViewModelCancellationTests {
         await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
 
         viewModel.selectDVD(DVDVolume(id: "/other", name: "Other", path: "/other"))
+        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
         #expect(viewModel.selectedDVD == testEnvironment.dvd)
         #expect(viewModel.isEncoding)
 

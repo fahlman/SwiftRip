@@ -21,6 +21,13 @@ enum RipStartResult: Equatable {
     case notEjected(message: String)
 }
 
+enum DVDSelectionResult: Equatable {
+    case selected
+    case notADVD
+    /// The disc is in use, or another one was chosen in the meantime.
+    case ignored
+}
+
 /// Runs rips and holds what the main window shows. The window reads `state`'s
 /// properties from here directly.
 @MainActor
@@ -39,6 +46,8 @@ final class RipViewModel {
     private var activeStopRequest: RipStopRequest?
     @ObservationIgnored
     private var isClosingOrQuitting = false
+    @ObservationIgnored
+    private var dvdSelectionCount = 0
     @ObservationIgnored
     private var selectedDVDInputAccess: (any SecurityScopedResourceAccess)?
     @ObservationIgnored
@@ -76,21 +85,39 @@ final class RipViewModel {
         environment.appSettings.hasAcknowledgedCurrentUsageNotice
     }
 
-    @discardableResult
-    func chooseDVD(at url: URL) -> Bool {
-        guard !state.isUsingDVD else { return false }
+    /// The last disc stays selected until this one has been looked at, which can take
+    /// a while. If the user goes on without it, this one is dropped.
+    func chooseDVD(at url: URL) async -> DVDSelectionResult {
+        guard !state.isUsingDVD else { return .ignored }
 
+        dvdSelectionCount += 1
+        let selection = dvdSelectionCount
         let access = environment.dvdInputAccessProvider.startAccessing(url)
+        let dvd = DVDVolume(url: url)
+        let isAvailable = await ripEngine.isAvailable(dvd)
 
-        guard isValidDVD(at: url) else {
+        guard selection == dvdSelectionCount, !state.isUsingDVD else {
+            access.stopAccessing()
+            return .ignored
+        }
+        guard isAvailable else {
             access.stopAccessing()
             clearDVDSelection()
-            return false
+            return .notADVD
         }
 
         replaceDVDInputAccess(with: access)
-        selectDVD(DVDVolume(url: url))
-        return true
+        selectDVD(dvd)
+        return .selected
+    }
+
+    /// A disc that was ejected in Finder or unplugged can't be ripped. During a rip,
+    /// HandBrake finds out by itself, and how it ends says what became of the movie.
+    func volumeDidUnmount(at volumeURL: URL) {
+        guard !state.isUsingDVD, state.selectedDVD?.isOnVolume(at: volumeURL) == true else { return }
+
+        clearDVDInputAccess()
+        state.removeDVD()
     }
 
     func findOutputDirectory() async {
@@ -379,13 +406,6 @@ final class RipViewModel {
         { [activeLog] message in
             await activeLog?.appendParagraph(message)
         }
-    }
-
-    private func isValidDVD(at url: URL) -> Bool {
-        let videoTSURL = url.appendingPathComponent(DVDVolume.videoTSDirectoryName, isDirectory: true)
-        var isDirectory: ObjCBool = false
-
-        return environment.fileManager.fileExists(atPath: videoTSURL.path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
     private func finishCanceledRip(exitCode: Int32?, cleanup: RipCleanup) async {

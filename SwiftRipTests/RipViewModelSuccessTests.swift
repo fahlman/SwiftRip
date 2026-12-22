@@ -64,7 +64,7 @@ struct RipViewModelSuccessTests {
             logDirectoryURL: testEnvironment.logDirectory
         )
 
-        #expect(viewModel.chooseDVD(at: URL(fileURLWithPath: testEnvironment.dvd.path, isDirectory: true)))
+        #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .selected)
         await viewModel.startRip { _ in }
 
         #expect(inputAccessProvider.accesses.first?.stopCount == 1)
@@ -192,7 +192,8 @@ struct RipViewModelSuccessTests {
         #expect(!viewModel.commandAvailability.canChooseDVD)
         #expect(!viewModel.commandAvailability.canRip)
         #expect(!viewModel.commandAvailability.canEject)
-        #expect(!viewModel.chooseDVD(at: testEnvironment.dvd.url))
+        #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .ignored)
+        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
         #expect(await viewModel.startRip { _ in } == .ignored)
         await viewModel.ejectCompletedDVD()
         #expect(ejector.ejectCount == 1)

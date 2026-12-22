@@ -105,6 +105,13 @@ struct RipLifecycleState: Sendable {
         phase = .ready
     }
 
+    /// The disc is gone, but the last rip's movie and log can still be shown.
+    mutating func removeDVD() {
+        guard !isUsingDVD else { return }
+        selectedDVD = nil
+        phase = .idle
+    }
+
     mutating func clearDVDSelection() {
         self = RipLifecycleState()
     }

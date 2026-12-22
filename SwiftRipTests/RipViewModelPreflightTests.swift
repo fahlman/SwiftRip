@@ -95,6 +95,26 @@ struct RipViewModelPreflightTests {
         #expect(!viewModel.isEncoding)
     }
 
+    /// It can go before macOS says so, or during the last rip. That rip's log is
+    /// still there to look at once the disc is out.
+    @Test func aMissingDiscStopsTheRip() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        try FileManager.default.removeItem(at: testEnvironment.dvd.url)
+
+        let runner = RipTestSupport.RecordingHandBrakeRunner()
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        await viewModel.startRip { _ in }
+
+        #expect(runner.runCount == 0)
+        #expect(viewModel.failureMessage?.hasPrefix(AppStrings.dvdNoLongerAvailable) == true)
+        #expect(testEnvironment.outputPaths.isEmpty)
+
+        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
+        #expect(!viewModel.hasSelectedDVD)
+        #expect(viewModel.commandAvailability.canRevealLog)
+    }
+
     @Test func unwritableOutputDirectoryStopsTheRip() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }

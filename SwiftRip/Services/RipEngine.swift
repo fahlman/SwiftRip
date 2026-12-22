@@ -40,8 +40,8 @@ private nonisolated struct RipPreflightFailure: Error {
     let message: String
 }
 
-/// Does a rip's file work. The output folder can be on a network or sleeping drive,
-/// where that takes seconds, so none of it runs on the main actor.
+/// Does a rip's file work. The disc and the output folder can be on a network or
+/// sleeping drive, where that takes seconds, so none of it runs on the main actor.
 nonisolated struct RipEngine: Sendable {
     private static let unknownExitCode: Int32 = -1
 
@@ -50,6 +50,11 @@ nonisolated struct RipEngine: Sendable {
     /// thread unless they have a delegate, and SwiftRip never sets one.
     nonisolated(unsafe) let fileManager: FileManager
     let handBrakeRunner: HandBrakeRunning
+
+    @concurrent
+    func isAvailable(_ dvd: DVDVolume) async -> Bool {
+        dvd.isAvailable(using: fileManager)
+    }
 
     @concurrent
     func makePlan(for input: DVDVolume, outputURL requestedURL: URL) async -> RipPlan {
@@ -121,7 +126,7 @@ nonisolated struct RipEngine: Sendable {
     /// Creating the folder is also what shows that the output folder can be written to.
     private func makeWorkingFolder(for plan: RipPlan) -> Result<RipWorkingFolder, RipPreflightFailure> {
         if let message = RipPreflightCheck(configuration: configuration, fileManager: fileManager)
-            .failureMessage(outputURL: plan.outputURL) {
+            .failureMessage(input: plan.input, outputURL: plan.outputURL) {
             return .failure(RipPreflightFailure(message: message))
         }
 
