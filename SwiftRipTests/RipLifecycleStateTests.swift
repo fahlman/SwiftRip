@@ -133,6 +133,50 @@ struct RipLifecycleStateTests {
         #expect(state.ejectFailureMessage == nil)
     }
 
+    /// What went wrong stays readable, or its alert would never be shown.
+    @Test func aDiscThatGoesAwayInUseIsLetGoWhenThatEnds() {
+        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
+        var state = RipLifecycleState()
+        state.selectDVD(dvd)
+        let stateBefore = state
+        state.beginPreflight()
+        state.removeDVD()
+        #expect(state.hasSelectedDVD)
+
+        var notStarted = state
+        notStarted.undoPreflight(restoring: stateBefore)
+        #expect(!notStarted.hasSelectedDVD)
+        #expect(notStarted.spokenStatus == "No DVD selected")
+
+        var failed = state
+        failed.markFailed(message: "Failed")
+        #expect(!failed.hasSelectedDVD)
+        #expect(failed.failureMessage == "Failed")
+        #expect(!failed.commandAvailability.canRip)
+        // The next disc has nothing to do with it.
+        failed.selectDVD(dvd)
+        failed.beginPreflight()
+        failed.markCanceled()
+        #expect(failed.commandAvailability.canRip)
+
+        state.markCompleted(hasMissingParts: false)
+        #expect(!state.commandAvailability.canEject)
+    }
+
+    @Test func aDiscThatGoesAwayWhileItIsEjectedCannotBeEjectedAgain() {
+        var state = RipLifecycleState()
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        state.beginPreflight()
+        state.markCompleted(hasMissingParts: false)
+        state.beginEjecting()
+        state.removeDVD()
+        state.markEjectFailed(message: "The drive did not answer.")
+
+        #expect(state.ejectFailureMessage == "The drive did not answer.")
+        #expect(!state.commandAvailability.canEject)
+        #expect(state.commandAvailability.canChooseDVD)
+    }
+
     @Test func missingPartsAreForgottenWithTheMovieTheyAreMissingFrom() {
         let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
         var state = RipLifecycleState()

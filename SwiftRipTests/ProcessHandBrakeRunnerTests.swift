@@ -72,6 +72,18 @@ struct ProcessHandBrakeRunnerTests {
         #expect(outcome == .stopped(exitCode: SIGTERM))
     }
 
+    /// A signal's number could pass for an exit code: 5 is a crash, but also how
+    /// HandBrake says it can't read the disc. This signal leaves no crash report.
+    @Test func aSignalIsNotTakenForAnExitCode() async {
+        let (outcome, _) = await collect(
+            ProcessHandBrakeRunner(),
+            executablePath: "/bin/sh",
+            arguments: ["-c", "kill -KILL $$"]
+        )
+
+        #expect(outcome == .exited(code: 128 + SIGKILL))
+    }
+
     /// More processes than the Mac has cores, all silent after their first line.
     /// None may hold up reading from the others.
     @Test func silentProcessesDoNotDelayEachOthersOutput() async {

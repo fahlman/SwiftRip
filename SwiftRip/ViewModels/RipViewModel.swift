@@ -88,7 +88,8 @@ final class RipViewModel {
     }
 
     /// The last disc stays selected until this one has been looked at, which can take
-    /// a while. If the user goes on without it, this one is dropped.
+    /// a while. If the user goes on without it, by choosing another or using the last
+    /// one, this one is dropped.
     func chooseDVD(at url: URL) async -> DVDSelectionResult {
         guard !state.isUsingDVD else { return .ignored }
 
@@ -114,12 +115,12 @@ final class RipViewModel {
     }
 
     /// A disc that was ejected in Finder or unplugged can't be ripped. During a rip,
-    /// HandBrake finds out by itself, and how it ends says what became of the movie.
+    /// HandBrake finds out by itself, so the disc is let go once it has ended.
     func volumeDidUnmount(at volumeURL: URL) {
-        guard !state.isUsingDVD, state.selectedDVD?.isOnVolume(at: volumeURL) == true else { return }
+        guard state.selectedDVD?.isOnVolume(at: volumeURL) == true else { return }
 
-        clearDVDInputAccess()
         state.removeDVD()
+        clearAccessToRemovedDVD()
     }
 
     func findOutputDirectory() async {
@@ -146,6 +147,7 @@ final class RipViewModel {
     func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async -> RipStartResult {
         guard !state.isUsingDVD, ripTask == nil else { return .ignored }
 
+        dvdSelectionCount += 1
         let stopRequest = RipStopRequest()
         let task = Task { [weak self] in
             guard let self else { return RipStartResult.ended }
@@ -160,6 +162,7 @@ final class RipViewModel {
         ripTask = nil
         activeStopRequest = nil
         isClosingOrQuitting = false
+        clearAccessToRemovedDVD()
         return isAnyoneLeftToTell ? result : .ended
     }
 
@@ -187,11 +190,13 @@ final class RipViewModel {
     func ejectCompletedDVD() async {
         guard state.canEjectCompletedDVD, let selectedDVD = state.selectedDVD else { return }
 
+        dvdSelectionCount += 1
         state.beginEjecting()
         do {
             try await environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
         } catch {
             state.markEjectFailed(message: error.localizedDescription)
+            clearAccessToRemovedDVD()
             return
         }
 
@@ -201,6 +206,12 @@ final class RipViewModel {
     private func clearDVDSelection() {
         clearDVDInputAccess()
         state.clearDVDSelection()
+    }
+
+    /// A disc that goes away while it's in use is only let go as that ends.
+    private func clearAccessToRemovedDVD() {
+        guard !state.hasSelectedDVD else { return }
+        clearDVDInputAccess()
     }
 
     private func replaceDVDInputAccess(with access: any SecurityScopedResourceAccess) {
@@ -226,7 +237,7 @@ final class RipViewModel {
         // Only a folder that actually opened will do. The one shown, or Movies,
         // could be somewhere the user didn't choose.
         guard let directoryAccess = await environment.appSettings.startAccessingOutputDirectory() else {
-            state = stateBefore
+            state.undoPreflight(restoring: stateBefore)
             return stopRequest.isRequested ? .ended : .needsOutputDirectory
         }
         defer {
@@ -371,7 +382,9 @@ final class RipViewModel {
         )
         await activeLog?.appendLine(AppStrings.ripLogCompletedOutputProtected(movieURL.path))
         notifyRipCompleted(outputURL: movieURL, hasMissingParts: hasMissingParts)
-        await activeLog?.appendOutcome(AppStrings.ripLogOutcomeCompleted)
+        await activeLog?.appendOutcome(
+            hasMissingParts ? AppStrings.missingPartsTitle : AppStrings.ripLogOutcomeCompleted
+        )
         await activeLog?.appendExitCode(exitCode)
 
         state.markCompleted(hasMissingParts: hasMissingParts)
