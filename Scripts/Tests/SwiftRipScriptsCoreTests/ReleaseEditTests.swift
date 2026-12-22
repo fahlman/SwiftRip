@@ -459,7 +459,8 @@ struct AppcastFeedTests {
     @Test func everyFeedIsReplacedOnceTheReleaseIsOut() throws {
         try publishPages(["appcast.xml": "old", "index.html": "kept"])
         try AppcastFeeds.publish(appcast, message: "Publish", to: remote.url.path) {
-            #expect(try published("appcast.xml") == "old")
+            let feed = try published("appcast.xml")
+            #expect(feed == "old")
         }
         for name in AppcastFeeds.fileNames {
             #expect(try published(name) == "new")
