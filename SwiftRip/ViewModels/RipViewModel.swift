@@ -187,7 +187,12 @@ final class RipViewModel {
     ) async -> RipStartResult {
         guard let selectedDVD = state.selectedDVD else { return .ignored }
 
-        // Opening the folder can take a while, so the rip is under way from here.
+        // Opening the folder can take a while, so the rip is under way from here. It uses
+        // the settings as they are now. Changes made meanwhile are for the next one.
+        let outputName = outputFilenameFormatter.outputName(
+            for: selectedDVD.name,
+            format: environment.appSettings.outputFilenameFormat
+        )
         let stateBefore = state
         state.beginPreflight()
 
@@ -202,10 +207,6 @@ final class RipViewModel {
             activeLog = nil
         }
 
-        let outputName = outputFilenameFormatter.outputName(
-            for: selectedDVD.name,
-            format: environment.appSettings.outputFilenameFormat
-        )
         let plan = await ripEngine.makePlan(
             for: selectedDVD,
             outputURL: directoryAccess.url.appendingPathComponent(outputName)
