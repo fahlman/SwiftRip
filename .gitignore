@@ -15,3 +15,6 @@ dist/
 
 # Local Xcode build output (-derivedDataPath .build/DerivedData)
 .build/
+
+# One person's Xcode window and scheme settings
+xcuserdata/

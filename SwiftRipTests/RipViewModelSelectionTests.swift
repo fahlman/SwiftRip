@@ -10,34 +10,23 @@ import Testing
 @MainActor
 struct RipViewModelSelectionTests {
 
-    @Test func suggestedOutputNameUsesSelectedDVDName() {
-        let viewModel = RipTestSupport.makeViewModel()
+    @Test(arguments: zip([OutputFilenameFormat.titleCase, .originalName], ["My Movie.m4v", "MY_MOVIE.m4v"]))
+    func theFormatInSettingsNamesTheOutput(_ format: OutputFilenameFormat, _ expectedName: String) throws {
+        // Empty, so no other movie has the name already.
+        let folderURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folderURL)
+        }
+
+        let appSettings = RipTestSupport.makeTestAppSettings(bookmarks: RipTestSupport.PathBookmarks())
+        try appSettings.setOutputDirectory(folderURL)
+        appSettings.outputFilenameFormat = format
+        let viewModel = RipTestSupport.makeViewModel(appSettings: appSettings)
         viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
 
-        #expect(viewModel.suggestedOutputName == "My Movie.m4v")
-    }
-
-    @Test func suggestedOutputNameCanUseOriginalDVDName() {
-        let appSettings = RipTestSupport.makeTestAppSettings()
-        appSettings.outputFilenameFormat = .originalName
-        let viewModel = RipTestSupport.makeViewModel(
-            appSettings: appSettings
-        )
-        viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
-
-        #expect(viewModel.suggestedOutputName == "MY_MOVIE.m4v")
-    }
-
-    @Test func suggestedOutputNameCanIncludeDate() {
-        let appSettings = RipTestSupport.makeTestAppSettings()
-        appSettings.outputFilenameFormat = .datedTitleCase
-        let viewModel = RipTestSupport.makeViewModel(
-            appSettings: appSettings
-        )
-        viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
-
-        #expect(viewModel.suggestedOutputName.hasPrefix("My Movie - "))
-        #expect(viewModel.suggestedOutputName.hasSuffix(".m4v"))
+        #expect(viewModel.outputURL?.path == folderURL.appendingPathComponent(expectedName).path)
     }
 
     @Test func setOutputURLNormalizesExtensionToM4V() {
@@ -96,7 +85,8 @@ struct RipViewModelSelectionTests {
         let moviesURL = AppSettings.defaultMoviesDirectory(using: .default)
 
         #expect(viewModel.selectedDVD?.name == "MY_MOVIE")
-        #expect(viewModel.outputURL == moviesURL.appendingPathComponent("My Movie.m4v"))
+        // Not the name: it depends on what the real Movies folder already has.
+        #expect(viewModel.outputURL?.deletingLastPathComponent().path == moviesURL.path)
         #expect(viewModel.commandAvailability.canRip)
         #expect(viewModel.needsOutputDirectoryPermission)
     }
@@ -164,51 +154,6 @@ struct RipViewModelSelectionTests {
         #expect(inputAccessProvider.accesses[0].stopCount == 1)
         #expect(inputAccessProvider.accesses[1].stopCount == 0)
         #expect(viewModel.selectedDVD?.name == "SECOND")
-    }
-
-    @Test func refreshDVDsFindsMountedDVDsWithoutSelectingThem() {
-        let firstDVD = DVDVolume(id: "/Volumes/FIRST", name: "FIRST", path: "/Volumes/FIRST")
-        let viewModel = RipTestSupport.makeViewModel(
-            volumeFinder: RipTestSupport.StubDVDVolumeFinder(volumes: [firstDVD])
-        )
-
-        viewModel.refreshDVDs()
-
-        #expect(viewModel.dvdVolumes == [firstDVD])
-        #expect(viewModel.selectedDVD == nil)
-        #expect(viewModel.dvdDisplayName == AppStrings.noValidDVDTitle)
-        #expect(!viewModel.commandAvailability.canRip)
-        #expect(viewModel.primaryAction == .chooseDVD)
-    }
-
-    @Test func refreshDVDsPreservesSelectedDVDWhenStillMounted() throws {
-        let selectedDVD = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
-        let viewModel = RipTestSupport.makeViewModel(
-            volumeFinder: RipTestSupport.StubDVDVolumeFinder(volumes: [selectedDVD])
-        )
-        viewModel.selectDVD(selectedDVD, outputURL: URL(fileURLWithPath: "/tmp/Custom.m4v"))
-
-        viewModel.refreshDVDs()
-
-        #expect(viewModel.selectedDVD == selectedDVD)
-        #expect(viewModel.outputURL?.path == "/tmp/Custom.m4v")
-    }
-
-    @Test func refreshDVDsClearsStaleSelectionWithoutAuthorizingDetectedDVD() {
-        let firstDVD = DVDVolume(id: "/Volumes/FIRST", name: "FIRST", path: "/Volumes/FIRST")
-        let staleDVD = DVDVolume(id: "/Volumes/STALE", name: "STALE", path: "/Volumes/STALE")
-        let viewModel = RipTestSupport.makeViewModel(
-            volumeFinder: RipTestSupport.StubDVDVolumeFinder(volumes: [firstDVD])
-        )
-        viewModel.selectDVD(staleDVD)
-
-        viewModel.refreshDVDs()
-
-        #expect(viewModel.dvdVolumes == [firstDVD])
-        #expect(viewModel.selectedDVD == nil)
-        #expect(viewModel.outputURL == nil)
-        #expect(viewModel.dvdDisplayName == AppStrings.noValidDVDTitle)
-        #expect(!viewModel.commandAvailability.canRip)
     }
 
     @Test func defaultLogDirectoryUsesUserLibraryLogs() {

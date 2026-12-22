@@ -384,8 +384,8 @@ struct RipViewModelCancellationTests {
         #expect(!logText.contains("Deleted incomplete output file"))
     }
 
-    /// The disc isn't among the mounted ones, as when it's pulled out mid-rip. The
-    /// rip still has to finish and say what became of its file.
+    /// Another disc can't take the place of the one being ripped. The rip still has
+    /// to finish and say what became of its file.
     @Test func changesToDiscsDuringARipDoNotDropIt() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
@@ -397,7 +397,6 @@ struct RipViewModelCancellationTests {
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
 
-        viewModel.refreshDVDs()
         viewModel.selectDVD(DVDVolume(id: "/other", name: "Other", path: "/other"))
         #expect(viewModel.selectedDVD == testEnvironment.dvd)
         #expect(viewModel.isEncoding)

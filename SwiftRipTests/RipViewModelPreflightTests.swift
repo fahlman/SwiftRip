@@ -28,7 +28,6 @@ struct RipViewModelPreflightTests {
             ),
             fileManager: .default,
             handBrakeRunner: ProcessHandBrakeRunner(),
-            volumeFinder: FileSystemDVDVolumeFinder(),
             logDirectoryOverride: logDirectory
         )
         viewModel.selectDVD(
