@@ -8,47 +8,39 @@ public struct UpdateCheckout {
     private let repository: Repository
     private let branch: String
     private let remote: String
-    private let isDryRun: Bool
 
     /// Checks that nothing else can go out with the update: the checkout is clean and has
     /// no commits the published `main` doesn't. Nil if the update was proposed before.
-    /// `name` tells it from other updates, as in `sparkle-2.9.1`.
-    ///
-    /// A dry run pushes nothing, so it can start from any commit.
+    /// `name` tells it from other updates, as in `tools-1.2`.
     public init?(
         _ repository: Repository,
         name: String,
         remote: String = ReleaseRepository.remote,
-        isDryRun: Bool = false,
         hasPullRequest: (_ branch: String) throws -> Bool = { try PullRequest.exists(for: $0) }
     ) throws {
         let branch = "automation/\(name)"
         let commit = try repository.cleanCommit()
-        if !isDryRun {
-            let published = try Repository.commit(of: "refs/heads/main", at: remote, in: repository.root)
-            if published != commit {
-                throw ScriptFailure("ERROR: An update has to start from main as published: \(published ?? "missing"). \(commit) is checked out.")
-            }
-            if try Repository.commit(of: "refs/heads/\(branch)", at: remote, in: repository.root) != nil {
-                // Fails every time, or one failed attempt would look like an update that's waiting.
-                guard try hasPullRequest(branch) else {
-                    throw ScriptFailure("ERROR: This update is on the branch \(branch), but it has no pull request. Open one by hand, or delete that branch to propose the update again.")
-                }
-                say("This update is already on the branch \(branch). To propose it again, delete that branch first.")
-                return nil
-            }
-            // From the start, so a failed update isn't left on `main` here.
-            try repository.git(["switch", "--quiet", "--create", branch])
+        let published = try Repository.commit(of: "refs/heads/main", at: remote, in: repository.root)
+        if published != commit {
+            throw ScriptFailure("ERROR: An update has to start from main as published: \(published ?? "missing"). \(commit) is checked out.")
         }
+        if try Repository.commit(of: "refs/heads/\(branch)", at: remote, in: repository.root) != nil {
+            // Fails every time, or one failed attempt would look like an update that's waiting.
+            guard try hasPullRequest(branch) else {
+                throw ScriptFailure("ERROR: This update is on the branch \(branch), but it has no pull request. Open one by hand, or delete that branch to propose the update again.")
+            }
+            say("This update is already on the branch \(branch). To propose it again, delete that branch first.")
+            return nil
+        }
+        // From the start, so a failed update isn't left on `main` here.
+        try repository.git(["switch", "--quiet", "--create", branch])
 
         self.repository = repository
         self.branch = branch
         self.remote = remote
-        self.isDryRun = isDryRun
     }
 
     /// Commits an update's files, pushes them to its branch and opens its pull request.
-    /// A dry run does none of it.
     public func propose(
         files: [URL],
         title: String,
@@ -56,11 +48,6 @@ public struct UpdateCheckout {
         author: String,
         openPullRequest: (PullRequest) throws -> Void = { try $0.open() }
     ) throws {
-        if isDryRun {
-            say("Dry run complete; nothing was committed or pushed.")
-            return
-        }
-
         // Named for this command only, so the checkout's own settings stay.
         let identity = [
             "-c", "user.name=\(author)",

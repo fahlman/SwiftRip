@@ -2,21 +2,7 @@ import Foundation
 import Testing
 @testable import SwiftRipScriptsCore
 
-struct VersionTests {
-    @Test func comparesNumericallyWithMissingPartsAsZero() throws {
-        let v = { (text: String) in try #require(DottedVersion(text)) }
-        #expect(try v("2.11.0") > v("2.9.9"))
-        #expect(try v("2.10") == v("2.10.0"))
-        #expect(try !(v("2.11.0") > v("2.11.0")))
-    }
-
-    @Test func rejectsNonNumericVersions() {
-        #expect(DottedVersion("v2.11.0") == nil)
-        #expect(DottedVersion("2..1") == nil)
-        #expect(DottedVersion("") == nil)
-        #expect(DottedVersion("2.11.0-beta") == nil)
-    }
-
+struct CommitSHATests {
     @Test func recognizesFullCommitSHAs() {
         #expect(isFullCommitSHA("bef2743ccad93e1c04e70c44cd80252d90d2637f"))
         #expect(isFullCommitSHA("BEF2743CCAD93E1C04E70C44CD80252D90D2637F"))
@@ -31,25 +17,13 @@ struct ProjectFileTests {
     \t\t\t\tMARKETING_VERSION = 1.7;
     \t\t\t\tCURRENT_PROJECT_VERSION = 14;
     \t\t\t\tMARKETING_VERSION = 1.7;
-    \t\t94176DDA2FC66D2800F570D2 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
-    \t\t\trequirement = {
-    \t\t\t\tkind = upToNextMajorVersion;
-    \t\t\t\tminimumVersion = 2.6.4;
-    \t\t\t};
 
     """
 
     @Test func readsSettings() {
         #expect(ProjectFile.setting("MARKETING_VERSION", in: project) == "1.7")
         #expect(ProjectFile.setting("CURRENT_PROJECT_VERSION", in: project) == "14")
-        #expect(ProjectFile.sparkleMinimumVersion(in: project) == "2.6.4")
         #expect(ProjectFile.setting("SWIFT_VERSION", in: project) == nil)
-    }
-
-    @Test func raisesTheSparkleRequirementOnly() throws {
-        let updated = try ProjectFile.settingSparkleMinimumVersion(try #require(DottedVersion("3.0.0")), in: project)
-        #expect(updated.contains("minimumVersion = 3.0.0;"))
-        #expect(updated.contains("MARKETING_VERSION = 1.7;"))
     }
 }
 
@@ -87,23 +61,9 @@ struct PackageResolvedTests {
         #expect(pin == .init(revision: "bef2743ccad93e1c04e70c44cd80252d90d2637f", version: "2.11.0"))
     }
 
-    @Test func changesOnlyTheSparklePin() throws {
-        let newPin = PackageResolved.Pin(revision: "2222222222222222222222222222222222222222", version: "2.12.0")
-        let updated = try PackageResolved.settingSparklePin(newPin, in: resolved)
-        #expect(try PackageResolved.sparklePin(in: updated) == newPin)
-        #expect(updated.contains(#""revision" : "1111111111111111111111111111111111111111""#))
-        #expect(updated.contains(#""version" : "1.0.0""#))
-        #expect(updated.contains(#""version" : 3"#))
-        #expect(updated.replacingOccurrences(of: "2222222222222222222222222222222222222222", with: "bef2743ccad93e1c04e70c44cd80252d90d2637f")
-            .replacingOccurrences(of: "2.12.0", with: "2.11.0") == resolved)
-    }
-
     @Test func failsWithoutASparklePin() {
         let noSparkle = resolved.replacingOccurrences(of: #""identity" : "sparkle""#, with: #""identity" : "notsparkle""#)
         #expect(throws: ScriptFailure.self) { try PackageResolved.sparklePin(in: noSparkle) }
-        #expect(throws: ScriptFailure.self) {
-            try PackageResolved.settingSparklePin(.init(revision: "x", version: "y"), in: noSparkle)
-        }
     }
 }
 
@@ -512,7 +472,7 @@ struct UpdateCheckoutTests {
     let origin: TemporaryDirectory
     let checkout: TemporaryDirectory
     let repository: Repository
-    let branch = "automation/sparkle-9.9.9"
+    let branch = "automation/tools-9.9.9"
 
     init() throws {
         remote = try TemporaryDirectory(prefix: "remote")
@@ -540,8 +500,8 @@ struct UpdateCheckoutTests {
         try repository.git(["push", "--quiet", remote.url.path, reference])
     }
 
-    private func makeCheckout(isDryRun: Bool = false, hasPullRequest: Bool = false) throws -> UpdateCheckout? {
-        try UpdateCheckout(repository, name: "sparkle-9.9.9", remote: remote.url.path, isDryRun: isDryRun) {
+    private func makeCheckout(hasPullRequest: Bool = false) throws -> UpdateCheckout? {
+        try UpdateCheckout(repository, name: "tools-9.9.9", remote: remote.url.path) {
             #expect($0 == branch)
             return hasPullRequest
         }
@@ -646,21 +606,6 @@ struct UpdateCheckoutTests {
         #expect(throws: ScriptFailure.self) { try makeCheckout() }
     }
 
-    @Test func aDryRunCanStartAnywhereAndPushesNothing() throws {
-        try commit("more.txt")
-        let published = try references(in: remote)
-        let start = try head()
-
-        let update = try #require(try makeCheckout(isDryRun: true))
-        var opened = 0
-        try propose(update) { _ in opened += 1 }
-
-        #expect(opened == 0)
-        #expect(try references(in: remote) == published)
-        #expect(try head() == start)
-        #expect(try repository.gitOutput(["branch", "--format=%(refname:short)"]) == "main\n")
-    }
-
     @Test func aReleaseComesFromTheCommitItsTagNames() throws {
         let start = try head()
         let releaseCommit = { try repository.releaseCommit(tag: "v1.9", remote: remote.url.path) }
@@ -681,7 +626,7 @@ struct UpdateCheckoutTests {
     /// A repository that can't be read isn't proof that a branch or tag is free.
     @Test func failsWhenTheRemoteCannotBeRead() throws {
         let missing = remote.url.appending(path: "missing").path
-        #expect(throws: ScriptFailure.self) { try UpdateCheckout(repository, name: "sparkle-9.9.9", remote: missing) }
+        #expect(throws: ScriptFailure.self) { try UpdateCheckout(repository, name: "tools-9.9.9", remote: missing) }
         #expect(throws: ScriptFailure.self) { try repository.releaseCommit(tag: "v1.9", remote: missing) }
     }
 }

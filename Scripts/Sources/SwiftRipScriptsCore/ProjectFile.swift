@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reads and edits build settings in `project.pbxproj` text.
+/// Reads build settings in `project.pbxproj` text.
 public enum ProjectFile {
     /// The value of the last `NAME = value;` line for a setting, as Xcode's
     /// last configuration listed wins in the old `awk` reader.
@@ -14,27 +14,9 @@ public enum ProjectFile {
         }
         return value
     }
-
-    /// The Sparkle package requirement's `minimumVersion`.
-    public static func sparkleMinimumVersion(in text: String) -> String? {
-        setting("minimumVersion", in: text)
-    }
-
-    /// Raises the Sparkle package requirement, used when Sparkle's major
-    /// version changes.
-    public static func settingSparkleMinimumVersion(_ version: DottedVersion, in text: String) throws -> String {
-        let pattern = /(XCRemoteSwiftPackageReference "Sparkle".*?minimumVersion = )[0-9.]+(;)/.dotMatchesNewlines()
-        guard let match = text.firstMatch(of: pattern) else {
-            throw ScriptFailure("ERROR: Could not update the Sparkle minimum version")
-        }
-        var updated = text
-        updated.replaceSubrange(match.range, with: "\(match.1)\(version)\(match.2)")
-        return updated
-    }
 }
 
-/// Reads and edits the Sparkle pin in `Package.resolved`, keeping the rest of
-/// the file byte for byte.
+/// Reads the Sparkle pin in `Package.resolved`.
 public enum PackageResolved {
     public struct Pin: Equatable, Sendable {
         public var revision: String
@@ -66,31 +48,5 @@ public enum PackageResolved {
             throw ScriptFailure("ERROR: Sparkle pin was not found in Package.resolved")
         }
         return Pin(revision: revision, version: version)
-    }
-
-    /// Replaces the Sparkle pin's revision and version inside its own block.
-    public static func settingSparklePin(_ pin: Pin, in text: String) throws -> String {
-        guard let identity = text.range(of: #""identity" : "sparkle""#),
-              let blockStart = text.range(of: "    {", options: .backwards, range: text.startIndex..<identity.lowerBound),
-              let blockEndMarker = text.range(of: "\n    }", range: identity.upperBound..<text.endIndex) else {
-            throw ScriptFailure("ERROR: Could not isolate Sparkle pin in Package.resolved")
-        }
-        let blockRange = blockStart.lowerBound..<blockEndMarker.upperBound
-        var block = String(text[blockRange])
-
-        let revisionPattern = /("revision"\s*:\s*")[^"]+("\s*)/
-        let versionPattern = /("version"\s*:\s*")[^"]+("\s*)/
-        guard let revision = block.firstMatch(of: revisionPattern) else {
-            throw ScriptFailure("ERROR: Could not update Sparkle pin: revision=0")
-        }
-        block.replaceSubrange(revision.range, with: "\(revision.1)\(pin.revision)\(revision.2)")
-        guard let version = block.firstMatch(of: versionPattern) else {
-            throw ScriptFailure("ERROR: Could not update Sparkle pin: version=0")
-        }
-        block.replaceSubrange(version.range, with: "\(version.1)\(pin.version)\(version.2)")
-
-        var updated = text
-        updated.replaceSubrange(blockRange, with: block)
-        return updated
     }
 }

@@ -15,7 +15,5 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 5
     labels: ["task"]
-    ignore:
-      - dependency-name: "sparkle"
     commit-message:
       prefix: "deps"

@@ -34,7 +34,8 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   consumer copies owned by the SwiftRip-Tools repository.
 - `Scripts/swiftrip-script validate-repo` is the repository validation command.
   `Scripts/swiftrip-script fast-check` fetches the bundled tools, analyzes the
-  app and runs its unit tests. `FastCheck` in
+  app, runs its unit tests, compiles its screen tests and checks that the copy of
+  Sparkle's license is the pinned version's. `FastCheck` in
   `Scripts/Sources/SwiftRipScriptsCore/RepositoryChecks.swift` holds the only
   copy of those `xcodebuild` commands.
 - Interactive UI, actual DVDs, sandbox permissions, signing, and updates need
@@ -141,7 +142,6 @@ queued or running.
 | Path | What starts it | Switch the job reads | State on 2026-12-17 |
 |---|---|---|---|
 | Release SwiftRip (`release.yml`) | Any pushed `v*` tag. No other job pushes one | The workflow's enabled state: `gh workflow disable` / `enable release.yml`. While disabled, no tag (old or new) starts a run and re-runs are blocked; it uses no approval environment | **Disabled** since 2026-12-17 (Ryan's decision); switched on, through the manager, only for a release Ryan says is next, then off again |
-| Sparkle Updates (`sparkle-updates.yml`) | Weekly schedule (Mondays 14:30 UTC) or manual run. It opens a pull request and publishes nothing | The workflow's enabled state: `gh workflow disable` / `enable sparkle-updates.yml` | **Disabled** since 2026-12-15 (Ryan's decision); stays off until he decides |
 | Consume SwiftRip-Tools Update (`consume-tool-update.yml`) | A `swiftrip-tools-updated` repository dispatch, sent by SwiftRip-Tools' Upstream Updates job or by anyone with a token for this repository. It opens a pull request and publishes nothing | The workflow's enabled state: `gh workflow disable` / `enable consume-tool-update.yml`. Its usual sender, SwiftRip-Tools' Upstream Updates, is also disabled, but only this switch stops a manual dispatch | **Disabled** since 2026-12-17 (Ryan's decision); stays off until he decides |
 | Publishing by hand (`Scripts/swiftrip-script release-sparkle`, or the zsh `Scripts/release-sparkle.zsh` in an older checkout) | A person or agent running it. It creates the GitHub release, which also creates its tag, and pushes the appcast to `gh-pages`. `--skip-notarization` only skips notarizing: it still publishes. For a local packaging check, use `Scripts/swiftrip-script release-zip --skip-notarization`, which publishes nothing | **None.** Disabling the workflows doesn't stop it. Only the written hold does, and it binds everyone who could run it | Not to be run, except for a release Ryan says is next |
 | Appcast on GitHub Pages (`gh-pages` branch) | Pushes to `gh-pages`, normally by Release SwiftRip; Sparkle offers whatever the appcast lists | Branch rules on `gh-pages`, a repository setting (Ryan's) | Publishes on push |
@@ -155,7 +155,7 @@ Settings inspected on 2026-12-16 in `SwiftRip.xcodeproj/project.pbxproj`,
   (`swiftlang-6.4.4.3.6`), on the shared Mac and in every GitHub Actions
   workflow. The workflows run on the `xcode-27` runner, whose default Xcode is
   older. `.github/actions/select-xcode` is the one owner of the CI choice: every
-  job runs it right after checkout (Sparkle Updates checks its token first), and
+  job runs it right after checkout, and
   before any build, signing or update step. It fails unless
   `/Applications/Xcode_27.3.app/Contents/Developer` exists and reports build
   `27C47`, then exports `DEVELOPER_DIR` for the rest of the job. Change that
@@ -191,4 +191,4 @@ restore.
 | Developer ID Application certificate | Shared Mac: Ryan's login keychain. CI: secrets `DEVELOPER_ID_APPLICATION_P12_BASE64` and `DEVELOPER_ID_APPLICATION_P12_PASSWORD`, with `SWIFTRIP_KEYCHAIN_PASSWORD` | Ryan only: export or reissue from his Apple Developer account |
 | Notarization credentials | Shared Mac: keychain profile `SwiftRip Notary`. CI: secrets `SWIFTRIP_NOTARY_APPLE_ID` and `SWIFTRIP_NOTARY_PASSWORD` | Ryan only: `xcrun notarytool store-credentials`, or a new app-specific password |
 | Sparkle EdDSA signing key | Shared Mac: Ryan's keychain. CI: secret `SWIFTRIP_SPARKLE_ED_KEY` | Ryan only. It can't be regenerated: a new key breaks updates for every installed copy |
-| Automation token | CI secret `SWIFTRIP_AUTOMATION_TOKEN`, used by both update jobs | Ryan only: issue a new token and update the secret |
+| Automation token | CI secret `SWIFTRIP_AUTOMATION_TOKEN`, used by Consume SwiftRip-Tools Update | Ryan only: issue a new token and update the secret |

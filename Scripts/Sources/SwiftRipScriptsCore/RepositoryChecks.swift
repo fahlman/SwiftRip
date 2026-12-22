@@ -67,7 +67,7 @@ public enum RepositoryValidation {
 /// screen tests. This is the only place that says how, for CI and people alike.
 public enum FastCheck {
     /// If the bundled tools can't be downloaded, runs without them and says so.
-    public static func run(_ repository: Repository, derivedDataPath: String? = nil) throws {
+    public static func run(_ repository: Repository, derivedDataPath: String? = nil) async throws {
         say("Fetching bundled tools...")
         let hasTools = try fetchTools(with: repository.fetchToolsScript)
         say(hasTools ? "Bundled tools fetched." : "Bundled tools could not be downloaded. Continuing without them.")
@@ -83,6 +83,9 @@ public enum FastCheck {
         if used != pin {
             throw ScriptFailure("ERROR: Xcode used Sparkle \(used.version) (\(used.revision)) instead of the pinned \(pin.version) (\(pin.revision)).")
         }
+
+        say("Checking Sparkle's license...")
+        try await SparkleLicense.check(repository.sparkleLicense, for: pin)
 
         say(hasTools
             ? "Fast check passed, with the bundled tools."

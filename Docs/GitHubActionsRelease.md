@@ -44,10 +44,7 @@ The repository's existing release scripts perform the build, signing, notarizati
 
 ## Automatic updates
 
-Two workflows can propose an update as a pull request, on a branch named `automation/…`. They change no version number, push nothing to `main` and release nothing: CI tests the pull request, it's reviewed like any other, and a release stays a separate decision. Ryan had both switched off in December 2026, and they stay off until he decides otherwise:
+An update arrives as a pull request. It changes no version number, pushes nothing to `main` and releases nothing: CI tests it, it's reviewed like any other change, and a release stays a separate decision.
 
-- **Consume SwiftRip-Tools Update** takes a new HandBrakeCLI or libdvdcss package when SwiftRip-Tools reports one. [`BundledTools.md`](BundledTools.md) describes it. SwiftRip-Tools' own upstream check is switched off too.
-- **Sparkle Updates** checks the official `sparkle-project/Sparkle` repository weekly. When a stable release is newer than the locked version, it proposes the new pin and Sparkle's license from the same commit.
-
-An update is proposed once, until its branch is deleted. Dependabot continues to
-monitor other Swift packages but does not open duplicate Sparkle pull requests.
+- **Dependabot** checks weekly for a newer Sparkle and newer GitHub Actions. It doesn't change `SwiftRip/Resources/Licenses/Sparkle_LICENSE`. If Sparkle's license changed, the fast check fails and says where to get the new one; add it to the same pull request.
+- **Consume SwiftRip-Tools Update** takes a new HandBrakeCLI or libdvdcss package when SwiftRip-Tools reports one, on a branch named `automation/…`. It proposes an update once, until that branch is deleted. [`BundledTools.md`](BundledTools.md) describes it. Ryan had it switched off in December 2026, along with SwiftRip-Tools' own upstream check, and it stays off until he decides otherwise.
