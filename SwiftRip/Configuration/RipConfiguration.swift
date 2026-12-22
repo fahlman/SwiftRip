@@ -50,12 +50,14 @@ struct RipConfiguration: Sendable {
             .appendingPathComponent(name)
     }
 
+    /// The movie isn't always a disc's first title, so HandBrake looks through all
+    /// of them and picks the one that is most likely the movie.
     nonisolated func handBrakeArguments(input: DVDVolume, outputURL: URL) -> [String] {
         [
             "--preset-import-file", presetURL.path,
             "-Z", Self.appName,
             "-i", input.path,
-            "-t", "1",
+            "--main-feature",
             "-o", outputURL.path
         ]
     }
