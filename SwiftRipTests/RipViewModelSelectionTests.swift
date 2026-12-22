@@ -155,6 +155,31 @@ struct RipViewModelSelectionTests {
         #expect(inputAccessProvider.accesses.map(\.stopCount) == [1, 0])
     }
 
+    /// A rip of the last disc can be over before a slow drive has answered.
+    @Test func aRipOfTheLastDiscKeepsItSelected() async throws {
+        let slowDVDURL = try makeDVDDirectory(named: "SLOW")
+        defer { try? FileManager.default.removeItem(at: slowDVDURL.deletingLastPathComponent()) }
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let fileManager = RipTestSupport.SlowDriveFileManager(slowDrive: slowDVDURL)
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 5, writesOutput: false),
+            fileManager: fileManager
+        )
+        let slowSelection = Task { await viewModel.chooseDVD(at: slowDVDURL) }
+        await RipTestSupport.waitUntil { fileManager.isWaitingForDrive }
+
+        await viewModel.startRip { _ in }
+        fileManager.finishWaitingForDrive()
+
+        #expect(await slowSelection.value == .ignored)
+        #expect(viewModel.selectedDVD == testEnvironment.dvd)
+        #expect(viewModel.failureMessage != nil)
+        #expect(viewModel.commandAvailability.canRevealLog)
+    }
+
     @Test func aRemovedDiscIsNoLongerOffered() async throws {
         let driveURL = try makeDVDDirectory(named: "MOVIE").deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: driveURL) }

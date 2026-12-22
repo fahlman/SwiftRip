@@ -115,6 +115,40 @@ struct RipViewModelPreflightTests {
         #expect(viewModel.commandAvailability.canRevealLog)
     }
 
+    /// The rip fails because of it, and that still has to be said.
+    @Test func aDiscRemovedDuringARipIsNotOfferedAfterIt() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
+        let runner = RipTestSupport.ScriptedHandBrakeRunner()
+        let viewModel = RipTestSupport.makeViewModel(
+            configuration: testEnvironment.configuration,
+            handBrakeRunner: runner,
+            dvdInputAccessProvider: inputAccessProvider,
+            appSettings: testEnvironment.appSettings,
+            logDirectoryURL: testEnvironment.logDirectory
+        )
+        #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .selected)
+        let ripTask = Task { await viewModel.startRip { _ in } }
+        runner.print("Encoding: task 1 of 1, 50.00 %\n")
+        await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
+
+        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
+        #expect(viewModel.hasSelectedDVD)
+        #expect(inputAccessProvider.accesses.map(\.stopCount) == [0])
+
+        runner.exit(code: 5)
+        let result = await ripTask.value
+        let message = try #require(viewModel.failureMessage)
+        #expect(message.hasPrefix(AppStrings.unreadableDVD))
+        #expect(result == .failed(message: message))
+        #expect(!viewModel.hasSelectedDVD)
+        #expect(!viewModel.commandAvailability.canRip)
+        #expect(viewModel.commandAvailability.canRevealLog)
+        #expect(inputAccessProvider.accesses.map(\.stopCount) == [1])
+    }
+
     @Test func unwritableOutputDirectoryStopsTheRip() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }

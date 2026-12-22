@@ -243,7 +243,6 @@ struct RipViewModelSuccessTests {
         #expect(!viewModel.commandAvailability.canRip)
         #expect(!viewModel.commandAvailability.canEject)
         #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .ignored)
-        viewModel.volumeDidUnmount(at: testEnvironment.dvd.url)
         #expect(await viewModel.startRip { _ in } == .ignored)
         await viewModel.ejectCompletedDVD()
         #expect(ejector.ejectCount == 1)

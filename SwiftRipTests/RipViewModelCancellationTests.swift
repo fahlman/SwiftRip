@@ -403,8 +403,11 @@ struct RipViewModelCancellationTests {
         #expect(viewModel.selectedDVD == testEnvironment.dvd)
         #expect(viewModel.isEncoding)
 
+        // A disc that went away meanwhile isn't offered again.
         viewModel.cancelRip()
         await ripTask.value
+        #expect(!viewModel.hasSelectedDVD)
+        #expect(!viewModel.commandAvailability.canRip)
         #expect(testEnvironment.outputPaths.isEmpty)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains("Outcome: Canceled"))

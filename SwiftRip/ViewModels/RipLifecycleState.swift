@@ -31,8 +31,10 @@ struct RipLifecycleState: Sendable {
     }
 
     private(set) var phase = Phase.idle
-    /// Nil only while idle.
+    /// Nil while idle, and once the last rip's disc is gone.
     private(set) var selectedDVD: DVDVolume?
+    /// The disc went away while it was in use. It's let go when that ends.
+    private var isDVDGone = false
     /// The current or last rip's own file: where HandBrake is writing it, then where it
     /// ended up. Nil until HandBrake has scanned the disc, and if the rip left no file.
     var movieURL: URL?
@@ -65,6 +67,8 @@ struct RipLifecycleState: Sendable {
     /// What VoiceOver says for the disc's picture. The disc's name, the progress and
     /// the remaining time are read from their own places in the window.
     var spokenStatus: String {
+        guard hasSelectedDVD else { return AppStrings.dvdStatusNoDVD }
+
         switch phase {
         case .idle:
             return AppStrings.dvdStatusNoDVD
@@ -119,7 +123,7 @@ struct RipLifecycleState: Sendable {
     }
 
     var canEjectCompletedDVD: Bool {
-        guard case .completed = phase else { return false }
+        guard hasSelectedDVD, case .completed = phase else { return false }
         return true
     }
 
@@ -141,11 +145,20 @@ struct RipLifecycleState: Sendable {
         phase = .ready
     }
 
-    /// The disc is gone, but the last rip's movie and log can still be shown.
+    /// The disc is gone, but the last rip's movie and log can still be shown, and so can
+    /// what went wrong with it.
     mutating func removeDVD() {
-        guard !isUsingDVD else { return }
+        guard hasSelectedDVD else { return }
+        guard !isUsingDVD else {
+            isDVDGone = true
+            return
+        }
+
         selectedDVD = nil
-        phase = .idle
+        isDVDGone = false
+        if case .ready = phase {
+            phase = .idle
+        }
     }
 
     mutating func clearDVDSelection() {
@@ -159,6 +172,15 @@ struct RipLifecycleState: Sendable {
         movieURL = nil
         movieHasMissingParts = false
         phase = .preflighting
+    }
+
+    /// Nothing started after all, so the window shows again what it did before.
+    mutating func undoPreflight(restoring earlier: RipLifecycleState) {
+        let wentAway = isDVDGone
+        self = earlier
+        if wentAway {
+            removeDVD()
+        }
     }
 
     mutating func beginEncoding() {
@@ -182,16 +204,16 @@ struct RipLifecycleState: Sendable {
         phase = .ejecting
     }
 
-    /// The disc is still in, so it can be ejected again.
+    /// The disc can be ejected again, if it's still there.
     mutating func markEjectFailed(message: String) {
         guard case .ejecting = phase else { return }
-        phase = .completed(ejectFailureMessage: message)
+        stopUsingDVD(as: .completed(ejectFailureMessage: message))
     }
 
     mutating func markCompleted(hasMissingParts: Bool) {
         guard isEncoding else { return }
         movieHasMissingParts = hasMissingParts
-        phase = .completed(ejectFailureMessage: nil)
+        stopUsingDVD(as: .completed(ejectFailureMessage: nil))
     }
 
     mutating func markFailed(message: String) {
@@ -204,6 +226,13 @@ struct RipLifecycleState: Sendable {
 
     private mutating func endRip(as phase: Phase) {
         guard isEncoding else { return }
+        stopUsingDVD(as: phase)
+    }
+
+    private mutating func stopUsingDVD(as phase: Phase) {
         self.phase = phase
+        if isDVDGone {
+            removeDVD()
+        }
     }
 }
