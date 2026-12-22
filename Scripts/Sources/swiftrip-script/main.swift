@@ -6,6 +6,7 @@ Usage: Scripts/swiftrip-script COMMAND [options]
 
 Commands:
   validate-repo              Check whitespace, tracked files, shell syntax and JSON.
+  fast-check                 Fetch the bundled tools, analyze and run the unit tests.
   release-zip                Build, sign, notarize and package SwiftRip.app as a ZIP.
   release-sparkle            Package, publish a GitHub release and the Sparkle appcast.
   consume-sparkle-update     Move to the latest Sparkle release and tag a SwiftRip release.
@@ -22,6 +23,9 @@ do {
     switch arguments.next() {
     case "validate-repo":
         try RepositoryValidation.run(repository)
+    case "fast-check":
+        guard let options = try FastCheckCommand.Options.parse(&arguments) else { break }
+        try FastCheck.run(repository, derivedDataPath: options.derivedDataPath)
     case "release-zip":
         guard let options = try ReleaseZip.Options.parse(&arguments) else { break }
         _ = try ReleaseZip(options: options, repository: repository).run()

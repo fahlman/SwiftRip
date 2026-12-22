@@ -33,12 +33,10 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   (an Xcode build phase) and the launcher. `SwiftRip-Tools/Scripts/` holds
   consumer copies owned by the SwiftRip-Tools repository.
 - `Scripts/swiftrip-script validate-repo` is the repository validation command.
-  The release checklist documents tool restoration and this unit-test command:
-
-  ```sh
-  SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
-  ```
-
+  `Scripts/swiftrip-script fast-check` fetches the bundled tools, analyzes the
+  app and runs its unit tests. `FastCheck` in
+  `Scripts/Sources/SwiftRipScriptsCore/RepositoryChecks.swift` holds the only
+  copy of those `xcodebuild` commands.
 - Interactive UI, actual DVDs, sandbox permissions, signing, and updates need
   the separate smoke checks in `RELEASE_CHECKLIST.md` when relevant. A successful
   unit test does not establish those checks.
@@ -65,18 +63,17 @@ CI (`.github/workflows/ci.yml`) runs these on the hosted runner:
 ```sh
 Scripts/swiftrip-script validate-repo
 xcrun swift test --package-path Scripts
-SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
-xcodebuild analyze -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
-SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
+Scripts/swiftrip-script fast-check
 ```
 
-If the tool fetch fails, CI still continues: it builds without the bundled
-tools and skips `BundleIntegrityTests`, and the job can still pass. That reduced
-run does not check the bundled tools, preset, license notices or Sparkle
-configuration. Before crediting a CI run as the fast check, read its log and
-confirm:
+If the bundled tools can't be fetched, the last command still continues: it
+builds without them and skips `BundleIntegrityTests`, and the job can still
+pass. That reduced run does not check the bundled tools, preset, license notices
+or Sparkle configuration. Before crediting a CI run as the fast check, read its
+log and confirm:
 
-- the "Fetch bundled tools" step succeeded and `BundleIntegrityTests` ran;
+- the "Fast check" step ends with "Fast check passed, with the bundled tools."
+  and `BundleIntegrityTests` ran;
 - the tested revision: CI on a PR checks out GitHub's merge of the head into
   the base (`HEAD is now at <sha> Merge <head> into <base>`). If the base has
   moved since, the result counts only if merging the head into the current base
@@ -88,9 +85,9 @@ If anything is missing, record the reduced coverage on the PR, name the
 evidence still needed, and reuse only what actually passed.
 
 Running the fast check locally is extra work, not a substitute for CI: book a
-time on the shared Mac first, and add an explicit
-`-derivedDataPath .build/DerivedData` (inside the task checkout, ignored by Git)
-to both `xcodebuild` commands. The unit tests run inside the app as their test
+time on the shared Mac first, and add
+`--derived-data-path .build/DerivedData` (inside the task checkout, ignored by
+Git) to `fast-check`. The unit tests run inside the app as their test
 host, so a local run starts SwiftRip under XCTest; that is not a separate
 manual launch.
 
