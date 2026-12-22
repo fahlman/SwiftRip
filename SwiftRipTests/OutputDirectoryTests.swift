@@ -168,25 +168,81 @@ struct OutputDirectoryTests {
         #expect(await makeReopenedSettings().outputDirectoryURL.path == drive.path)
     }
 
-    /// The Settings window works while a rip looks for its folder.
-    @Test func aFolderChosenWhileAnotherIsLookedForIsUsed() async throws {
-        let rootURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer {
-            try? FileManager.default.removeItem(at: rootURL)
+    enum LateChange: CaseIterable {
+        case anotherFolder, reset
+    }
+
+    /// The Settings window works while a rip looks for its folder. The bookmark is stale
+    /// too, and renewing it must not undo the change.
+    @Test(arguments: LateChange.allCases)
+    func aChangeWhileARipLooksForItsFolderIsForTheNextRip(_ change: LateChange) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        let oldDirectory = try RipTestSupport.makeOutputDirectory(named: "Old", in: testEnvironment.rootURL)
+        let newDirectory = try RipTestSupport.makeOutputDirectory(named: "New", in: testEnvironment.rootURL)
+        let bookmarks = RipTestSupport.SlowBookmarks(isStale: true)
+        let settings = makeSettings(bookmarks: bookmarks)
+        try settings.setOutputDirectory(oldDirectory)
+        let viewModel = RipTestSupport.makeViewModel(
+            configuration: testEnvironment.configuration,
+            handBrakeRunner: RipTestSupport.ArgumentOutputCreatingHandBrakeRunner(),
+            appSettings: settings,
+            logDirectoryURL: testEnvironment.logDirectory
+        )
+        viewModel.selectDVD(DVDVolume(name: "MY_MOVIE", url: testEnvironment.dvd.url))
+        bookmarks.whileLooking = { [weak settings] in
+            settings?.outputFilenameFormat = .originalName
+            switch change {
+            case .anotherFolder: try? settings?.setOutputDirectory(newDirectory)
+            case .reset: settings?.resetOutputDirectoryToMovies()
+            }
         }
-        let oldDirectory = try RipTestSupport.makeOutputDirectory(named: "Old", in: rootURL)
-        let newDirectory = try RipTestSupport.makeOutputDirectory(named: "New", in: rootURL)
+
+        #expect(await viewModel.startRip { _ in } == .ended)
+        #expect(viewModel.movieURL?.path == oldDirectory.appendingPathComponent("My Movie.m4v").path)
+        #expect(accessProvider.accesses.map(\.url.path) == [oldDirectory.path])
+        #expect(accessProvider.accesses.map(\.stopCount) == [1])
+
+        bookmarks.whileLooking = {}
+        switch change {
+        case .anotherFolder:
+            #expect(settings.outputDirectoryURL.path == newDirectory.path)
+            #expect(await viewModel.startRip { _ in } == .ended)
+            #expect(viewModel.movieURL?.path == newDirectory.appendingPathComponent("MY_MOVIE.m4v").path)
+            #expect(accessProvider.accesses.map(\.stopCount) == [1, 1])
+        case .reset:
+            #expect(!settings.hasChosenOutputDirectory)
+            #expect(settings.needsOutputDirectoryPermission)
+            #expect(await viewModel.startRip { _ in } == .needsOutputDirectory)
+        }
+    }
+
+    /// The rip was for the folder that's gone, so it asks instead of using another.
+    @Test func aRipAsksIfItsFolderIsGoneEvenIfAnotherWasJustChosen() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        let oldDirectory = try RipTestSupport.makeOutputDirectory(named: "Old", in: testEnvironment.rootURL)
+        let newDirectory = try RipTestSupport.makeOutputDirectory(named: "New", in: testEnvironment.rootURL)
         let bookmarks = RipTestSupport.SlowBookmarks()
         let settings = makeSettings(bookmarks: bookmarks)
         try settings.setOutputDirectory(oldDirectory)
+        try FileManager.default.removeItem(at: oldDirectory)
+        let runner = RipTestSupport.ArgumentOutputCreatingHandBrakeRunner()
+        let viewModel = RipTestSupport.makeViewModel(
+            configuration: testEnvironment.configuration,
+            handBrakeRunner: runner,
+            appSettings: settings,
+            logDirectoryURL: testEnvironment.logDirectory
+        )
+        viewModel.selectDVD(testEnvironment.dvd)
         bookmarks.whileLooking = { [weak settings] in
             try? settings?.setOutputDirectory(newDirectory)
         }
 
-        #expect(await settings.startAccessingOutputDirectory()?.url.path == newDirectory.path)
+        #expect(await viewModel.startRip { _ in } == .needsOutputDirectory)
+        #expect(runner.outputURLs.isEmpty)
+        #expect(accessProvider.accesses.isEmpty)
         #expect(settings.outputDirectoryURL.path == newDirectory.path)
-        #expect(accessProvider.accesses.map(\.url.path) == [newDirectory.path])
     }
 
     /// So quitting asks first, the disc can't be changed, and Stop works.
