@@ -21,6 +21,12 @@ struct RipProgressTests {
         }
     }
 
+    @Test func everyWholePercentIsShownAsItself() {
+        for percent in 0...100 {
+            #expect(RipProgress(value: Double(percent) / 100).percent == percent)
+        }
+    }
+
     @Test(arguments: [0, 0.4, 59.9, 60, 119, 3_599, 3_600, 5_400, 86_000])
     func showsTheSameRemainingTime(_ remainingTime: TimeInterval) throws {
         let shown = try #require(RipProgress(value: 0.5, remainingTime: remainingTime).asShown.remainingTime)
@@ -35,6 +41,7 @@ struct RipProgressTests {
         #expect(progress.asShown != RipProgress(value: 0.4261, remainingTime: 3_723).asShown)
         #expect(progress.asShown != RipProgress(value: 0.4251, remainingTime: 3_599).asShown)
         #expect(progress.asShown.percent == progress.percent)
+        #expect(RipProgress(value: 0.2905).asShown.percent == 29)
         #expect(RipProgress(value: 1).asShown == RipProgress(value: 1))
     }
 

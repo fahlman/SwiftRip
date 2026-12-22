@@ -79,7 +79,12 @@ extension RipTestSupport {
             guard look == 1 else { return try PathBookmarks().resolve(bookmarkData) }
 
             firstLookStarted.finish()
-            firstLookMayFail.wait()
+            if Thread.isMainThread {
+                // Waiting here would keep the test from ever going on.
+                Issue.record("Looking for the folder holds up the main thread.")
+            } else {
+                firstLookMayFail.wait()
+            }
             throw CocoaError(.fileNoSuchFile)
         }
     }
