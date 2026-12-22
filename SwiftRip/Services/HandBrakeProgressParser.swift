@@ -15,10 +15,6 @@ struct HandBrakeProgressParser {
         pattern: #"Encoding:\s+task\s+\d+\s+of\s+\d+,\s+([0-9]+(?:\.[0-9]+)?)\s*%(?:[^\n\r]*?ETA\s+(\d+)h(\d+)m(\d+)s)?"#
     )
 
-    nonisolated static func progressValue(from text: String) -> Double? {
-        progressUpdate(from: text)?.value
-    }
-
     nonisolated static func progressUpdate(from text: String) -> HandBrakeProgressUpdate? {
         guard let progressRegex else { return nil }
 
