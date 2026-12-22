@@ -27,7 +27,10 @@ public enum RepositoryValidation {
 
     public static func run(_ repository: Repository) throws {
         say("Checking whitespace...")
-        try repository.git(["diff", "--check"])
+        // Against an empty tree: CI's checkout has no changes, so a plain check sees nothing.
+        let emptyTree = try repository.gitOutput(["hash-object", "-t", "tree", "/dev/null"])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        try repository.git(["diff", "--check", emptyTree])
 
         say("Checking generated artifacts are not tracked...")
         let tracked = try repository.gitOutput(["ls-files", "--"] + generatedPaths)
@@ -63,11 +66,11 @@ public enum RepositoryValidation {
 /// The fast check: analyze and unit-test the app with the bundled tools. This is the
 /// only place that says how, for CI, the automatic Sparkle update and people alike.
 public enum FastCheck {
-    /// If the bundled tools can't be fetched, runs without them and says so.
+    /// If the bundled tools can't be downloaded, runs without them and says so.
     public static func run(_ repository: Repository, derivedDataPath: String? = nil) throws {
         say("Fetching bundled tools...")
-        let hasTools = Tool.succeedsShowingOutput(repository.fetchToolsScript.path, [])
-        say(hasTools ? "Bundled tools fetched." : "Bundled tools could not be fetched. Continuing without them.")
+        let hasTools = try fetchTools(with: repository.fetchToolsScript)
+        say(hasTools ? "Bundled tools fetched." : "Bundled tools could not be downloaded. Continuing without them.")
 
         for step in steps(project: repository.project.path, hasTools: hasTools, derivedDataPath: derivedDataPath) {
             try Tool.run("/usr/bin/xcodebuild", step.arguments, environment: step.environment)
@@ -76,6 +79,19 @@ public enum FastCheck {
         say(hasTools
             ? "Fast check passed, with the bundled tools."
             : "Fast check passed WITHOUT the bundled tools. BundleIntegrityTests did not run.")
+    }
+
+    /// How the fetch script exits when it can't download the package. Any other failure
+    /// means that a package is there but can't be trusted or used, so it stops the check.
+    static let packageUnavailableStatus: Int32 = 69
+
+    static func fetchTools(with script: URL) throws -> Bool {
+        do {
+            try Tool.run(script.path, [])
+            return true
+        } catch let failure as ScriptFailure where failure.exitCode == packageUnavailableStatus {
+            return false
+        }
     }
 
     struct Step: Equatable {
@@ -99,12 +115,5 @@ public enum FastCheck {
                 environment: environment
             )
         ]
-    }
-}
-
-extension Tool {
-    /// Runs a tool with its output shown and reports whether it succeeded.
-    static func succeedsShowingOutput(_ executable: String, _ arguments: [String]) -> Bool {
-        (try? run(executable, arguments)) != nil
     }
 }
