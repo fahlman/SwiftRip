@@ -75,7 +75,6 @@ public extension URL {
 
 /// Removes a file or folder with everything in it, failing only if it's there and
 /// can't be removed. Only for what a script made in its own temporary folder.
-/// Anywhere else, use `removeFileIfPresent`.
 public func removeTreeIfPresent(_ url: URL) throws {
     do {
         try FileManager.default.removeItem(at: url)
@@ -86,18 +85,34 @@ public func removeTreeIfPresent(_ url: URL) throws {
     }
 }
 
-/// Removes a file so a new one can take its name, like `rm -f`. A folder with that
-/// name is someone else's, so this fails and leaves it alone. It also fails if the
-/// file is the `input` the new one is made from, whatever path leads there.
-public func removeFileIfPresent(_ url: URL, madeFrom input: URL? = nil) throws {
-    if let input, let identity = FileIdentity(input), identity == FileIdentity(url) {
-        throw ScriptFailure("ERROR: The new file would replace the one it's made from: \(url.path)")
+/// A file a script leaves outside its temporary folder, where there may be one from an
+/// earlier run. Only this replaces files there, and nothing there is ever just removed.
+public struct OutputFile {
+    public let url: URL
+
+    /// Fails if the file is the `input` the new one is made from, whatever path leads
+    /// there. A folder with its name is someone else's, so that fails too.
+    public init(_ url: URL, madeFrom input: URL?) throws {
+        if let input, let identity = FileIdentity(input), identity == FileIdentity(url) {
+            throw ScriptFailure("ERROR: The new file would replace the one it's made from: \(url.path)")
+        }
+        if url.isDirectory {
+            throw ScriptFailure("ERROR: A folder is in the new file's place: \(url.path)")
+        }
+        self.url = url
     }
 
-    guard unlink(url.path) != 0 else { return }
-    let code = errno
-    guard code != ENOENT else { return }
-    throw ScriptFailure("ERROR: Could not remove \(url.path): \(String(cString: strerror(code)))")
+    /// Puts a copy of a finished file there. The earlier one stays until the copy is
+    /// complete, and a link is replaced, not what it leads to.
+    public func replace(with finished: URL) throws {
+        let incoming = url.deletingLastPathComponent()
+            .appending(path: ".\(url.lastPathComponent).\(UUID().uuidString)")
+        defer { unlink(incoming.path) }
+        try FileManager.default.copyItem(at: finished, to: incoming)
+        guard rename(incoming.path, url.path) == 0 else {
+            throw ScriptFailure("ERROR: Could not replace \(url.path): \(String(cString: strerror(errno)))")
+        }
+    }
 }
 
 /// What makes a file the same one, whatever path led to it.

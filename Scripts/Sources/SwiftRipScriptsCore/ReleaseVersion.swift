@@ -26,29 +26,130 @@ public struct ReleaseVersion: Sendable {
     }
 }
 
+/// The GitHub repository that gets SwiftRip's releases.
+public enum ReleaseRepository {
+    /// Its owner and name.
+    public static let name = environmentValue("SWIFTRIP_GITHUB_REPO") ?? "fahlman/SwiftRip"
+
+    /// Where git finds it. Scripts use this, since a checkout's `origin` can be
+    /// another repository.
+    public static var remote: String { "https://github.com/\(name).git" }
+}
+
 public extension Repository {
-    /// Fails if the release's tag is already used here or on GitHub. Update
-    /// jobs check before changing anything, since they push the commit first
-    /// and a tag that can't be created would leave it on the branch untagged.
-    func requireUnusedTag(_ release: ReleaseVersion) throws {
-        let reference = "refs/tags/\(release.tag)"
-        if Tool.succeeds("git", ["rev-parse", "--verify", reference], in: root) {
-            throw ScriptFailure("ERROR: SwiftRip release tag already exists locally: \(release.tag)")
+    /// The commit that a branch or tag names in another repository, or nil if there's
+    /// none. Fails if the repository can't be read.
+    static func commit(of reference: String, at remote: String, in directory: URL? = nil) throws -> String? {
+        let output = try Tool.output(
+            "git", ["ls-remote", remote, reference, "\(reference)^{}"],
+            environment: ["GIT_TERMINAL_PROMPT": "0"], in: directory
+        )
+        var commits: [String: String] = [:]
+        for line in output.split(separator: "\n") {
+            let fields = line.split(separator: "\t").map(String.init)
+            if fields.count == 2 { commits[fields[1]] = fields[0] }
         }
-        if try !gitOutput(["ls-remote", "--tags", "origin", reference]).isEmpty {
-            throw ScriptFailure("ERROR: SwiftRip release tag already exists remotely: \(release.tag)")
-        }
+        // An annotated tag is an object of its own. The second name is its commit.
+        return commits["\(reference)^{}"] ?? commits[reference]
     }
 
-    /// Commits an update's files, pushes them to `branch`, then pushes the
-    /// release tag that starts the release workflow.
-    func commitAndTag(_ release: ReleaseVersion, files: [URL], message: String, author: String, branch: String) throws {
-        try git(["add", "--"] + files.map(\.path))
-        try git(["config", "user.name", author])
-        try git(["config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
-        try git(["commit", "-m", message])
-        try git(["push", "origin", "HEAD:\(branch)"])
-        try git(["tag", "-a", release.tag, "-m", "SwiftRip \(release.version)"])
-        try git(["push", "origin", release.tag])
+    /// The commit checked out here, which has to be all there is: unfinished work would
+    /// be in a build but not in its source.
+    func cleanCommit() throws -> String {
+        let changes = try gitOutput(["status", "--porcelain", "--untracked-files=normal"])
+        if !changes.isEmpty {
+            throw ScriptFailure("ERROR: The SwiftRip checkout has changes. This needs a clean one.\n\(changes)")
+        }
+        return try gitOutput(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The commit to release under `tag`. If the tag is already published, it has to
+    /// name this commit, or the release's source wouldn't be what it was built from.
+    func releaseCommit(tag: String, remote: String) throws -> String {
+        let commit = try cleanCommit()
+        if let tagged = try Self.commit(of: "refs/tags/\(tag)", at: remote, in: root), tagged != commit {
+            throw ScriptFailure("ERROR: \(tag) is \(tagged), but \(commit) is checked out.")
+        }
+        return commit
+    }
+}
+
+/// A checkout that an update job can change, commit and release.
+///
+/// Only this pushes an update. Making one checks that nothing else can go out with it:
+/// the checkout is clean and has no commits the published branch doesn't, and the
+/// release's tag and notes are new.
+public struct ReleaseCheckout {
+    private let releaseNotes: URL
+    private let repository: Repository
+    private let release: ReleaseVersion
+    private let remote: String
+    private let branch: String
+    private let isDryRun: Bool
+
+    /// A dry run pushes nothing, so it can start from any commit.
+    public init(
+        _ repository: Repository,
+        release: ReleaseVersion,
+        remote: String = ReleaseRepository.remote,
+        branch: String,
+        isDryRun: Bool = false
+    ) throws {
+        let commit = try repository.cleanCommit()
+        if !isDryRun {
+            let published = try Repository.commit(of: "refs/heads/\(branch)", at: remote, in: repository.root)
+            if published != commit {
+                throw ScriptFailure("ERROR: An update has to start from \(branch) as published: \(published ?? "missing"). \(commit) is checked out.")
+            }
+        }
+
+        // The commit is pushed before the tag, so a tag that can't be created would
+        // leave the update on the branch without its release.
+        let tag = "refs/tags/\(release.tag)"
+        if Tool.succeeds("git", ["rev-parse", "--verify", tag], in: repository.root) {
+            throw ScriptFailure("ERROR: SwiftRip release tag already exists locally: \(release.tag)")
+        }
+        if try Repository.commit(of: tag, at: remote, in: repository.root) != nil {
+            throw ScriptFailure("ERROR: SwiftRip release tag already exists remotely: \(release.tag)")
+        }
+
+        releaseNotes = repository.releaseNotesDirectory.appending(path: "\(release.tag).md")
+        if releaseNotes.exists {
+            throw ScriptFailure("ERROR: Release notes already exist: \(releaseNotes.path)")
+        }
+
+        self.repository = repository
+        self.release = release
+        self.remote = remote
+        self.branch = branch
+        self.isDryRun = isDryRun
+    }
+
+    /// Writes the release's notes.
+    public func writeReleaseNotes(_ text: String) throws {
+        try FileManager.default.createDirectory(at: repository.releaseNotesDirectory, withIntermediateDirectories: true)
+        try releaseNotes.writeText(text)
+    }
+
+    /// Commits the notes and an update's other files, pushes them, then pushes the
+    /// release tag that starts the release workflow. A dry run does none of it.
+    public func release(files: [URL], message: String, author: String) throws {
+        if isDryRun {
+            say("Dry run complete; no commit or release tag was created.")
+            return
+        }
+
+        // Named for these commands only, so the checkout's own settings stay. The first
+        // push says not to add tags, which git can be set to do.
+        let identity = [
+            "-c", "user.name=\(author)",
+            "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"
+        ]
+        try repository.git(["add", "--"] + (files + [releaseNotes]).map(\.path))
+        try repository.git(identity + ["commit", "-m", message])
+        try repository.git(["push", "--no-follow-tags", remote, "HEAD:refs/heads/\(branch)"])
+        try repository.git(identity + ["tag", "-a", release.tag, "-m", "SwiftRip \(release.version)"])
+        try repository.git(["push", remote, "refs/tags/\(release.tag)"])
+        say("Update committed and release tag pushed: \(release.tag)")
     }
 }

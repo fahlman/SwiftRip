@@ -108,9 +108,9 @@ struct ReleaseZip {
         if let expectedVersion, info.version != expectedVersion {
             throw ScriptFailure("ERROR: The app is version \(info.version), not the \(expectedVersion) being released.")
         }
-        let zip = outputDirectory.appending(path: "\(Self.appName)-\(info.version).zip")
+        let zip = try OutputFile(outputDirectory.appending(path: "\(Self.appName)-\(info.version).zip"), madeFrom: source)
+        let manifest = try OutputFile(outputDirectory.appending(path: "\(Self.appName)-\(info.version)-manifest.json"), madeFrom: source)
         let notaryZip = workDirectory.appending(path: "\(Self.appName)-\(info.version)-notary.zip")
-        let manifest = outputDirectory.appending(path: "\(Self.appName)-\(info.version)-manifest.json")
 
         if info.feedURL != options.sparkleFeedURL {
             throw ScriptFailure("ERROR: App has the wrong Sparkle feed URL.\nExpected: \(options.sparkleFeedURL)\nActual:   \(info.feedURL)")
@@ -121,19 +121,17 @@ struct ReleaseZip {
         }
         try verify(app, bundleIdentifier: info.bundleIdentifier)
 
-        try removeFileIfPresent(zip, madeFrom: source)
-
         say()
         say("Creating notarization ZIP...")
         try Tool.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, notaryZip.path])
 
         guard let notaryArguments else {
-            try FileManager.default.copyItem(at: notaryZip, to: zip)
-            try writeManifest(manifest, info: info, zip: zip, notarized: false)
-            say("Release manifest: \(manifest.path)")
+            try zip.replace(with: notaryZip)
+            try manifest.replace(with: makeManifest(info: info, zip: zip.url, notarized: false, in: workDirectory))
+            say("Release manifest: \(manifest.url.path)")
             say("Skipped notarization.")
-            say("ZIP: \(zip.path)")
-            return zip
+            say("ZIP: \(zip.url.path)")
+            return zip.url
         }
 
         say()
@@ -151,15 +149,17 @@ struct ReleaseZip {
 
         say()
         say("Creating final ZIP...")
-        try Tool.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, zip.path])
+        let finalZip = workDirectory.appending(path: "\(Self.appName)-\(info.version)-final.zip")
+        try Tool.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, finalZip.path])
+        try zip.replace(with: finalZip)
 
         say()
         say("Release ZIP is ready:")
-        say(zip.path)
-        try writeManifest(manifest, info: info, zip: zip, notarized: true)
+        say(zip.url.path)
+        try manifest.replace(with: makeManifest(info: info, zip: zip.url, notarized: true, in: workDirectory))
         say("Release manifest:")
-        say(manifest.path)
-        return zip
+        say(manifest.url.path)
+        return zip.url
     }
 
     /// The notarytool credentials, or nil when notarization is skipped.
@@ -336,7 +336,8 @@ struct ReleaseZip {
         try BinaryChecks.requireNoMacPortsLinks(libdvdcss, label: "Frameworks libdvdcss.2.dylib")
     }
 
-    private func writeManifest(_ manifest: URL, info: AppInfo, zip: URL, notarized: Bool) throws {
+    private func makeManifest(info: AppInfo, zip: URL, notarized: Bool, in workDirectory: URL) throws -> URL {
+        let manifest = workDirectory.appending(path: "manifest.json")
         try ZipReleaseManifest(
             appName: Self.appName,
             version: info.version,
@@ -349,5 +350,6 @@ struct ReleaseZip {
             notarized: notarized,
             generatedAt: utcTimestamp()
         ).write(to: manifest)
+        return manifest
     }
 }

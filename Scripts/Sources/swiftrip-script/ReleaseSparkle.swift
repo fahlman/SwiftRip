@@ -72,7 +72,7 @@ struct ReleaseSparkle {
     let options: Options
     let repository: Repository
 
-    let ownerRepository = environmentValue("SWIFTRIP_GITHUB_REPO") ?? "fahlman/SwiftRip"
+    let ownerRepository = ReleaseRepository.name
     let githubToken = environmentValue("SWIFTRIP_GITHUB_TOKEN") ?? environmentValue("GITHUB_TOKEN")
     let allowClobber = environmentValue("SWIFTRIP_RELEASE_ALLOW_CLOBBER") == "1"
 
@@ -85,11 +85,13 @@ struct ReleaseSparkle {
         }
         let tag = options.releaseTag ?? "v\(version)"
         let title = options.title ?? "SwiftRip \(version)"
+        let commit = try repository.releaseCommit(tag: tag, remote: ReleaseRepository.remote)
         let outputDirectory = options.outputDirectory ?? repository.path("dist/\(version)")
 
         say("SwiftRip Sparkle release")
         say("Version:        \(version)")
         say("Tag:            \(tag)")
+        say("Commit:         \(commit)")
         say("Repository:     \(ownerRepository)")
         say("Output:         \(outputDirectory.path)")
 
@@ -108,10 +110,10 @@ struct ReleaseSparkle {
             try AppcastFeeds.publish(
                 try makeAppcast(for: zip, tag: tag, workDirectory: workDirectory),
                 message: "Publish Sparkle appcasts for \(version)",
-                to: "https://github.com/\(ownerRepository).git",
+                to: ReleaseRepository.remote,
                 environment: githubToken.map(gitAuthorization) ?? [:]
             ) {
-                try createOrUpdateRelease(tag: tag, title: title, version: version, assets: [zip])
+                try createOrUpdateRelease(tag: tag, commit: commit, title: title, version: version, assets: [zip])
             }
         }
 
@@ -167,7 +169,7 @@ struct ReleaseSparkle {
         return nil
     }
 
-    private func createOrUpdateRelease(tag: String, title: String, version: String, assets: [URL]) throws {
+    private func createOrUpdateRelease(tag: String, commit: String, title: String, version: String, assets: [URL]) throws {
         let assetPaths = assets.map(\.path)
         if Tool.succeeds("gh", ["release", "view", tag, "--repo", ownerRepository]) {
             guard allowClobber else {
@@ -177,12 +179,7 @@ struct ReleaseSparkle {
             return
         }
 
-        var target = environmentValue("SWIFTRIP_RELEASE_TARGET")
-            ?? (try? repository.gitOutput(["branch", "--show-current"]))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if target.isEmpty {
-            target = try repository.gitOutput(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        var arguments = ["release", "create", tag] + assetPaths + ["--repo", ownerRepository, "--target", target, "--title", title]
+        var arguments = ["release", "create", tag] + assetPaths + ["--repo", ownerRepository, "--target", commit, "--title", title]
         if let notes = options.notesFile {
             arguments += ["--notes-file", notes.path]
         } else {
