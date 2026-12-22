@@ -68,6 +68,23 @@ public extension Repository {
         return try head()
     }
 
+    /// Commits these files on top of `start` and returns that commit, the only one to
+    /// publish: what's checked out can change again. Fails if someone else committed or
+    /// checked out something since `start`. Their changes, staged or not, stay as they are.
+    func commit(_ files: [URL], onto start: String, message: String, identity: [String]) throws -> String {
+        let moved = ScriptFailure("ERROR: Another commit was checked out since \(start). Nothing was pushed.")
+        guard try head() == start else { throw moved }
+
+        // Naming the files leaves out what else is staged. Git has to know new ones.
+        let paths = files.map(\.path)
+        try git(["add", "--"] + paths)
+        try git(identity + ["commit", "-m", message, "--"] + paths)
+
+        let commit = try head()
+        guard try gitOutput(["rev-parse", "\(commit)^@"]) == "\(start)\n" else { throw moved }
+        return commit
+    }
+
     /// The commit to release under `tag`. If the tag is already published, it has to
     /// name this commit, or the release's source wouldn't be what it was built from.
     func releaseCommit(tag: String, remote: String) throws -> String {
@@ -141,8 +158,6 @@ public struct ReleaseCheckout {
 
     /// Commits the notes and an update's other files, pushes that commit, then pushes
     /// the release tag that starts the release workflow. A dry run does none of it.
-    ///
-    /// Other changes in the checkout, staged or not, stay there as they are.
     public func release(files: [URL], message: String, author: String) throws {
         if isDryRun {
             say("Dry run complete; no commit or release tag was created.")
@@ -154,25 +169,11 @@ public struct ReleaseCheckout {
             "-c", "user.name=\(author)",
             "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"
         ]
-        let paths = (files + [releaseNotes]).map(\.path)
-        guard try repository.head() == start else { throw checkoutMoved }
-        // Named files are committed without what else is staged. Git has to know new ones.
-        try repository.git(["add", "--"] + paths)
-        try repository.git(identity + ["commit", "-m", message, "--"] + paths)
-
-        // What's checked out can change again, so only this commit is used from here.
-        let update = try repository.head()
-        guard Tool.outputIfSuccessful("git", ["rev-parse", "\(update)^@"], in: repository.root) == "\(start)\n" else {
-            throw checkoutMoved
-        }
+        let update = try repository.commit(files + [releaseNotes], onto: start, message: message, identity: identity)
         try push("\(update):refs/heads/\(branch)")
         try repository.git(identity + ["tag", "-a", release.tag, "-m", "SwiftRip \(release.version)", update])
         try push("refs/tags/\(release.tag)")
         say("Update committed and release tag pushed: \(release.tag)")
-    }
-
-    private var checkoutMoved: ScriptFailure {
-        ScriptFailure("ERROR: Another commit was checked out while the update was made from \(start). Nothing was pushed.")
     }
 
     /// Pushes one reference and nothing else. Git can be set to add the checkout's
