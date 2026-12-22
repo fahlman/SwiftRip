@@ -212,7 +212,8 @@ enum AppStrings {
     }
 
     nonisolated static func ripLogElapsedSeconds(_ seconds: Double) -> String {
-        String(localized: "\(seconds, specifier: "%.2f") seconds")
+        // Logs keep one number format, whatever the Mac's region.
+        String(localized: "\(seconds, specifier: "%.2f") seconds", locale: Locale(identifier: "en_US_POSIX"))
     }
 
     nonisolated static func ripLogSelectedDVD(_ dvdName: String) -> String {
