@@ -27,6 +27,11 @@ public extension Repository {
         return commits["\(reference)^{}"] ?? commits[reference]
     }
 
+    /// The commit checked out here.
+    func head() throws -> String {
+        try gitOutput(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// The commit checked out here, which has to be all there is: unfinished work would
     /// be in a build but not in its source.
     func cleanCommit() throws -> String {
@@ -34,7 +39,24 @@ public extension Repository {
         if !changes.isEmpty {
             throw ScriptFailure("ERROR: The SwiftRip checkout has changes. This needs a clean one.\n\(changes)")
         }
-        return try gitOutput(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return try head()
+    }
+
+    /// Commits these files on top of `start` and returns that commit, the only one to
+    /// publish: what's checked out can change again. Fails if someone else committed or
+    /// checked out something since `start`. Their changes, staged or not, stay as they are.
+    func commit(_ files: [URL], onto start: String, message: String, identity: [String]) throws -> String {
+        let moved = ScriptFailure("ERROR: Another commit was checked out since \(start). Nothing was pushed.")
+        guard try head() == start else { throw moved }
+
+        // Naming the files leaves out what else is staged. Git has to know new ones.
+        let paths = files.map(\.path)
+        try git(["add", "--"] + paths)
+        try git(identity + ["commit", "-m", message, "--"] + paths)
+
+        let commit = try head()
+        guard try gitOutput(["rev-parse", "\(commit)^@"]) == "\(start)\n" else { throw moved }
+        return commit
     }
 
     /// The commit to release under `tag`. If the tag is already published, it has to

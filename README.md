@@ -7,6 +7,7 @@ It bundles the required ripping tools, checks that they are present before start
 ## Current features
 
 - Rips the DVD you choose, and checks first that it has a `VIDEO_TS` folder.
+- Picks the disc's main movie, as `HandBrakeCLI` judges it.
 - Runs bundled `HandBrakeCLI` with the SwiftRip preset.
 - Uses bundled `libdvdcss.2.dylib` for encrypted DVD support.
 - Shows rip progress.
