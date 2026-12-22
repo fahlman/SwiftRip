@@ -55,20 +55,6 @@ struct RipCommandActions {
     var canRevealLog: Bool {
         availability.canRevealLog
     }
-
-    @MainActor
-    func perform(_ action: RipPrimaryAction) {
-        switch action {
-        case .chooseDVD:
-            chooseDVD()
-        case .rip:
-            rip()
-        case .stop:
-            stop()
-        case .eject:
-            eject()
-        }
-    }
 }
 
 private struct RipCommandActionsKey: FocusedValueKey {

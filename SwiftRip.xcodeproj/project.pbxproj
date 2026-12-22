@@ -28,16 +28,6 @@
 		};
 /* End PBXContainerItemProxy section */
 
-/* Begin PBXCopyFilesBuildPhase section */
-		94FC320C2FBA0F3300B23D1F /* CopyFiles */ = {
-			isa = PBXCopyFilesBuildPhase;
-			dstPath = "";
-			dstSubfolder = Executables;
-			files = (
-			);
-		};
-/* End PBXCopyFilesBuildPhase section */
-
 /* Begin PBXFileReference section */
 		9412AF042FB9503F004E17B6 /* SwiftRip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftRip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9412AF112FB95040004E17B6 /* SwiftRipTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwiftRipTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -189,7 +179,6 @@
 				9412AF002FB9503F004E17B6 /* Sources */,
 				9412AF012FB9503F004E17B6 /* Frameworks */,
 				9412AF022FB9503F004E17B6 /* Resources */,
-				94FC320C2FBA0F3300B23D1F /* CopyFiles */,
 				94FC32302FBA599F00B23D1F /* ShellScript */,
 			);
 			buildRules = (
