@@ -141,18 +141,7 @@ struct ContentView: View {
 
     private func startRip() {
         guard viewModel.commandAvailability.canRip else { return }
-        guard !viewModel.needsOutputDirectoryPermission else {
-            presentOutputDirectoryPicker(
-                purpose: .startRip,
-                message: AppStrings.outputFolderPermissionMessage
-            )
-            return
-        }
 
-        startRipAfterOutputPermission()
-    }
-
-    private func startRipAfterOutputPermission() {
         Task {
             let result = await viewModel.startRip { outputURL in
                 NSWorkspace.shared.activateFileViewerSelecting([outputURL])
@@ -161,6 +150,11 @@ struct ContentView: View {
             switch result {
             case .ignored, .ended:
                 break
+            case .needsOutputDirectory:
+                presentOutputDirectoryPicker(
+                    purpose: .startRip,
+                    message: AppStrings.outputFolderPermissionMessage
+                )
             case .failed(let message):
                 await alerts.showRipFailure(message) { viewModel.failureMessage == message }
             }
@@ -251,7 +245,7 @@ struct ContentView: View {
         }
 
         if purpose == .startRip {
-            startRipAfterOutputPermission()
+            startRip()
         }
     }
 

@@ -60,6 +60,8 @@ struct RipEnvironment {
 enum RipStartResult: Equatable {
     /// Nothing started: no disc is selected, or another rip is under way.
     case ignored
+    /// Nothing started, because there's no output folder that can be opened.
+    case needsOutputDirectory
     /// The rip finished, or ended as the user asked.
     case ended
     /// The rip couldn't start or failed, and the user should be told why.
@@ -102,6 +104,9 @@ final class RipCoordinator {
     private var activeOutputDirectoryAccess: (any SecurityScopedResourceAccess)?
     private var activeLogWriter: (any RipLogWriting)?
     private var encodingStartedAt: Date?
+    /// An output file asked for by name. Without one, each rip takes its folder
+    /// and filename from the settings in force when it starts.
+    private var requestedOutputURL: URL?
 
     init(environment: RipEnvironment = .production) {
         self.environment = environment
@@ -179,7 +184,9 @@ final class RipCoordinator {
     }
 
     func setOutputURL(_ url: URL) {
-        updateState { $0.apply(.setOutputURL(outputURLResolver.normalizedMovieURL(for: url))) }
+        let outputURL = outputURLResolver.normalizedMovieURL(for: url)
+        requestedOutputURL = outputURL
+        updateState { $0.apply(.setOutputURL(outputURL)) }
     }
 
     func setOutputDirectory(_ url: URL) throws {
@@ -197,9 +204,8 @@ final class RipCoordinator {
     func selectDVD(_ dvd: DVDVolume, outputURL: URL? = nil, statusMessage: String? = nil) {
         guard !state.isEncoding else { return }
 
-        let resolvedOutputURL = outputURLResolver.availableURL(
-            for: outputURL ?? defaultOutputDirectory.appendingPathComponent(suggestedOutputName(for: dvd))
-        )
+        requestedOutputURL = outputURL
+        let resolvedOutputURL = availableOutputURL(for: dvd, in: defaultOutputDirectory)
         let resolvedStatusMessage = statusMessage ?? AppStrings.readyToRip(dvd.name)
         updateState {
             $0.apply(.selectDVD(dvd: dvd, outputURL: resolvedOutputURL, statusMessage: resolvedStatusMessage))
@@ -266,6 +272,14 @@ final class RipCoordinator {
         onStateChange?(updatedState)
     }
 
+    /// The output file a rip of `dvd` would create now, numbered if that name is
+    /// taken. A file asked for by name goes where it says, not in `directory`.
+    private func availableOutputURL(for dvd: DVDVolume, in directory: URL) -> URL {
+        outputURLResolver.availableURL(
+            for: requestedOutputURL ?? directory.appendingPathComponent(suggestedOutputName(for: dvd))
+        )
+    }
+
     private func suggestedOutputName(for dvd: DVDVolume) -> String {
         outputFilenameFormatter.outputName(
             for: dvd.name,
@@ -296,7 +310,7 @@ final class RipCoordinator {
         stopRequest: RipStopRequest,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async -> RipStartResult {
-        guard let selectedDVD = state.selectedDVD, let outputURL = state.outputURL else { return .ignored }
+        guard let selectedDVD = state.selectedDVD else { return .ignored }
 
         activeOutputDirectoryAccess = environment.appSettings.startAccessingOutputDirectory()
         defer {
@@ -305,12 +319,18 @@ final class RipCoordinator {
             activeLogWriter = nil
         }
 
-        let resolvedOutputURL = outputURLResolver.availableURL(for: outputURL)
-        updateState { $0.apply(.beginPreflight(outputURL: resolvedOutputURL)) }
+        // Only a folder that actually opened will do. The one shown, or Movies,
+        // could be somewhere the user didn't choose.
+        guard let directory = activeOutputDirectoryAccess?.url ?? requestedOutputURL?.deletingLastPathComponent() else {
+            return .needsOutputDirectory
+        }
+
+        let outputURL = availableOutputURL(for: selectedDVD, in: directory)
+        updateState { $0.apply(.beginPreflight(outputURL: outputURL)) }
 
         let request = RipRequest(
             input: selectedDVD,
-            outputURL: resolvedOutputURL,
+            outputURL: outputURL,
             logDirectoryURL: defaultLogDirectory
         )
 
