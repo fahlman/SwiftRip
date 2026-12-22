@@ -92,10 +92,11 @@ Only when the change touches them, and record each result separately:
   Licenses commands, or other on-screen behavior. These drive the screen, so
   the Mac must be hands-off while they run. XCTest closes any running app with
   the tested app's bundle ID, so Debug builds have their own,
-  `fahlsing.com.SwiftRip.debug`. On a Release build, these tests would close an
-  installed SwiftRip, even during a rip. The shared `SwiftRip` scheme lists
-  only `SwiftRipTests`, so select the UI test target explicitly and confirm in
-  the results that its cases ran before claiming UI coverage.
+  `fahlsing.com.SwiftRip.debug`, and the tests refuse to launch any other build:
+  that could close an installed SwiftRip, even during a rip. Get the app from
+  `XCUIApplication.testedSwiftRip()`, which checks. The shared `SwiftRip`
+  scheme lists only `SwiftRipTests`, so select the UI test target explicitly
+  and confirm in the results that its cases ran before claiming UI coverage.
 - `Scripts/signed-sandbox-rip-smoke.zsh --app PATH`: signed-app preflight for
   changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
   access, or signing. It needs a signed app; the DVD and output paths are
