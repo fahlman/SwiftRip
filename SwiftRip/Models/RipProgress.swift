@@ -26,4 +26,16 @@ nonisolated struct RipProgress: Equatable, Sendable {
     var percent: Int {
         Int(value * 100)
     }
+
+    /// Only as exact as the window shows it, so two that look the same are equal. A
+    /// tenth of a percent barely moves the bar, and the time is shown in one unit.
+    var asShown: RipProgress {
+        RipProgress(
+            value: (value * 1_000).rounded(.down) / 1_000,
+            remainingTime: remainingTime.map { time in
+                let unit: TimeInterval = time < 60 ? 1 : time < 3_600 ? 60 : 3_600
+                return (time / unit).rounded(.down) * unit
+            }
+        )
+    }
 }
