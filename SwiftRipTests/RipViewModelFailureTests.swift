@@ -260,6 +260,13 @@ struct RipViewModelFailureTests {
 
         #expect(try String(contentsOf: firstLogURL, encoding: .utf8).contains("Notifications are off."))
         #expect(try !String(contentsOf: secondLogURL, encoding: .utf8).contains("Notifications are off."))
+
+        // By then, another file can have the log's name.
+        try FileManager.default.removeItem(at: firstLogURL)
+        try "another file".write(to: firstLogURL, atomically: true, encoding: .utf8)
+        await ripNotifier.failureErrorLoggers[0]("Notifications are still off.")
+
+        #expect(try String(contentsOf: firstLogURL, encoding: .utf8) == "another file")
     }
 
     @Test func failedRipKeepsOutputFileForInspection() async throws {
