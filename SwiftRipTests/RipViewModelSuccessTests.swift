@@ -49,8 +49,9 @@ struct RipViewModelSuccessTests {
         #expect(logText.contains(AppStrings.ripLogRipCompletedSuccessfully()) == !hasReadError)
 
         if hasReadError {
-            #expect(result == .endedWithMissingParts(message: viewModel.statusMessage))
-            #expect(viewModel.statusMessage.hasPrefix(missingParts))
+            let logStatus = AppStrings.logSaved(to: try #require(viewModel.logFileURL).path)
+            #expect(result == .endedWithMissingParts(message: "\(missingParts) \(logStatus)"))
+            #expect(viewModel.movieHasMissingParts)
             #expect(dvdDeviceEjector.ejectedURLs.isEmpty)
             #expect(viewModel.commandAvailability.canEject)
         } else {
@@ -216,11 +217,11 @@ struct RipViewModelSuccessTests {
             dvdDeviceEjector: RipTestSupport.ThrowingDVDDeviceEjector(errorDescription: "Could not eject disc")
         )
 
-        await viewModel.startRip { _ in }
+        #expect(await viewModel.startRip { _ in } == .notEjected(message: "Could not eject disc"))
 
         #expect(FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
         #expect(viewModel.commandAvailability.canEject)
-        #expect(viewModel.statusMessage == "Could not eject disc")
+        #expect(viewModel.ejectFailureMessage == "Could not eject disc")
     }
 
     /// The window keeps working while a drive ejects, but nothing may use the disc.
@@ -251,6 +252,7 @@ struct RipViewModelSuccessTests {
         ejector.finishEjecting()
         await ejectTask.value
         #expect(viewModel.commandAvailability.canEject)
+        #expect(viewModel.ejectFailureMessage != nil)
         await viewModel.ejectCompletedDVD()
         #expect(ejector.ejectCount == 2)
         #expect(!viewModel.hasSelectedDVD)
