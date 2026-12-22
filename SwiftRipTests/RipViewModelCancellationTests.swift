@@ -171,12 +171,15 @@ struct RipViewModelCancellationTests {
         await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
 
         viewModel.cancelRip()
+        #expect(viewModel.isStopping)
         let closeTask = Task {
             await viewModel.stopRipForWindowCloseOrAppQuit()
         }
         await RipTestSupport.waitUntil { runner.isStopping }
         #expect(!runner.hasExited)
+        #expect(viewModel.isStopping)
         #expect(viewModel.isEncoding)
+        #expect(!viewModel.commandAvailability.canStop)
         #expect(!viewModel.commandAvailability.canRip)
         #expect(inputAccessProvider.accesses.first?.stopCount == 0)
 
@@ -185,6 +188,7 @@ struct RipViewModelCancellationTests {
         await ripTask.value
 
         #expect(runner.hasExited)
+        #expect(!viewModel.isStopping)
         #expect(testEnvironment.outputPaths.isEmpty)
         #expect(inputAccessProvider.accesses.first?.stopCount == 1)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)

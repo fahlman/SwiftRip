@@ -24,7 +24,7 @@ struct ContentView: View {
             hasSelectedDVD: viewModel.hasSelectedDVD,
             isEncoding: viewModel.isEncoding,
             progress: viewModel.progress,
-            remainingTimeText: remainingTimeText,
+            progressCaption: progressCaption,
             displayName: viewModel.dvdDisplayName,
             accessibilityValue: dvdStatusAccessibilityValue
         )
@@ -110,9 +110,9 @@ struct ContentView: View {
     private var dvdStatusAccessibilityValue: String {
         if viewModel.isEncoding, let selectedDVDName = viewModel.selectedDVDName {
             return ([
-                AppStrings.ripping(selectedDVDName),
+                viewModel.isStopping ? nil : AppStrings.ripping(selectedDVDName),
                 AppStrings.percentComplete(viewModel.progress.percent),
-                remainingTimeText
+                progressCaption
             ] as [String?])
                 .compactMap(\.self)
                 .joined(separator: " ")
@@ -121,7 +121,8 @@ struct ContentView: View {
         return viewModel.dvdDisplayName
     }
 
-    private var remainingTimeText: String? {
+    private var progressCaption: String? {
+        guard !viewModel.isStopping else { return AppStrings.ripStopping }
         guard viewModel.isEncoding, let remainingTime = viewModel.progress.remainingTime else { return nil }
 
         return AppStrings.remainingTime(remainingTime)

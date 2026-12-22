@@ -21,6 +21,8 @@ struct RipLifecycleState: Sendable {
         case ready
         case preflighting
         case ripping(RipProgress)
+        /// The user chose to stop, but HandBrake hasn't ended yet.
+        case stopping(RipProgress)
         case completed
         case ejecting
         case failed
@@ -53,11 +55,16 @@ struct RipLifecycleState: Sendable {
 
     var isEncoding: Bool {
         switch phase {
-        case .preflighting, .ripping:
+        case .preflighting, .ripping, .stopping:
             return true
         case .idle, .ready, .completed, .ejecting, .failed, .canceled:
             return false
         }
+    }
+
+    var isStopping: Bool {
+        guard case .stopping = phase else { return false }
+        return true
     }
 
     /// Whether the disc is in use, so nothing else can start with it or replace it.
@@ -70,7 +77,7 @@ struct RipLifecycleState: Sendable {
         switch phase {
         case .idle, .ready, .preflighting, .failed, .canceled:
             return .zero
-        case .ripping(let progress):
+        case .ripping(let progress), .stopping(let progress):
             return progress
         case .completed, .ejecting:
             return RipProgress(value: 1, remainingTime: 0)
@@ -86,7 +93,7 @@ struct RipLifecycleState: Sendable {
         RipCommandAvailability(
             canChooseDVD: !isUsingDVD,
             canRip: hasSelectedDVD && !isUsingDVD && !canEjectCompletedDVD,
-            canStop: isEncoding,
+            canStop: isEncoding && !isStopping,
             canEject: canEjectCompletedDVD,
             canRevealOutput: movieURL != nil,
             canRevealLog: logFileURL != nil
@@ -115,7 +122,7 @@ struct RipLifecycleState: Sendable {
     }
 
     mutating func beginEncoding(statusMessage: String) {
-        guard isEncoding else { return }
+        guard case .preflighting = phase else { return }
         self.statusMessage = statusMessage
         phase = .ripping(.zero)
     }
@@ -123,6 +130,12 @@ struct RipLifecycleState: Sendable {
     mutating func updateProgress(_ progress: RipProgress) {
         guard case .ripping = phase else { return }
         phase = .ripping(progress)
+    }
+
+    /// The rip is still under way until HandBrake has ended.
+    mutating func beginStopping() {
+        guard isEncoding else { return }
+        phase = .stopping(progress)
     }
 
     mutating func beginEjecting() {

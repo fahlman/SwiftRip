@@ -107,6 +107,7 @@ enum AppStrings {
         String(format: localized("%@ failed with exit code %d."), fileName, exitCode)
     }
 
+    nonisolated static let ripStopping = localized("Stopping…")
     nonisolated static let ripStopped = localized("Rip stopped.")
 
     nonisolated static func done(outputPath: String) -> String {

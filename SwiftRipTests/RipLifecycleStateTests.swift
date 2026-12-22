@@ -32,6 +32,38 @@ struct RipLifecycleStateTests {
         #expect(state.commandAvailability.canEject)
     }
 
+    /// HandBrake can keep printing after it's told to stop, which mustn't make it
+    /// look as if the rip goes on.
+    @Test func stoppingLastsUntilTheRipEnds() {
+        var state = RipLifecycleState()
+        state.beginStopping()
+        #expect(!state.isStopping)
+
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        state.beginPreflight()
+        state.beginStopping()
+        state.beginEncoding(statusMessage: "Ripping")
+        #expect(state.isStopping)
+        state.markCanceled(statusMessage: "Stopped")
+        #expect(!state.isStopping)
+
+        state.beginPreflight()
+        state.beginEncoding(statusMessage: "Ripping")
+        state.updateProgress(RipProgress(value: 0.4))
+        state.beginStopping()
+        state.updateProgress(RipProgress(value: 0.5))
+        #expect(state.isStopping)
+        #expect(state.isEncoding)
+        #expect(state.progress.value == 0.4)
+        #expect(!state.commandAvailability.canStop)
+        #expect(!state.commandAvailability.canRip)
+
+        // It may have finished just before.
+        state.markCompleted(statusMessage: "Done")
+        #expect(!state.isStopping)
+        #expect(state.commandAvailability.canEject)
+    }
+
     @Test func onlyAFailedRipHasAFailureMessage() {
         let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
         var state = RipLifecycleState()

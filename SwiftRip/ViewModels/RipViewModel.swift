@@ -134,7 +134,10 @@ final class RipViewModel {
     /// Asks the active rip to stop. It stays active, holding its disc and output
     /// folder, until HandBrake has exited and the incomplete file is deleted.
     func cancelRip() {
-        activeStopRequest?.request()
+        guard let activeStopRequest else { return }
+
+        state.beginStopping()
+        activeStopRequest.request()
     }
 
     /// Stops the active rip, if there is one, and returns once it has ended, so
