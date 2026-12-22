@@ -72,11 +72,8 @@ final class SwiftRipUITests: XCTestCase {
         try FileManager.default.createDirectory(at: invalidDVDURL, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: invalidDVDURL) }
 
-        let app = launchApp(environment: [
-            "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "1"
-        ])
+        let app = launchApp()
 
-        cancelOutputPromptIfPresent(in: app)
         element("chooseDVDToolbarButton", in: app).click()
         chooseFolder(invalidDVDURL, confirmationButtons: ["Choose DVD…", "Choose DVD", "Open"], in: app)
 
@@ -85,26 +82,16 @@ final class SwiftRipUITests: XCTestCase {
         app.dialogs.firstMatch.buttons["OK"].click()
     }
 
+    /// Starts SwiftRip with settings of its own. `LaunchSwitches` in the app lists what
+    /// can be set.
     @MainActor
-    private func launchApp(environment: [String: String] = [
-        "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "1"
-    ]) -> XCUIApplication {
+    private func launchApp(environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
-        var launchEnvironment = [
+        app.launchEnvironment = [
             "SWIFTRIP_APP_SETTINGS_SUITE": "SwiftRipUITests.\(UUID().uuidString)",
             "SWIFTRIP_SUPPRESS_USAGE_NOTICE": "1",
             "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "1"
-        ]
-        launchEnvironment.merge(environment) { _, newValue in newValue }
-
-        for (key, value) in launchEnvironment {
-            app.launchEnvironment[key] = value
-            app.launchArguments.append("--\(key)=\(value)")
-            app.launchArguments.append("--\(key)")
-            app.launchArguments.append(value)
-            app.launchArguments.append("-\(key)")
-            app.launchArguments.append(value)
-        }
+        ].merging(environment) { _, newValue in newValue }
         app.launch()
         return app
     }
@@ -127,14 +114,6 @@ final class SwiftRipUITests: XCTestCase {
         let confirmationButton = firstExistingButton(named: confirmationButtons, in: openPanel)
         XCTAssertTrue(confirmationButton.waitForExistence(timeout: 5))
         confirmationButton.click()
-    }
-
-    @MainActor
-    private func cancelOutputPromptIfPresent(in app: XCUIApplication) {
-        let cancelButton = app.buttons["Cancel"]
-        if cancelButton.waitForExistence(timeout: 1) {
-            cancelButton.click()
-        }
     }
 
     @MainActor

@@ -162,7 +162,7 @@ struct ContentView: View {
 
     private func presentUsageNoticeIfNeeded() -> Bool {
         guard !hasPresentedUsageNotice else { return true }
-        guard !FirstRunUsageNoticePrompter.isSuppressed() else { return true }
+        guard !LaunchSwitches.current.hidesUsageNotice else { return true }
         guard !viewModel.hasAcknowledgedCurrentUsageNotice else { return true }
 
         hasPresentedUsageNotice = true
@@ -177,8 +177,9 @@ struct ContentView: View {
 
     private func presentInitialOutputDirectoryPromptIfNeeded() {
         guard !hasPresentedInitialOutputDirectoryPrompt else { return }
-        guard !FirstRunOutputPermissionPrompter.isSuppressed() else { return }
-        guard FirstRunOutputPermissionPrompter.isForced() || viewModel.needsOutputDirectoryPermission else { return }
+        let switches = LaunchSwitches.current
+        guard !switches.hidesOutputFolderPrompt else { return }
+        guard switches.forcesOutputFolderPrompt || viewModel.needsOutputDirectoryPermission else { return }
 
         hasPresentedInitialOutputDirectoryPrompt = true
         presentOutputDirectoryPicker(
@@ -255,23 +256,6 @@ struct ContentView: View {
         NSWorkspace.shared.activateFileViewerSelecting([logFileURL])
     }
 
-}
-
-private enum FirstRunUsageNoticePrompter {
-    static func isSuppressed(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        if AppLaunchConfiguration.isRunningUnderXCTest(environment: environment, arguments: arguments) {
-            return true
-        }
-
-        return AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_SUPPRESS_USAGE_NOTICE",
-            environment: environment,
-            arguments: arguments
-        )
-    }
 }
 
 #Preview {

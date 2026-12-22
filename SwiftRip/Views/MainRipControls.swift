@@ -172,35 +172,3 @@ struct RipToolbar: ToolbarContent {
         .accessibilityIdentifier(accessibilityIdentifier)
     }
 }
-
-enum FirstRunOutputPermissionPrompter {
-    static func isForced(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT",
-            environment: environment,
-            arguments: arguments
-        )
-    }
-
-    static func isSuppressed(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        if isForced(environment: environment, arguments: arguments) {
-            return false
-        }
-
-        if AppLaunchConfiguration.isRunningUnderXCTest(environment: environment, arguments: arguments) {
-            return true
-        }
-
-        return AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT",
-            environment: environment,
-            arguments: arguments
-        )
-    }
-}

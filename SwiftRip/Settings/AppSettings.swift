@@ -100,8 +100,6 @@ final class AppSettings {
     static let shared = AppSettings()
     static let currentUsageNoticeVersion = 1
 
-    private static let userDefaultsSuiteEnvironmentKey = "SWIFTRIP_APP_SETTINGS_SUITE"
-
     /// The folder to show: the chosen one, or Movies while there's none to use.
     /// A rip saves in the folder it opens with `startAccessingOutputDirectory()`.
     var outputDirectoryURL: URL {
@@ -144,7 +142,7 @@ final class AppSettings {
 
     convenience init() {
         if
-            let suiteName = AppLaunchConfiguration.value(for: Self.userDefaultsSuiteEnvironmentKey),
+            let suiteName = LaunchSwitches.current.settingsSuiteName,
             let userDefaults = UserDefaults(suiteName: suiteName) {
             self.init(userDefaults: userDefaults, fileManager: .default)
             return
