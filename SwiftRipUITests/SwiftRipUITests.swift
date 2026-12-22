@@ -12,7 +12,7 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testAccessibilitySurfacesAndMenus() throws {
-        let app = launchApp()
+        let app = XCUIApplication.launchSwiftRip()
 
         XCTAssertTrue(element("chooseDVDToolbarButton", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(element("ripToolbarButton", in: app).exists)
@@ -54,7 +54,7 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testFirstRunOutputPermissionPromptCanBeCanceled() throws {
-        let app = launchApp(environment: [
+        let app = XCUIApplication.launchSwiftRip(environment: [
             "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"
         ])
 
@@ -72,7 +72,7 @@ final class SwiftRipUITests: XCTestCase {
         try FileManager.default.createDirectory(at: invalidDVDURL, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: invalidDVDURL) }
 
-        let app = launchApp()
+        let app = XCUIApplication.launchSwiftRip()
 
         element("chooseDVDToolbarButton", in: app).click()
         chooseFolder(invalidDVDURL, confirmationButtons: ["Choose DVD…", "Choose DVD", "Open"], in: app)
@@ -80,20 +80,6 @@ final class SwiftRipUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Not a Video DVD"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Choose a folder that contains a VIDEO_TS directory."].exists)
         app.dialogs.firstMatch.buttons["OK"].click()
-    }
-
-    /// Starts SwiftRip with settings of its own. `LaunchSwitches` in the app lists what
-    /// can be set.
-    @MainActor
-    private func launchApp(environment: [String: String] = [:]) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchEnvironment = [
-            "SWIFTRIP_APP_SETTINGS_SUITE": "SwiftRipUITests.\(UUID().uuidString)",
-            "SWIFTRIP_SUPPRESS_USAGE_NOTICE": "1",
-            "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "1"
-        ].merging(environment) { _, newValue in newValue }
-        app.launch()
-        return app
     }
 
     @MainActor
