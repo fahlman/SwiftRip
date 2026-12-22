@@ -24,9 +24,9 @@ struct ContentView: View {
             hasSelectedDVD: viewModel.hasSelectedDVD,
             isEncoding: viewModel.isEncoding,
             progress: viewModel.progress,
-            remainingTimeText: remainingTimeText,
+            progressCaption: progressCaption,
             displayName: viewModel.dvdDisplayName,
-            accessibilityValue: dvdStatusAccessibilityValue
+            spokenStatus: viewModel.spokenStatus
         )
         .padding()
         .frame(
@@ -111,30 +111,11 @@ struct ContentView: View {
         chooseDVD(at: url)
     }
 
-    private var dvdStatusAccessibilityValue: String {
-        if viewModel.isEncoding, let selectedDVDName = viewModel.selectedDVDName {
-            return ([
-                AppStrings.ripping(selectedDVDName),
-                AppStrings.percentComplete(viewModel.progress.percent),
-                remainingTimeText
-            ] as [String?])
-                .compactMap(\.self)
-                .joined(separator: " ")
-        }
-
-        return viewModel.dvdDisplayName
-    }
-
-    private var remainingTimeText: String? {
+    private var progressCaption: String? {
+        guard !viewModel.isStopping else { return AppStrings.ripStopping }
         guard viewModel.isEncoding, let remainingTime = viewModel.progress.remainingTime else { return nil }
 
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        let now = Date()
-        return formatter.localizedString(
-            for: Date(timeInterval: remainingTime, since: now),
-            relativeTo: now
-        )
+        return AppStrings.remainingTime(remainingTime)
     }
 
     private func startRip() {
@@ -157,6 +138,10 @@ struct ContentView: View {
                     purpose: .startRip,
                     message: AppStrings.outputFolderPermissionMessage
                 )
+            case .endedWithMissingParts(let message):
+                await alerts.showFailure(title: AppStrings.missingPartsTitle, message: message) {
+                    viewModel.movieHasMissingParts
+                }
             case .failed(let message):
                 await alerts.showFailure(title: AppStrings.ripFailedTitle, message: message) {
                     viewModel.failureMessage == message

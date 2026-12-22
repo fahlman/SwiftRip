@@ -10,9 +10,9 @@ struct DVDStatusView: View {
     let hasSelectedDVD: Bool
     let isEncoding: Bool
     let progress: RipProgress
-    let remainingTimeText: String?
+    let progressCaption: String?
     let displayName: String
-    let accessibilityValue: String
+    let spokenStatus: String
 
     var body: some View {
         VStack {
@@ -30,7 +30,7 @@ struct DVDStatusView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(AppStrings.dvdStatusAccessibilityLabel)
-                .accessibilityValue(accessibilityValue)
+                .accessibilityValue(spokenStatus)
                 .accessibilityIdentifier("dvdStatus")
             }
             .layoutPriority(1)
@@ -48,7 +48,7 @@ struct DVDStatusView: View {
                 if isEncoding {
                     RipProgressSection(
                         progress: progress,
-                        remainingTimeText: remainingTimeText
+                        progressCaption: progressCaption
                     )
                 }
             }
@@ -86,7 +86,7 @@ struct DVDStatusView: View {
 
 struct RipProgressSection: View {
     let progress: RipProgress
-    let remainingTimeText: String?
+    let progressCaption: String?
 
     var body: some View {
         VStack {
@@ -95,12 +95,12 @@ struct RipProgressSection: View {
                 .accessibilityValue(AppStrings.percentComplete(progress.percent))
                 .accessibilityIdentifier("ripProgress")
 
-            if let remainingTimeText {
-                Text(remainingTimeText)
+            if let progressCaption {
+                Text(progressCaption)
                     .swiftRipProgressCaption()
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("ripRemainingTime")
+                    .accessibilityIdentifier("ripProgressCaption")
             }
         }
     }

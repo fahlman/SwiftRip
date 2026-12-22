@@ -10,6 +10,56 @@ import Testing
 @MainActor
 struct RipViewModelSuccessTests {
 
+    /// HandBrake skips what it can't read and exits with code 0 either way.
+    @Test(arguments: [false, true])
+    func aMovieWithMissingPartsIsReportedAndKeepsTheDisc(_ hasReadError: Bool) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        testEnvironment.appSettings.shouldAutoEjectAfterSuccessfulRip = true
+
+        let runner = RipTestSupport.ScriptedHandBrakeRunner()
+        runner.print("[11:35:06] Starting work at: Sat May 23 11:35:06 2026\n")
+        runner.print("Encoding: task 1 of 1, 50.00 %\n")
+        if hasReadError {
+            runner.print("ERROR: dvdnav: Read Error, Error reading NAV packet.\n")
+        }
+        runner.exit(code: 0)
+
+        let ripNotifier = RipTestSupport.RecordingRipNotifier()
+        let dvdDeviceEjector = RipTestSupport.RecordingDVDDeviceEjector()
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: runner,
+            ripNotifier: ripNotifier,
+            dvdDeviceEjector: dvdDeviceEjector
+        )
+        let result = await viewModel.startRip { _ in }
+
+        #expect(ripNotifier.completedOutputURLs == [testEnvironment.outputURL])
+        #expect(ripNotifier.missingPartsValues == [hasReadError])
+        #expect(testEnvironment.outputPaths == ["Movie.m4v"])
+        // Ejecting the disc clears the window's link to the log.
+        let logURL = try #require(FileManager.default.contentsOfDirectory(
+            at: testEnvironment.logDirectory,
+            includingPropertiesForKeys: nil
+        ).first)
+        let logText = try String(contentsOf: logURL, encoding: .utf8)
+        let missingParts = AppStrings.missingParts(fileName: "Movie.m4v")
+        #expect(logText.contains(missingParts) == hasReadError)
+        #expect(logText.contains(AppStrings.ripLogRipCompletedSuccessfully()) == !hasReadError)
+
+        if hasReadError {
+            let logStatus = AppStrings.logSaved(to: try #require(viewModel.logFileURL).path)
+            #expect(result == .endedWithMissingParts(message: "\(missingParts) \(logStatus)"))
+            #expect(viewModel.movieHasMissingParts)
+            #expect(dvdDeviceEjector.ejectedURLs.isEmpty)
+            #expect(viewModel.commandAvailability.canEject)
+        } else {
+            #expect(result == .ended)
+            #expect(dvdDeviceEjector.ejectedURLs == [testEnvironment.dvd.url])
+        }
+    }
+
     @Test func successfulRipKeepsOutputFileAndRevealsIt() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }

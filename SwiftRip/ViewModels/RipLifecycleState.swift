@@ -21,6 +21,8 @@ struct RipLifecycleState: Sendable {
         case ready
         case preflighting
         case ripping(RipProgress)
+        /// The user chose to stop, but HandBrake hasn't ended yet.
+        case stopping(RipProgress)
         /// With why its disc is still in the drive, if ejecting it failed.
         case completed(ejectFailureMessage: String?)
         case ejecting
@@ -34,6 +36,9 @@ struct RipLifecycleState: Sendable {
     /// The current or last rip's own file: where HandBrake is writing it, then where it
     /// ended up. Nil until HandBrake has scanned the disc, and if the rip left no file.
     var movieURL: URL?
+    /// Whether the last rip's movie isn't whole, because the disc couldn't be read all
+    /// the way. It's still true once the disc is gone.
+    private(set) var movieHasMissingParts = false
     var logFileURL: URL?
 
     var hasSelectedDVD: Bool {
@@ -57,13 +62,43 @@ struct RipLifecycleState: Sendable {
         return ejectFailureMessage
     }
 
+    /// What VoiceOver says for the disc's picture. The disc's name, the progress and
+    /// the remaining time are read from their own places in the window.
+    var spokenStatus: String {
+        switch phase {
+        case .idle:
+            return AppStrings.dvdStatusNoDVD
+        case .ready:
+            return AppStrings.dvdStatusReady
+        case .preflighting:
+            return AppStrings.dvdStatusStarting
+        case .ripping:
+            return AppStrings.dvdStatusRipping
+        case .stopping:
+            return AppStrings.ripStopping
+        case .completed:
+            return movieHasMissingParts ? AppStrings.missingPartsTitle : AppStrings.ripCompleteNotificationTitle
+        case .ejecting:
+            return AppStrings.dvdStatusEjecting
+        case .failed:
+            return AppStrings.ripFailedTitle
+        case .canceled:
+            return AppStrings.ripStopped
+        }
+    }
+
     var isEncoding: Bool {
         switch phase {
-        case .preflighting, .ripping:
+        case .preflighting, .ripping, .stopping:
             return true
         case .idle, .ready, .completed, .ejecting, .failed, .canceled:
             return false
         }
+    }
+
+    var isStopping: Bool {
+        guard case .stopping = phase else { return false }
+        return true
     }
 
     /// Whether the disc is in use, so nothing else can start with it or replace it.
@@ -76,7 +111,7 @@ struct RipLifecycleState: Sendable {
         switch phase {
         case .idle, .ready, .preflighting, .failed, .canceled:
             return .zero
-        case .ripping(let progress):
+        case .ripping(let progress), .stopping(let progress):
             return progress
         case .completed, .ejecting:
             return RipProgress(value: 1, remainingTime: 0)
@@ -92,7 +127,7 @@ struct RipLifecycleState: Sendable {
         RipCommandAvailability(
             canChooseDVD: !isUsingDVD,
             canRip: hasSelectedDVD && !isUsingDVD && !canEjectCompletedDVD,
-            canStop: isEncoding,
+            canStop: isEncoding && !isStopping,
             canEject: canEjectCompletedDVD,
             canRevealOutput: movieURL != nil,
             canRevealLog: logFileURL != nil
@@ -102,6 +137,7 @@ struct RipLifecycleState: Sendable {
     mutating func selectDVD(_ dvd: DVDVolume) {
         selectedDVD = dvd
         movieURL = nil
+        movieHasMissingParts = false
         phase = .ready
     }
 
@@ -121,17 +157,24 @@ struct RipLifecycleState: Sendable {
     mutating func beginPreflight() {
         guard hasSelectedDVD else { return }
         movieURL = nil
+        movieHasMissingParts = false
         phase = .preflighting
     }
 
     mutating func beginEncoding() {
-        guard isEncoding else { return }
+        guard case .preflighting = phase else { return }
         phase = .ripping(.zero)
     }
 
     mutating func updateProgress(_ progress: RipProgress) {
         guard case .ripping = phase else { return }
         phase = .ripping(progress)
+    }
+
+    /// The rip is still under way until HandBrake has ended.
+    mutating func beginStopping() {
+        guard isEncoding else { return }
+        phase = .stopping(progress)
     }
 
     mutating func beginEjecting() {
@@ -145,8 +188,10 @@ struct RipLifecycleState: Sendable {
         phase = .completed(ejectFailureMessage: message)
     }
 
-    mutating func markCompleted() {
-        endRip(as: .completed(ejectFailureMessage: nil))
+    mutating func markCompleted(hasMissingParts: Bool) {
+        guard isEncoding else { return }
+        movieHasMissingParts = hasMissingParts
+        phase = .completed(ejectFailureMessage: nil)
     }
 
     mutating func markFailed(message: String) {
