@@ -132,19 +132,6 @@ extension RipTestSupport {
         }
     }
 
-    /// Says how much space is free on every drive.
-    final class FreeSpaceFileManager: FileManager, @unchecked Sendable {
-        private let freeSpace: Int64
-
-        init(_ freeSpace: Int64) {
-            self.freeSpace = freeSpace
-        }
-
-        override func attributesOfFileSystem(forPath path: String) throws -> [FileAttributeKey: Any] {
-            [.systemFreeSize: NSNumber(value: freeSpace)]
-        }
-    }
-
     /// Counts the calls a rip makes, and those that hold up the main thread.
     nonisolated final class MainThreadWatchingFileManager: FileManager, @unchecked Sendable {
         private let counts = Mutex((all: 0, onMainThread: 0))

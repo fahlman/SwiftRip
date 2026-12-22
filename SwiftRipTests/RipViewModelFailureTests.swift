@@ -38,22 +38,32 @@ struct RipViewModelFailureTests {
     }
 
     /// People can act on a reason, but not on HandBrake's exit code. That's in the log.
+    /// One code can have several reasons, so a reason needs HandBrake's own message.
     @Test(arguments: [
-        (2, false, AppStrings.noMovieFound),
-        (5, false, AppStrings.unreadableDVD),
-        (4, true, AppStrings.outputDriveFull),
-        (4, false, AppStrings.ripNotCompleted),
-        (3, false, AppStrings.ripNotCompleted)
-    ] as [(Int32, Bool, String)])
-    func aFailureGivesItsReason(exitCode: Int32, isDriveFull: Bool, reason: String) async throws {
+        (2, "No title found.\n", AppStrings.noMovieFound),
+        (2, "No main feature title found.\n", AppStrings.noMovieFound),
+        (2, "ERROR: Invalid video decoder: codec 3, param 0\n", AppStrings.ripNotCompleted),
+        (5, "", AppStrings.unreadableDVD),
+        (4, writeError("No space left on device"), AppStrings.outputDriveFull),
+        (4, writeError("Input/output error"), AppStrings.ripNotCompleted),
+        (4, "[11:35:06]   + /Volumes/\(writeError("No space left on device"))", AppStrings.ripNotCompleted),
+        (3, "", AppStrings.ripNotCompleted),
+        // A crash.
+        (139, "", AppStrings.ripNotCompleted)
+    ] as [(Int32, String, String)])
+    func aFailureGivesItsReason(exitCode: Int32, line: String, reason: String) async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
+        let runner = RipTestSupport.ScriptedHandBrakeRunner()
+        if !line.isEmpty {
+            runner.print(line, to: .standardError)
+        }
+        runner.exit(code: exitCode)
         let ripNotifier = RipTestSupport.RecordingRipNotifier()
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.StubHandBrakeRunner(exitCode: exitCode, writesOutput: true),
-            fileManager: RipTestSupport.FreeSpaceFileManager(isDriveFull ? 5_000_000 : 50_000_000_000),
+            runner: runner,
             ripNotifier: ripNotifier
         )
         await viewModel.startRip { _ in }
@@ -64,6 +74,10 @@ struct RipViewModelFailureTests {
         #expect(ripNotifier.failureMessages == [reason])
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains("Exit code: \(exitCode)"))
+    }
+
+    private nonisolated static func writeError(_ error: String) -> String {
+        "ERROR: avformatMux: track 0, av_interleaved_write_frame failed with error '\(error)'\n"
     }
 
     @Test func failureSaysTheLogCouldNotBeWritten() async throws {
@@ -289,6 +303,13 @@ struct RipViewModelFailureTests {
 
         #expect(try String(contentsOf: firstLogURL, encoding: .utf8).contains("Notifications are off."))
         #expect(try !String(contentsOf: secondLogURL, encoding: .utf8).contains("Notifications are off."))
+
+        // By then, another file can have the log's name.
+        try FileManager.default.removeItem(at: firstLogURL)
+        try "another file".write(to: firstLogURL, atomically: true, encoding: .utf8)
+        await ripNotifier.failureErrorLoggers[0]("Notifications are still off.")
+
+        #expect(try String(contentsOf: firstLogURL, encoding: .utf8) == "another file")
     }
 
     @Test func failedRipKeepsOutputFileForInspection() async throws {
