@@ -4,16 +4,24 @@
 //
 
 import Foundation
+import Testing
 @testable import SwiftRip
 
 extension RipTestSupport {
+    /// Returns once `condition` is true. A busy Mac can take seconds to get there, so
+    /// this gives up only after a minute, and then fails the test instead of letting
+    /// it carry on.
     @MainActor
-    static func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
-        for _ in 0..<100 {
-            if condition() {
+    static func waitUntil(
+        sourceLocation: SourceLocation = #_sourceLocation,
+        _ condition: @escaping @MainActor () -> Bool
+    ) async {
+        let deadline = ContinuousClock.now + .seconds(60)
+        while !condition() {
+            guard ContinuousClock.now < deadline else {
+                Issue.record("Waited a minute for a state change that never came.", sourceLocation: sourceLocation)
                 return
             }
-
             try? await Task.sleep(for: .milliseconds(10))
         }
     }
