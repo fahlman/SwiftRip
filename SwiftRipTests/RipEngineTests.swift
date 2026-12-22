@@ -133,12 +133,43 @@ struct RipEngineTests {
 
         var failureMessages: [String] = []
         for await event in engine.events(for: plan, stopRequest: RipStopRequest()) {
-            if case .finished(.preflightFailed(let failure)) = event {
-                failureMessages.append(failure.message)
+            if case .finished(.preflightFailed(let message)) = event {
+                failureMessages.append(message)
             }
         }
 
         #expect(failureMessages == [AppStrings.outputDirectoryMissing])
+        #expect(runner.runCount == 0)
+    }
+
+    /// By then it's known why there's no movie, and that's worth saying.
+    @Test func aStopAfterTheDiscWasFoundMissingChangesNothing() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        try FileManager.default.removeItem(at: testEnvironment.dvd.url)
+
+        let runner = RipTestSupport.RecordingHandBrakeRunner()
+        let engine = RipEngine(
+            configuration: testEnvironment.configuration,
+            fileManager: .default,
+            handBrakeRunner: runner
+        )
+        let plan = await engine.makePlan(for: testEnvironment.dvd, outputURL: testEnvironment.outputURL)
+        let stopRequest = RipStopRequest()
+        var failureMessages: [String] = []
+        for await event in engine.events(for: plan, stopRequest: stopRequest) {
+            switch event {
+            case .discFoundMissing:
+                stopRequest.request()
+            case .finished(.preflightFailed(let message)):
+                failureMessages.append(message)
+            default:
+                break
+            }
+        }
+
+        #expect(stopRequest.isRequested)
+        #expect(failureMessages == [AppStrings.dvdNoLongerAvailable])
         #expect(runner.runCount == 0)
     }
 
