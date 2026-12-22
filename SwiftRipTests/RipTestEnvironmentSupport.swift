@@ -76,13 +76,14 @@ extension RipTestSupport {
     }
 
     @MainActor
-    static func makeTestAppSettings() -> AppSettings {
+    static func makeTestAppSettings(bookmarks: any DirectoryBookmarking = SecurityScopedBookmarks()) -> AppSettings {
         let suiteName = "SwiftRipTests-\(UUID().uuidString)"
         let userDefaults = UserDefaults(suiteName: suiteName) ?? .standard
         userDefaults.removePersistentDomain(forName: suiteName)
         return AppSettings(
             userDefaults: userDefaults,
-            fileManager: .default
+            fileManager: .default,
+            bookmarks: bookmarks
         )
     }
 
