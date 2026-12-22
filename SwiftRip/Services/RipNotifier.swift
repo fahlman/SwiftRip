@@ -3,6 +3,7 @@
 //  SwiftRip
 //
 
+import Accessibility
 import AppKit
 import Foundation
 import UserNotifications
@@ -44,13 +45,19 @@ struct SystemRipNotifier: RipNotifying {
     typealias Delivery = @MainActor @Sendable (RipNotification) async throws -> Void
 
     private let deliver: Delivery
+    private let announce: @MainActor @Sendable (String) -> Void
 
-    init(deliver: @escaping Delivery = Self.deliverToNotificationCenter) {
+    init(
+        deliver: @escaping Delivery = Self.deliverToNotificationCenter,
+        announce: @escaping @MainActor @Sendable (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+    ) {
         self.deliver = deliver
+        self.announce = announce
     }
 
     /// The user chooses the sound for a finished rip, which can be none. SwiftRip
-    /// plays it here, so the notification has no sound of its own.
+    /// plays it here, so the notification has no sound of its own. Both can be off,
+    /// so VoiceOver is always told. A failed rip has an alert, which it reads.
     @MainActor
     func notifyRipCompleted(
         outputURL: URL,
@@ -61,6 +68,7 @@ struct SystemRipNotifier: RipNotifying {
         if let soundName = sound.soundName {
             NSSound(named: soundName)?.play()
         }
+        announce(AppStrings.ripCompleteNotificationTitle)
 
         guard isNotificationEnabled else { return }
 

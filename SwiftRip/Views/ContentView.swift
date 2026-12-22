@@ -26,7 +26,7 @@ struct ContentView: View {
             progress: viewModel.progress,
             remainingTimeText: remainingTimeText,
             displayName: viewModel.dvdDisplayName,
-            accessibilityValue: dvdStatusAccessibilityValue
+            spokenStatus: viewModel.spokenStatus
         )
         .padding()
         .frame(
@@ -105,20 +105,6 @@ struct ContentView: View {
         guard viewModel.commandAvailability.canChooseDVD else { return }
 
         chooseDVD(at: url)
-    }
-
-    private var dvdStatusAccessibilityValue: String {
-        if viewModel.isEncoding, let selectedDVDName = viewModel.selectedDVDName {
-            return ([
-                AppStrings.ripping(selectedDVDName),
-                AppStrings.percentComplete(viewModel.progress.percent),
-                remainingTimeText
-            ] as [String?])
-                .compactMap(\.self)
-                .joined(separator: " ")
-        }
-
-        return viewModel.dvdDisplayName
     }
 
     private var remainingTimeText: String? {

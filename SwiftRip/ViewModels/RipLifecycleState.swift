@@ -51,6 +51,29 @@ struct RipLifecycleState: Sendable {
         return statusMessage
     }
 
+    /// What VoiceOver says for the disc's picture. The disc's name, the progress and
+    /// the remaining time are read from their own places in the window.
+    var spokenStatus: String {
+        switch phase {
+        case .idle:
+            return AppStrings.dvdStatusNoDVD
+        case .ready:
+            return AppStrings.dvdStatusReady
+        case .preflighting:
+            return AppStrings.dvdStatusStarting
+        case .ripping:
+            return AppStrings.dvdStatusRipping
+        case .completed:
+            return AppStrings.ripCompleteNotificationTitle
+        case .ejecting:
+            return AppStrings.dvdStatusEjecting
+        case .failed:
+            return AppStrings.ripFailedTitle
+        case .canceled:
+            return AppStrings.ripStopped
+        }
+    }
+
     var isEncoding: Bool {
         switch phase {
         case .preflighting, .ripping:
