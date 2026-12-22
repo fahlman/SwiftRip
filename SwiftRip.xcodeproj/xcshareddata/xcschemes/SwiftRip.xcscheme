@@ -65,19 +65,6 @@
             ReferencedContainer = "container:SwiftRip.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
-      <CommandLineArguments>
-         <CommandLineArgument
-            argument = "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1"
-            isEnabled = "YES">
-         </CommandLineArgument>
-      </CommandLineArguments>
-      <EnvironmentVariables>
-         <EnvironmentVariable
-            key = "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT"
-            value = "1"
-            isEnabled = "YES">
-         </EnvironmentVariable>
-      </EnvironmentVariables>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
