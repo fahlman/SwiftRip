@@ -11,8 +11,9 @@ actor RipLog {
     nonisolated let url: URL
     private let startedAt: Date
     private let now: @Sendable () -> Date
-    /// False if the file couldn't be created. One at `url` is then someone else's.
-    private var hasFile = false
+    /// The file this log created, or nil if it couldn't. It stays open, so that nothing
+    /// is ever written to another file that gets its name.
+    private var file: FileHandle?
     /// Kept from then on, since from there the file is missing or incomplete, even if
     /// later writes succeed.
     private var firstFailure: Error?
@@ -31,9 +32,10 @@ actor RipLog {
 
         do {
             try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+            let file = try Self.createFile(at: url)
+            self.file = file
             let header = Self.header(plan: plan, configuration: configuration, startedAt: startedAt)
-            try Data(header.utf8).write(to: url, options: .withoutOverwriting)
-            hasFile = true
+            try file.write(contentsOf: Data(header.utf8))
         } catch {
             firstFailure = error
         }
@@ -48,18 +50,16 @@ actor RipLog {
         return AppStrings.logSaved(to: url.path)
     }
 
-    /// Opens the file each time, so a log that's moved or deleted during the rip is noticed.
+    /// Writes to the log's own file, wherever that is now. If it isn't at `url` any more,
+    /// that counts as a failure, because the log can't be found there.
     func append(_ text: String) {
-        guard hasFile, !text.isEmpty else { return }
+        guard let file, !text.isEmpty else { return }
 
         do {
-            let handle = try FileHandle(forWritingTo: url)
-            defer {
-                try? handle.close()
+            try file.write(contentsOf: Data(text.utf8))
+            guard isInPlace(file) else {
+                throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path])
             }
-
-            try handle.seekToEnd()
-            try handle.write(contentsOf: Data(text.utf8))
         } catch {
             firstFailure = firstFailure ?? error
         }
@@ -86,6 +86,25 @@ actor RipLog {
         \(AppStrings.ripLogFinished(Self.timestamp(finishedAt)))
         \(AppStrings.ripLogElapsed(AppStrings.ripLogElapsedSeconds(elapsedSeconds)))
         """)
+    }
+
+    /// Creates and opens the file in one step, so it can't be one that was there already.
+    private static func createFile(at url: URL) throws -> FileHandle {
+        let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_APPEND | O_CLOEXEC, 0o644)
+        guard descriptor >= 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+
+        return FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    }
+
+    private func isInPlace(_ file: FileHandle) -> Bool {
+        var created = stat()
+        var found = stat()
+        return fstat(file.fileDescriptor, &created) == 0
+            && lstat(url.path, &found) == 0
+            && created.st_dev == found.st_dev
+            && created.st_ino == found.st_ino
     }
 
     /// A name no log has yet, even if the last one began in the same second.
