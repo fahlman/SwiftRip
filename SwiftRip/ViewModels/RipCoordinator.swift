@@ -236,7 +236,7 @@ final class RipCoordinator {
             return
         }
 
-        clearDVDSelection()
+        clearDVDSelection(statusMessage: AppStrings.initialStatusMessage)
     }
 
     private func updateState(_ update: (inout RipLifecycleState) -> Void) {
