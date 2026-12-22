@@ -41,12 +41,16 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 - Launch SwiftRip from a clean install with no saved output folder bookmark.
 - Choose an output folder when prompted and confirm Settings shows the same folder.
 - Relaunch SwiftRip and confirm the output folder bookmark is reused without a new prompt.
+- With a disc selected, change the output folder in Settings and confirm the next rip saves there.
+- Choose a folder on an external drive, disconnect the drive and press Rip. Confirm SwiftRip asks for a folder and starts nothing. Cancel, reconnect the drive and confirm the next rip saves there without asking.
 - Select a mounted DVD and confirm macOS asks for removable volume access when expected.
 - Rip an encrypted DVD and confirm the output appears in the selected folder.
 - Rip a non-encrypted DVD and confirm the output appears in the selected folder.
 - During an active rip, reveal the log and confirm HandBrake output is being written live.
-- Cancel an active rip and confirm the incomplete output file is deleted.
-- Force a rip failure and confirm the failed output and log are preserved for inspection.
+- During an active rip, confirm the unfinished movie is in a folder named `SwiftRip-…` in the output folder. After the rip, confirm the movie is in the output folder and that folder is gone.
+- Stop an active rip and confirm the incomplete movie and its `SwiftRip-…` folder are deleted, and that Activity Monitor shows no HandBrakeCLI.
+- Quit and close the window during an active rip. Confirm SwiftRip asks first both times, and that no HandBrakeCLI is left running once you confirm.
+- Force a rip failure. Confirm an alert says why, and that the failed output and log are preserved for inspection.
 - Confirm Reveal Output and Reveal Log work after success and failure.
 - Confirm auto-eject runs after a successful rip when enabled, and does not run after failure.
 - Confirm the app does not require Homebrew, MacPorts, `/usr/local`, or `/opt/local` runtime libraries.
