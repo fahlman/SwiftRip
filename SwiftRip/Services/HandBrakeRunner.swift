@@ -4,6 +4,7 @@
 //
 
 import Darwin
+import Dispatch
 import Foundation
 
 enum HandBrakeOutputChannel: Equatable, Sendable {
@@ -179,11 +180,13 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
         var buffer = Data()
 
         do {
-            for try await byte in outputHandle.bytes {
-                buffer.append(byte)
+            for try await chunk in chunks(from: outputHandle) {
+                for byte in chunk {
+                    buffer.append(byte)
 
-                if byte == Self.lineFeed || byte == Self.carriageReturn || buffer.count >= Self.outputBufferLimit {
-                    flushOutputBuffer(&buffer, channel: channel, continuation: continuation)
+                    if byte == Self.lineFeed || byte == Self.carriageReturn || buffer.count >= Self.outputBufferLimit {
+                        flushOutputBuffer(&buffer, channel: channel, continuation: continuation)
+                    }
                 }
             }
         } catch {
@@ -194,6 +197,37 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
         }
 
         flushOutputBuffer(&buffer, channel: channel, continuation: continuation)
+    }
+
+    /// Reads whatever has arrived, until the process closes its end.
+    ///
+    /// This isn't `FileHandle.bytes`, which holds one of the few threads that all
+    /// tasks share while it waits. Enough silent processes would hold every one,
+    /// and output that had already arrived would go unread.
+    private nonisolated static func chunks(from outputHandle: FileHandle) -> AsyncThrowingStream<Data, Error> {
+        AsyncThrowingStream { continuation in
+            let queue = DispatchQueue(label: "HandBrakeCLI output")
+            let pipe = DispatchIO(
+                type: .stream,
+                fileDescriptor: outputHandle.fileDescriptor,
+                queue: queue
+            ) { _ in
+                // The handle closes the pipe when it's released, so keep it until now.
+                withExtendedLifetime(outputHandle) {}
+            }
+            pipe.setLimit(lowWater: 1)
+            pipe.read(offset: 0, length: .max, queue: queue) { isDone, data, errorCode in
+                if let data, !data.isEmpty {
+                    continuation.yield(Data(data))
+                }
+
+                if errorCode != 0 {
+                    continuation.finish(throwing: POSIXError(POSIXErrorCode(rawValue: errorCode) ?? .EIO))
+                } else if isDone {
+                    continuation.finish()
+                }
+            }
+        }
     }
 
     private nonisolated static func flushOutputBuffer(
