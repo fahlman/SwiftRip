@@ -5,8 +5,9 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
 
 ## Application and tool ownership
 
-- SwiftRip is a macOS DVD-to-M4V app. It detects VIDEO_TS volumes, runs bundled
-  HandBrakeCLI, presents progress, and records logs.
+- SwiftRip is a macOS DVD-to-M4V app. It checks that the disc the user chooses
+  has a VIDEO_TS folder, runs bundled HandBrakeCLI, presents progress, and
+  records logs.
 - Preserve rip lifecycle semantics: cancellation deletes incomplete output;
   completed and failed output and diagnostic logs remain available.
 - Bundled tool maintenance belongs to three repositories: SwiftRip-Tools builds
@@ -32,12 +33,10 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   (an Xcode build phase) and the launcher. `SwiftRip-Tools/Scripts/` holds
   consumer copies owned by the SwiftRip-Tools repository.
 - `Scripts/swiftrip-script validate-repo` is the repository validation command.
-  The release checklist documents tool restoration and this unit-test command:
-
-  ```sh
-  SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
-  ```
-
+  `Scripts/swiftrip-script fast-check` fetches the bundled tools, analyzes the
+  app and runs its unit tests. `FastCheck` in
+  `Scripts/Sources/SwiftRipScriptsCore/RepositoryChecks.swift` holds the only
+  copy of those `xcodebuild` commands.
 - Interactive UI, actual DVDs, sandbox permissions, signing, and updates need
   the separate smoke checks in `RELEASE_CHECKLIST.md` when relevant. A successful
   unit test does not establish those checks.
@@ -64,18 +63,17 @@ CI (`.github/workflows/ci.yml`) runs these on the hosted runner:
 ```sh
 Scripts/swiftrip-script validate-repo
 xcrun swift test --package-path Scripts
-SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
-xcodebuild analyze -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
-SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
+Scripts/swiftrip-script fast-check
 ```
 
-If the tool fetch fails, CI still continues: it builds without the bundled
-tools and skips `BundleIntegrityTests`, and the job can still pass. That reduced
-run does not check the bundled tools, preset, license notices or Sparkle
-configuration. Before crediting a CI run as the fast check, read its log and
-confirm:
+If the bundled tools can't be downloaded, the last command still continues: it
+builds without them and skips `BundleIntegrityTests`, and the job can still
+pass. Tools that download but fail their checks stop it. The reduced run does
+not check the bundled tools, preset, license notices or Sparkle configuration.
+Before crediting a CI run as the fast check, read its log and confirm:
 
-- the "Fetch bundled tools" step succeeded and `BundleIntegrityTests` ran;
+- the "Fast check" step ends with "Fast check passed, with the bundled tools."
+  and `BundleIntegrityTests` ran;
 - the tested revision: CI on a PR checks out GitHub's merge of the head into
   the base (`HEAD is now at <sha> Merge <head> into <base>`). If the base has
   moved since, the result counts only if merging the head into the current base
@@ -87,9 +85,9 @@ If anything is missing, record the reduced coverage on the PR, name the
 evidence still needed, and reuse only what actually passed.
 
 Running the fast check locally is extra work, not a substitute for CI: book a
-time on the shared Mac first, and add an explicit
-`-derivedDataPath .build/DerivedData` (inside the task checkout, ignored by Git)
-to both `xcodebuild` commands. The unit tests run inside the app as their test
+time on the shared Mac first, and add
+`--derived-data-path .build/DerivedData` (inside the task checkout, ignored by
+Git) to `fast-check`. The unit tests run inside the app as their test
 host, so a local run starts SwiftRip under XCTest; that is not a separate
 manual launch.
 
@@ -182,7 +180,7 @@ restore.
 | Xcode 27.3 (`27C47`), its Swift and SDK | Shared Mac: `/Applications/Xcode.app` (selected by `xcode-select`). CI: `/Applications/Xcode_27.3.app` on the `xcode-27` image, chosen by `.github/actions/select-xcode` | Mac: Ryan reinstalls the release from the Mac App Store or developer.apple.com, then `sudo xcode-select -s` (needs his password). CI: the action fails closed; wait for an image that has it, or update the action and this file together |
 | Swift scripts (`Scripts/swiftrip-script`) | Built from `Scripts/Package.swift` on each run by the launcher | Rebuilt automatically; delete `Scripts/.build` if the build is stale |
 | `gh` (GitHub CLI) | Shared Mac: MacPorts, `/opt/local/bin/gh`. CI: preinstalled on the runner image | `sudo port install gh` (Ryan's password), then `gh auth login` (Ryan's account) |
-| `git`, `zsh`, `ditto`, `codesign`, `spctl`, `xcrun stapler`/`notarytool`, `shasum`, `otool`, `file` | macOS and Xcode (`/usr/bin`, via `xcrun`) | Come back with macOS or Xcode; reinstall Xcode as above |
+| `git`, `zsh`, `ditto`, `codesign`, `spctl`, `xcrun stapler`/`notarytool`, `shasum`, `otool`, `lipo`, `file` | macOS and Xcode (`/usr/bin`, via `xcrun`) | Come back with macOS or Xcode; reinstall Xcode as above |
 | HandBrakeCLI and `libdvdcss.2.dylib` | Checksummed packages from SwiftRip-Tools' GitHub releases, pinned in `SwiftRip-Tools/Manifest/` | `SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh` restores and verifies them; the sources and build scripts are in fahlman/SwiftRip-Tools at the pinned tags |
 | Sparkle framework and `generate_appcast` | Swift package pinned in `Package.resolved`; `generate_appcast` is in Xcode's resolved package artifacts (`SourcePackages/artifacts/sparkle/Sparkle/bin/`) | `xcodebuild -resolvePackageDependencies -project SwiftRip.xcodeproj`, or pass `--generate-appcast PATH` |
 | Developer ID Application certificate | Shared Mac: Ryan's login keychain. CI: secrets `DEVELOPER_ID_APPLICATION_P12_BASE64` and `DEVELOPER_ID_APPLICATION_P12_PASSWORD`, with `SWIFTRIP_KEYCHAIN_PASSWORD` | Ryan only: export or reissue from his Apple Developer account |

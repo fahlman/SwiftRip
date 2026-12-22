@@ -26,18 +26,13 @@ Scripts/swiftrip-script validate-repo
 
 ## 3. Run Local Tests
 
-- Restore bundled tool artifacts for Apple Silicon:
+- Restore the bundled tools for Apple silicon, analyze the app and run its unit tests:
 
 ```sh
-SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
+Scripts/swiftrip-script fast-check
 ```
 
-- Run the unit test suite:
-
-```sh
-SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
-```
-
+- Confirm that its last line says it passed with the bundled tools.
 
 ## 4. Run the Real App Smoke Test
 
