@@ -5,7 +5,8 @@ enum FastCheckCommand {
     static let usage = """
     Usage: Scripts/swiftrip-script fast-check [options]
 
-    Fetch the bundled tools, analyze SwiftRip and run its unit tests. If the
+    Fetch the bundled tools, analyze SwiftRip, run its unit tests, compile its
+    screen tests and check its copy of Sparkle's license. If the
     tools can't be fetched, the rest still runs, without the checks that need
     them. The last line says which it was.
 

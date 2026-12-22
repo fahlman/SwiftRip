@@ -49,5 +49,6 @@ Two workflows can propose an update as a pull request, on a branch named `automa
 - **Consume SwiftRip-Tools Update** takes a new HandBrakeCLI or libdvdcss package when SwiftRip-Tools reports one. [`BundledTools.md`](BundledTools.md) describes it. SwiftRip-Tools' own upstream check is switched off too.
 - **Sparkle Updates** checks the official `sparkle-project/Sparkle` repository weekly. When a stable release is newer than the locked version, it proposes the new pin and Sparkle's license from the same commit.
 
-An update is proposed once, until its branch is deleted. Dependabot continues to
-monitor other Swift packages but does not open duplicate Sparkle pull requests.
+Each proposes an update once, until its branch is deleted.
+
+Dependabot checks weekly for a newer Sparkle and newer GitHub Actions, and opens pull requests too. It doesn't change `SwiftRip/Resources/Licenses/Sparkle_LICENSE`. If Sparkle's license changed, the fast check fails and says where to get the new one; add it to the same pull request.

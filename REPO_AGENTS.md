@@ -34,7 +34,8 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   consumer copies owned by the SwiftRip-Tools repository.
 - `Scripts/swiftrip-script validate-repo` is the repository validation command.
   `Scripts/swiftrip-script fast-check` fetches the bundled tools, analyzes the
-  app and runs its unit tests. `FastCheck` in
+  app, runs its unit tests, compiles its screen tests and checks that the copy of
+  Sparkle's license is the pinned version's. `FastCheck` in
   `Scripts/Sources/SwiftRipScriptsCore/RepositoryChecks.swift` holds the only
   copy of those `xcodebuild` commands.
 - Interactive UI, actual DVDs, sandbox permissions, signing, and updates need

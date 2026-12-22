@@ -25,7 +25,7 @@ do {
         try RepositoryValidation.run(repository)
     case "fast-check":
         guard let options = try FastCheckCommand.Options.parse(&arguments) else { break }
-        try FastCheck.run(repository, derivedDataPath: options.derivedDataPath)
+        try await FastCheck.run(repository, derivedDataPath: options.derivedDataPath)
     case "release-zip":
         guard let options = try ReleaseZip.Options.parse(&arguments) else { break }
         _ = try withTemporaryDirectory(prefix: "swiftrip-release") {
