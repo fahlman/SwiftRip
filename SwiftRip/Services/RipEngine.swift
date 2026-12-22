@@ -117,6 +117,11 @@ nonisolated struct RipEngine: Sendable {
                 switch makeWorkingFolder(for: plan) {
                 case .success(let folder):
                     workingFolder = folder
+                case .failure(.missingDisc) where stopRequest.isRequested:
+                    // The user had given up on this disc before it turned out to be gone.
+                    continuation.yield(.finished(.canceled(exitCode: nil, cleanup: .noMovie)))
+                    continuation.finish()
+                    return
                 case .failure(let failure):
                     continuation.yield(.finished(.preflightFailed(failure)))
                     continuation.finish()
