@@ -75,6 +75,53 @@ struct MainWindowAlertsTests {
         host.close()
         #expect(await host.nextSheetEvent() == nil)
     }
+
+    /// SwiftUI runs its window through its own delegate, which the check for a rip
+    /// stands in front of.
+    @Test(.timeLimit(.minutes(1)))
+    func theWindowsOwnDelegateStillGetsItsCalls() async {
+        let ownDelegate = OwnWindowDelegate()
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.delegate = ownDelegate
+        window.orderFront(nil)
+        defer { window.close() }
+
+        let interruptionCoordinator = RipInterruptionCoordinator {}
+        let gate = WindowCloseConfirmationGate(interruptionCoordinator: interruptionCoordinator).makeCoordinator()
+        gate.attach(to: window)
+        await RipTestSupport.waitUntil { window.delegate === gate }
+
+        #expect(window.undoManager === ownDelegate.undoManager)
+
+        interruptionCoordinator.isRipActive = { true }
+        window.performClose(nil)
+        #expect(interruptionCoordinator.pendingRequest == .windowClose)
+        #expect(!ownDelegate.hasClosed)
+
+        interruptionCoordinator.isRipActive = { false }
+        window.performClose(nil)
+        #expect(ownDelegate.hasClosed)
+    }
+}
+
+@MainActor
+private final class OwnWindowDelegate: NSObject, NSWindowDelegate {
+    let undoManager = UndoManager()
+    private(set) var hasClosed = false
+
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        undoManager
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        hasClosed = true
+    }
 }
 
 /// A window with the main window's alerts, and a record of the sheets it shows.
