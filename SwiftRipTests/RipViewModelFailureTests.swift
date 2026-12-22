@@ -142,6 +142,11 @@ struct RipViewModelFailureTests {
         case .unreadableMovie:
             break
         case .lockedOutputFolder:
+            // In these tests the log's folder is in here too, and it can still be
+            // missing when HandBrake exits.
+            await RipTestSupport.waitUntil {
+                viewModel.logFileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+            }
             try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: rootPath)
         case .missingWorkingFolder:
             try FileManager.default.moveItem(at: workingFolderURL, to: movedFolderURL)
