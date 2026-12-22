@@ -24,8 +24,9 @@ final class RipInterruptionCoordinator {
     @ObservationIgnored
     var isRipActive: @MainActor () -> Bool = { false }
 
+    /// The main window, which `WindowCloseConfirmationGate` is in.
     @ObservationIgnored
-    weak var pendingWindow: NSWindow?
+    fileprivate(set) weak var window: NSWindow?
 
     @ObservationIgnored
     private let quitApp: @MainActor () -> Void
@@ -42,10 +43,9 @@ final class RipInterruptionCoordinator {
         isRipActive()
     }
 
-    func shouldConfirmWindowClose(_ window: NSWindow) -> Bool {
+    func shouldConfirmWindowClose() -> Bool {
         guard isRipActive() else { return false }
 
-        pendingWindow = window
         pendingRequest = .windowClose
         return true
     }
@@ -56,15 +56,14 @@ final class RipInterruptionCoordinator {
 
     func clearPendingRequest() {
         pendingRequest = nil
-        pendingWindow = nil
     }
 
     /// Closes the window or quits, as the user just confirmed, but only after
     /// `stopRip` returns. The rip has ended by then, so neither asks again. Takes the
-    /// request first, since the alert clears it.
+    /// request first, since the alert clears it. If the rip ended before the answer,
+    /// there's no request left and nothing to stop.
     func confirmPendingRequest(stopRip: @escaping @MainActor () async -> Void) {
-        let request = pendingRequest
-        let window = pendingWindow
+        guard let request = pendingRequest else { return }
         clearPendingRequest()
 
         Task {
@@ -75,36 +74,60 @@ final class RipInterruptionCoordinator {
                 window?.performClose(nil)
             case .appQuit:
                 quitApp()
-            case nil:
-                break
             }
         }
     }
 }
 
 struct WindowCloseConfirmationGate: NSViewRepresentable {
+    let interruptionCoordinator: RipInterruptionCoordinator
 
     func makeCoordinator() -> Coordinator {
-        Coordinator()
+        Coordinator(interruptionCoordinator: interruptionCoordinator)
     }
 
-    func makeNSView(context: Context) -> NSView {
-        NSView()
+    func makeNSView(context: Context) -> WindowObservingView {
+        let view = WindowObservingView()
+        view.didMoveToWindow = context.coordinator.attach
+        return view
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
-        Task { @MainActor in
-            guard let window = nsView.window, window.delegate !== context.coordinator else { return }
-            context.coordinator.previousDelegate = window.delegate
-            window.delegate = context.coordinator
+    func updateNSView(_ nsView: WindowObservingView, context: Context) {}
+
+    /// Says when it's in a window. SwiftUI updates a view before that, and might
+    /// not update it again.
+    final class WindowObservingView: NSView {
+        var didMoveToWindow: (@MainActor (NSWindow) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window {
+                didMoveToWindow?(window)
+            }
         }
     }
 
     final class Coordinator: NSObject, NSWindowDelegate {
         weak var previousDelegate: NSWindowDelegate?
+        private let interruptionCoordinator: RipInterruptionCoordinator
+
+        init(interruptionCoordinator: RipInterruptionCoordinator) {
+            self.interruptionCoordinator = interruptionCoordinator
+        }
+
+        func attach(to window: NSWindow) {
+            interruptionCoordinator.window = window
+
+            // SwiftUI may still be setting the window up, with its own delegate.
+            Task {
+                guard window.delegate !== self else { return }
+                previousDelegate = window.delegate
+                window.delegate = self
+            }
+        }
 
         func windowShouldClose(_ sender: NSWindow) -> Bool {
-            if RipInterruptionCoordinator.shared.shouldConfirmWindowClose(sender) {
+            if interruptionCoordinator.shouldConfirmWindowClose() {
                 return false
             }
 

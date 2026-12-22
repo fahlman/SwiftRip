@@ -2753,66 +2753,66 @@
         }
       }
     },
-    "Done. Saved to %@. Log saved to %@.": {
+    "Done. Saved to %@.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Done. Saved to %@. Log saved to %@."
+            "value": "Done. Saved to %@."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listo. Guardado en %@. Registro guardado en %@."
+            "value": "Listo. Guardado en %@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terminé. Enregistré dans %@. Journal enregistré dans %@."
+            "value": "Terminé. Enregistré dans %@."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fertig. Gespeichert unter %@. Protokoll gespeichert unter %@."
+            "value": "Fertig. Gespeichert unter %@."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "完了しました。%@に保存しました。ログは%@に保存しました。"
+            "value": "完了しました。%@に保存しました。"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fatto. Salvato in %@. Registro salvato in %@."
+            "value": "Fatto. Salvato in %@."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Concluído. Salvo em %@. Log salvo em %@."
+            "value": "Concluído. Salvo em %@."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klaar. Bewaard in %@. Logboek bewaard in %@."
+            "value": "Klaar. Bewaard in %@."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "完成。已保存到 %@。日志已保存到 %@。"
+            "value": "完成。已保存到 %@。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "완료. %@에 저장됨. 로그가 %@에 저장됨."
+            "value": "완료. %@에 저장됨."
           }
         }
       }
@@ -3457,66 +3457,66 @@
         }
       }
     },
-    "HandBrakeCLI failed with exit code %d. Log saved to %@.": {
+    "HandBrakeCLI failed with exit code %d.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI failed with exit code %d. Log saved to %@."
+            "value": "HandBrakeCLI failed with exit code %d."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI falló con el código de salida %d. Registro guardado en %@."
+            "value": "HandBrakeCLI falló con el código de salida %d."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI a échoué avec le code de sortie %d. Journal enregistré dans %@."
+            "value": "HandBrakeCLI a échoué avec le code de sortie %d."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI ist mit Exit-Code %d fehlgeschlagen. Protokoll gespeichert unter %@."
+            "value": "HandBrakeCLI ist mit Exit-Code %d fehlgeschlagen."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLIは終了コード%dで失敗しました。ログは%@に保存しました。"
+            "value": "HandBrakeCLIは終了コード%dで失敗しました。"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI non riuscito con codice di uscita %d. Registro salvato in %@."
+            "value": "HandBrakeCLI non riuscito con codice di uscita %d."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI falhou com o código de saída %d. Log salvo em %@."
+            "value": "HandBrakeCLI falhou com o código de saída %d."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI is mislukt met afsluitcode %d. Logboek bewaard in %@."
+            "value": "HandBrakeCLI is mislukt met afsluitcode %d."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI 失败，退出代码为 %d。日志已保存到 %@。"
+            "value": "HandBrakeCLI 失败，退出代码为 %d。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI가 종료 코드 %d로 실패했습니다. 로그가 %@에 저장됨."
+            "value": "HandBrakeCLI가 종료 코드 %d로 실패했습니다."
           }
         }
       }

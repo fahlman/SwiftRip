@@ -24,7 +24,7 @@ struct RipViewModelCancellationTests {
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
 
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
 
@@ -57,7 +57,7 @@ struct RipViewModelCancellationTests {
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
         let originalDVD = viewModel.selectedDVD
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
 
@@ -78,12 +78,12 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.CountingWaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let firstRipTask = Task {
+        let firstRipTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
 
         await RipTestSupport.waitUntil { runner.runCount == 1 }
-        let secondRipTask = Task {
+        let secondRipTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         try? await Task.sleep(for: .milliseconds(50))
@@ -101,7 +101,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
@@ -125,7 +125,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
@@ -170,7 +170,7 @@ struct RipViewModelCancellationTests {
         )
         #expect(viewModel.chooseDVD(at: testEnvironment.dvd.url))
         viewModel.setOutputURL(testEnvironment.outputURL)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
@@ -198,7 +198,7 @@ struct RipViewModelCancellationTests {
 
         // And the same disc can be ripped again.
         #expect(viewModel.primaryAction == .rip)
-        let retryTask = Task {
+        let retryTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { runner.runCount == 2 }
@@ -216,7 +216,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: exitCode)
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { runner.hasExited }
@@ -232,6 +232,31 @@ struct RipViewModelCancellationTests {
         #expect(!logText.contains("Outcome: Canceled"))
     }
 
+    /// The rip had already failed when the user confirmed closing or quitting. An
+    /// alert would hold up a window that's on its way out.
+    @Test(arguments: [true, false])
+    func failureIsReportedUnlessTheWindowIsClosing(_ isClosing: Bool) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: 3)
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let ripTask = Task {
+            await viewModel.startRip { _ in }
+        }
+        await RipTestSupport.waitUntil { runner.hasExited }
+
+        if isClosing {
+            await viewModel.stopRipForWindowCloseOrAppQuit()
+        } else {
+            viewModel.cancelRip()
+        }
+
+        let result = await ripTask.value
+        #expect(viewModel.failureMessage != nil)
+        #expect(result == (isClosing ? .ended : .failed(message: viewModel.statusMessage)))
+    }
+
     /// The movie's name was free when the rip began, but nothing reserves it. And
     /// without a launch, nothing where HandBrake would have written is this rip's.
     @Test(arguments: [false, true])
@@ -244,7 +269,7 @@ struct RipViewModelCancellationTests {
             findsAnotherAppsFile: findsAnotherAppsFile
         )
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { runner.outputURL != nil }
@@ -276,7 +301,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.SlowToExitHandBrakeRunner(writesOutput: hasWrittenOutput)
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
@@ -302,7 +327,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.SlowToExitHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
@@ -344,7 +369,7 @@ struct RipViewModelCancellationTests {
 
         viewModel.cancelRip()
         runner.finishExiting()
-        await ripTask.value
+        let result = await ripTask.value
 
         #expect(try String(contentsOf: workingMovieURL, encoding: .utf8) == "late output")
         #expect(viewModel.movieURL == workingMovieURL)
@@ -352,6 +377,7 @@ struct RipViewModelCancellationTests {
         #expect(viewModel.primaryAction == .rip)
         let message = AppStrings.incompleteMovieNotDeleted(path: workingMovieURL.path, errorDescription: "")
         #expect(viewModel.statusMessage.contains(message))
+        #expect(result == .failed(message: viewModel.statusMessage))
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains(message))
         #expect(logText.contains("Outcome: Canceled"))
@@ -366,7 +392,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }
@@ -391,7 +417,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: exitCode)
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { runner.hasExited }
@@ -441,7 +467,7 @@ struct RipViewModelCancellationTests {
         if asItLaunches {
             runner.onLaunch = quitAndConfirm
         }
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         if !asItLaunches {
@@ -469,7 +495,7 @@ struct RipViewModelCancellationTests {
 
         let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { viewModel.progress > 0 }

@@ -41,6 +41,7 @@ struct RipViewModelPreflightTests {
         let logURL = try #require(viewModel.logFileURL)
         let logText = try String(contentsOf: logURL, encoding: .utf8)
 
+        #expect(viewModel.failureMessage?.contains("HandBrakeCLI was not found") == true)
         #expect(logURL.deletingLastPathComponent() == logDirectory)
         #expect(logText.contains("SwiftRip Log"))
         #expect(logText.contains("Started:"))

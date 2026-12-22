@@ -116,6 +116,13 @@ struct RipLifecycleState: Sendable {
         }
     }
 
+    /// Why the last rip couldn't start or failed. A rip the user stopped isn't
+    /// a failure.
+    var failureMessage: String? {
+        guard case let .failed(_, _, _, statusMessage) = phase else { return nil }
+        return statusMessage
+    }
+
     var isEncoding: Bool {
         if case .preflighting = phase {
             return true

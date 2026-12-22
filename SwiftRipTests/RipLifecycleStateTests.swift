@@ -37,6 +37,29 @@ struct RipLifecycleStateTests {
         #expect(state.primaryAction == .eject)
     }
 
+    @Test func onlyAFailedRipHasAFailureMessage() {
+        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
+        let outputURL = URL(fileURLWithPath: "/tmp/Movie.m4v")
+        let session = makeSession(dvd: dvd, outputURL: outputURL)
+        var state = RipLifecycleState()
+        #expect(state.failureMessage == nil)
+
+        state.selectDVD(dvd, outputURL: outputURL, statusMessage: "Ready")
+        state.prepareRipSession(session, statusMessage: "Preparing")
+        #expect(state.failureMessage == nil)
+        state.markFailed(statusMessage: "The output folder does not exist.")
+        #expect(state.failureMessage == "The output folder does not exist.")
+
+        // Trying again clears it, and stopping or finishing isn't a failure.
+        state.prepareRipSession(session, statusMessage: "Preparing")
+        #expect(state.failureMessage == nil)
+        state.markCanceled(statusMessage: "Stopped")
+        #expect(state.failureMessage == nil)
+        state.prepareRipSession(session, statusMessage: "Preparing")
+        state.markCompleted(statusMessage: "Done")
+        #expect(state.failureMessage == nil)
+    }
+
     @Test func commandAvailabilityFollowsPhaseAndURLs() {
         let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
         let outputURL = URL(fileURLWithPath: "/tmp/Movie.m4v")

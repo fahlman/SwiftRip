@@ -41,7 +41,6 @@ struct RipToolOutput: Sendable {
 
 enum RipEngineEvent: Sendable {
     case sessionPrepared(RipPlan)
-    case preflightFailed(message: String)
     case encodingStarted(DVDVolume)
     /// HandBrake has scanned the disc and is writing the movie here.
     case movieStarted(URL)
@@ -81,7 +80,6 @@ struct RipEngine: Sendable {
                 case .success(let folder):
                     workingFolder = folder
                 case .failure(let failure):
-                    continuation.yield(.preflightFailed(message: failure.message))
                     continuation.yield(.finished(.preflightFailed(message: failure.message)))
                     continuation.finish()
                     return

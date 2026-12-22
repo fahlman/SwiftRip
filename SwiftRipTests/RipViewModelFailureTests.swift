@@ -10,6 +10,73 @@ import Testing
 @MainActor
 struct RipViewModelFailureTests {
 
+    /// A second request can arrive before the first has changed the window from
+    /// the last failure. It started nothing, so it has nothing to report.
+    @Test func onlyTheRequestThatStartedARipReportsItsFailure() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 4, writesOutput: false)
+        )
+        let firstResult = await viewModel.startRip { _ in }
+        #expect(firstResult == .failed(message: viewModel.statusMessage))
+
+        let retry = Task { await viewModel.startRip { _ in } }
+        let ignoredRequest = Task {
+            #expect(viewModel.commandAvailability.canRip)
+            #expect(viewModel.failureMessage != nil)
+            return await viewModel.startRip { _ in }
+        }
+
+        #expect(await ignoredRequest.value == .ignored)
+        #expect(await retry.value == .failed(message: viewModel.statusMessage))
+    }
+
+    @Test func failureSaysTheLogCouldNotBeWritten() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        try "a file, not a folder".write(to: testEnvironment.logDirectory, atomically: true, encoding: .utf8)
+
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 4, writesOutput: false)
+        )
+        guard case .failed(let message) = await viewModel.startRip(revealOutput: { _ in }) else {
+            Issue.record("Expected the rip to fail")
+            return
+        }
+
+        #expect(message.hasPrefix("\(AppStrings.handBrakeFailed(exitCode: 4)) \(AppStrings.couldNotWriteLog(""))"))
+        #expect(!message.contains("Log saved"))
+    }
+
+    /// Writing can fail partway through, such as on a full disk, and then work.
+    @Test func logWriterKeepsReportingItsFirstFailure() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        let log = RipSession(
+            input: testEnvironment.dvd,
+            outputURL: testEnvironment.outputURL,
+            arguments: [],
+            logDirectoryURL: testEnvironment.logDirectory,
+            executablePath: "",
+            libdvdcssPath: "",
+            presetURL: testEnvironment.configuration.presetURL
+        ).log
+        let writer = FileRipLogWriter()
+        #expect(await writer.start(log: log) == nil)
+        #expect(await writer.append("one") == nil)
+
+        try FileManager.default.removeItem(at: log.url)
+        #expect(await writer.append("two") != nil)
+
+        try "".write(to: log.url, atomically: true, encoding: .utf8)
+        #expect(await writer.append("three") != nil)
+        #expect(try String(contentsOf: log.url, encoding: .utf8) == "three")
+    }
+
     @Test func successfulExitWithoutOutputFileFailsRip() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
@@ -28,7 +95,7 @@ struct RipViewModelFailureTests {
         let expectedMessage = AppStrings.outputFileMissing(testEnvironment.outputURL.path)
 
         #expect(viewModel.primaryAction == .rip)
-        #expect(viewModel.statusMessage.contains(expectedMessage))
+        #expect(viewModel.failureMessage?.contains(expectedMessage) == true)
         #expect(ripNotifier.failedOutputURLs == [testEnvironment.outputURL])
         #expect(ripNotifier.failureMessages == [expectedMessage])
         #expect(logText.contains("SwiftRip: Output validation failed"))
@@ -45,7 +112,7 @@ struct RipViewModelFailureTests {
 
         let runner = RipTestSupport.ExitedBeforeStopHandBrakeRunner(exitCode: exitCode, writesOutput: false)
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { runner.hasExited }
@@ -76,7 +143,7 @@ struct RipViewModelFailureTests {
             findsAnotherAppsFile: findsAnotherAppsFile
         )
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { runner.outputURL != nil }
@@ -129,7 +196,7 @@ struct RipViewModelFailureTests {
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector
         )
-        let ripTask = Task {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
         await RipTestSupport.waitUntil { runner.hasExited }

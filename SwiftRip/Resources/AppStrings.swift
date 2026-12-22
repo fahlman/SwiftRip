@@ -17,7 +17,7 @@ enum AppStrings {
     nonisolated static let noValidDVDTitle = localized("No valid DVD")
     nonisolated static let invalidDVDSelectionTitle = localized("Not a Video DVD")
     nonisolated static let ripCompleteNotificationTitle = localized("Rip Complete")
-    nonisolated static let ripFailedNotificationTitle = localized("Rip Failed")
+    nonisolated static let ripFailedTitle = localized("Rip Failed")
     nonisolated static let stopRipConfirmationTitle = localized("Stop Rip?")
     nonisolated static let stopRipConfirmationMessage = localized("Stopping now will terminate HandBrakeCLI and delete the incomplete output file.")
     nonisolated static let keepRippingTitle = localized("Keep Ripping")
@@ -123,12 +123,12 @@ enum AppStrings {
 
     nonisolated static let ripStopped = localized("Rip stopped.")
 
-    nonisolated static func done(outputPath: String, logPath: String) -> String {
-        String(format: localized("Done. Saved to %@. Log saved to %@."), outputPath, logPath)
+    nonisolated static func done(outputPath: String) -> String {
+        String(format: localized("Done. Saved to %@."), outputPath)
     }
 
-    nonisolated static func handBrakeFailed(exitCode: Int32, logPath: String) -> String {
-        String(format: localized("HandBrakeCLI failed with exit code %d. Log saved to %@."), exitCode, logPath)
+    nonisolated static func handBrakeFailed(exitCode: Int32) -> String {
+        String(format: localized("HandBrakeCLI failed with exit code %d."), exitCode)
     }
 
     nonisolated static func missingHandBrakeCLI(path: String) -> String {
