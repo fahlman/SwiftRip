@@ -37,13 +37,13 @@ The update workflows are switched off, as [`GitHubActionsRelease.md`](GitHubActi
 3. Build and verify the Apple silicon artifacts.
 4. Publish the packages to the SwiftRip-Tools GitHub release.
 5. Dispatch the exact tool revision to SwiftRip.
-6. Update the manifest copies, provenance, and app version in SwiftRip.
-7. Push a new SwiftRip version tag for the GitHub release workflow.
+6. Open a pull request in SwiftRip with the new manifest and provenance.
 
-Every release also needs these before its tag, and the workflows don't do them. [Issue 69](https://github.com/fahlman/SwiftRip/issues/69) tracks having them open a pull request instead of pushing the tag:
+Before merging that pull request:
 
 - Update the bundled license notices if the upstream license text or included components changed.
-- Run the app test suite with the new tools.
-- Run the signed real-DVD smoke test in [`RELEASE_CHECKLIST.md`](../RELEASE_CHECKLIST.md).
+- Confirm its CI run fetched the new tools and ran the app tests with them, as [`REPO_AGENTS.md`](../REPO_AGENTS.md#the-fast-check) says.
 
-SwiftRip releases intentionally consume the exact tool revision delivered by the automatic update event; the app version tag is the release boundary.
+Before releasing it, run the signed real-DVD smoke test in [`RELEASE_CHECKLIST.md`](../RELEASE_CHECKLIST.md).
+
+SwiftRip intentionally consumes the exact tool revision delivered by the automatic update event. The app version tag is the release boundary.

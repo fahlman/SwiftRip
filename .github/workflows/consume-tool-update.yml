@@ -6,15 +6,11 @@ on:
       - swiftrip-tools-updated
 
 permissions:
-  contents: write
-
-concurrency:
-  group: swiftrip-automatic-release
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   consume:
-    name: Update SwiftRip and Create Release Tag
+    name: Propose Tools Update
     if: github.event.action == 'swiftrip-tools-updated'
     runs-on: xcode-27
 
@@ -31,7 +27,8 @@ jobs:
 
       - name: Consume exact SwiftRip-Tools revision
         env:
-          SWIFTRIP_RELEASE_BRANCH: main
+          # A pull request opened with the workflow's own token wouldn't start CI.
+          GH_TOKEN: ${{ secrets.SWIFTRIP_AUTOMATION_TOKEN }}
           TOOLS_REPOSITORY: ${{ github.event.client_payload.tools_repository }}
           TOOLS_REVISION: ${{ github.event.client_payload.tools_revision }}
           PACKAGE_VERSION: ${{ github.event.client_payload.package_version }}

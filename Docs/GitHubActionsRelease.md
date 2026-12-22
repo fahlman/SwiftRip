@@ -28,7 +28,7 @@ SwiftRip-Tools requires `SWIFTRIP_AUTOMATION_TOKEN`, with write access to SwiftR
 
 SwiftRip requires:
 
-- `SWIFTRIP_AUTOMATION_TOKEN` — pushes the automated manifest/version commit and release tag.
+- `SWIFTRIP_AUTOMATION_TOKEN` — pushes an automatic update's branch and opens its pull request, so it needs write access to contents and pull requests.
 - `DEVELOPER_ID_APPLICATION_P12_BASE64` — base64-encoded Developer ID Application certificate export.
 - `DEVELOPER_ID_APPLICATION_P12_PASSWORD` — password for that certificate export.
 - `SWIFTRIP_KEYCHAIN_PASSWORD` — temporary CI keychain password.
@@ -44,11 +44,10 @@ The repository's existing release scripts perform the build, signing, notarizati
 
 ## Automatic updates
 
-Two workflows can update SwiftRip and push a new `vVERSION` tag by themselves. Ryan had both switched off in December 2026, and they stay off until he decides otherwise:
+Two workflows can propose an update as a pull request, on a branch named `automation/…`. They change no version number, push nothing to `main` and release nothing: CI tests the pull request, it's reviewed like any other, and a release stays a separate decision. Ryan had both switched off in December 2026, and they stay off until he decides otherwise:
 
 - **Consume SwiftRip-Tools Update** takes a new HandBrakeCLI or libdvdcss package when SwiftRip-Tools reports one. [`BundledTools.md`](BundledTools.md) describes it. SwiftRip-Tools' own upstream check is switched off too.
-- **Sparkle Updates** checks the official `sparkle-project/Sparkle` repository weekly. When a stable release is newer than the locked version, it updates the pin, runs validation and tests, and pushes the tag.
+- **Sparkle Updates** checks the official `sparkle-project/Sparkle` repository weekly. When a stable release is newer than the locked version, it proposes the new pin and Sparkle's license from the same commit.
 
-They share a concurrency group so two dependency updates cannot calculate and
-publish the same SwiftRip version at the same time. Dependabot continues to
+An update is proposed once, until its branch is deleted. Dependabot continues to
 monitor other Swift packages but does not open duplicate Sparkle pull requests.

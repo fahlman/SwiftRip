@@ -17,14 +17,6 @@ struct VersionTests {
         #expect(DottedVersion("2.11.0-beta") == nil)
     }
 
-    @Test func nextReleaseVersionsMatchEachUpdateKind() throws {
-        #expect(try #require(DottedVersion("1.7")).nextSparkleRelease.description == "1.8")
-        #expect(try #require(DottedVersion("2")).nextSparkleRelease.description == "2.1")
-        #expect(try #require(DottedVersion("1.7.1")).nextSparkleRelease.description == "1.7.2")
-        #expect(try #require(DottedVersion("1.7")).nextToolsRelease.description == "1.7.1")
-        #expect(try #require(DottedVersion("1.7.1")).nextToolsRelease.description == "1.7.2")
-    }
-
     @Test func recognizesFullCommitSHAs() {
         #expect(isFullCommitSHA("bef2743ccad93e1c04e70c44cd80252d90d2637f"))
         #expect(isFullCommitSHA("BEF2743CCAD93E1C04E70C44CD80252D90D2637F"))
@@ -52,19 +44,6 @@ struct ProjectFileTests {
         #expect(ProjectFile.setting("CURRENT_PROJECT_VERSION", in: project) == "14")
         #expect(ProjectFile.sparkleMinimumVersion(in: project) == "2.6.4")
         #expect(ProjectFile.setting("SWIFT_VERSION", in: project) == nil)
-    }
-
-    @Test func setsEveryVersionSetting() throws {
-        let updated = try ProjectFile.settingVersions(marketing: try #require(DottedVersion("1.8")), project: 15, in: project)
-        #expect(updated.components(separatedBy: "MARKETING_VERSION = 1.8;").count == 3)
-        #expect(updated.components(separatedBy: "CURRENT_PROJECT_VERSION = 15;").count == 3)
-        #expect(!updated.contains("1.7;"))
-    }
-
-    @Test func failsWhenVersionSettingsAreMissing() {
-        #expect(throws: ScriptFailure.self) {
-            try ProjectFile.settingVersions(marketing: DottedVersion("1.8")!, project: 15, in: "SWIFT_VERSION = 6.0;")
-        }
     }
 
     @Test func raisesTheSparkleRequirementOnly() throws {
@@ -526,44 +505,20 @@ struct AppcastFeedTests {
     }
 }
 
-struct ReleaseVersionTests {
-    let project = "\t\tCURRENT_PROJECT_VERSION = 15;\n\t\tMARKETING_VERSION = 1.8;\n"
-
-    @Test func plansTheNextVersionBuildAndTag() throws {
-        let sparkle = try ReleaseVersion(after: project, requested: nil, next: \.nextSparkleRelease)
-        #expect(sparkle.tag == "v1.9")
-        #expect(sparkle.build == 16)
-        #expect(try ReleaseVersion(after: project, requested: nil, next: \.nextToolsRelease).tag == "v1.8.1")
-        #expect(try ReleaseVersion(after: project, requested: "2.0", next: \.nextToolsRelease).tag == "v2.0")
-    }
-
-    @Test func refusesInvalidVersions() {
-        for requested in ["2", "2.0.0.1", "v2.0", ""] {
-            #expect(throws: ScriptFailure.self) {
-                try ReleaseVersion(after: project, requested: requested, next: \.nextToolsRelease)
-            }
-        }
-        #expect(throws: ScriptFailure.self) {
-            try ReleaseVersion(after: "MARKETING_VERSION = 1.8;", requested: nil, next: \.nextToolsRelease)
-        }
-    }
-}
-
 /// Runs the real git steps against throwaway local repositories. The checkout's
 /// `origin` is a different one, which must never get anything.
-struct ReleaseCheckoutTests {
+struct UpdateCheckoutTests {
     let remote: TemporaryDirectory
     let origin: TemporaryDirectory
     let checkout: TemporaryDirectory
     let repository: Repository
-    let release: ReleaseVersion
+    let branch = "automation/sparkle-9.9.9"
 
     init() throws {
         remote = try TemporaryDirectory(prefix: "remote")
         origin = try TemporaryDirectory(prefix: "origin")
         checkout = try TemporaryDirectory(prefix: "checkout")
         repository = Repository(root: checkout.url)
-        release = try ReleaseVersion(after: "MARKETING_VERSION = 1.8;\nCURRENT_PROJECT_VERSION = 15;", requested: nil, next: \.nextSparkleRelease)
         for bare in [remote, origin] {
             try Tool.run("git", ["init", "--quiet", "--bare", "--initial-branch=main"], in: bare.url)
         }
@@ -576,7 +531,6 @@ struct ReleaseCheckoutTests {
     }
 
     private func commit(_ name: String) throws {
-        try FileManager.default.createDirectory(at: repository.path(name).deletingLastPathComponent(), withIntermediateDirectories: true)
         try repository.path(name).writeText("Something\n")
         try repository.git(["add", name])
         try repository.git(["commit", "--quiet", "-m", name])
@@ -586,39 +540,71 @@ struct ReleaseCheckoutTests {
         try repository.git(["push", "--quiet", remote.url.path, reference])
     }
 
-    private func makeCheckout(isDryRun: Bool = false) throws -> ReleaseCheckout {
-        try ReleaseCheckout(repository, release: release, remote: remote.url.path, branch: "main", isDryRun: isDryRun)
+    private func makeCheckout(isDryRun: Bool = false) throws -> UpdateCheckout? {
+        try UpdateCheckout(repository, name: "sparkle-9.9.9", remote: remote.url.path, isDryRun: isDryRun)
     }
 
-    private func references(in bare: TemporaryDirectory) throws -> String {
+    private func references(in bare: TemporaryDirectory) throws -> [String] {
         try Tool.output("git", ["for-each-ref", "--format=%(refname) %(objectname)"], in: bare.url)
+            .split(separator: "\n").map(String.init)
     }
 
-    @Test func pushesOnlyTheUpdateAndItsTag() throws {
-        try repository.git(["tag", "-a", "v0.1", "-m", "Never published"])
-        try repository.git(["config", "push.followTags", "true"])
+    private func head() throws -> String {
+        try repository.gitOutput(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
-        let update = try makeCheckout()
+    /// Changes the app and proposes that, along with a file that isn't part of it.
+    private func propose(_ update: UpdateCheckout, openPullRequest: (PullRequest) throws -> Void) throws {
         let file = repository.path("app.txt")
         try file.writeText("Updated\n")
-        try update.writeReleaseNotes("Notes\n")
         try repository.path("unrelated.md").writeText("Not part of the update\n")
-        try update.release(files: [file], message: "Update", author: "Test")
+        try update.propose(
+            files: [file], title: "Update", description: "What it changes", author: "Test", openPullRequest: openPullRequest
+        )
+    }
 
-        let head = try repository.gitOutput(["rev-parse", "HEAD"])
-        #expect(try Tool.output("git", ["rev-parse", "main"], in: remote.url) == head)
-        #expect(try Tool.output("git", ["rev-parse", "v1.9^{commit}"], in: remote.url) == head)
-        #expect(try Tool.output("git", ["tag"], in: remote.url) == "v1.9\n")
-        #expect(try Tool.output("git", ["ls-tree", "-r", "--name-only", "v1.9"], in: remote.url) == "ReleaseNotes/v1.9.md\napp.txt\n")
-        #expect(try Tool.output("git", ["log", "-1", "--format=%an"], in: remote.url) == "Test\n")
+    @Test func onlyTheUpdatesOwnBranchIsPushed() throws {
+        try repository.git(["tag", "-a", "v0.1", "-m", "Never published"])
+        try repository.git(["config", "push.followTags", "true"])
+        let published = try references(in: remote)
+
+        let update = try #require(try makeCheckout())
+        var opened: [PullRequest] = []
+        try propose(update) { opened.append($0) }
+
+        let proposed = try "refs/heads/\(branch) \(head())"
+        #expect(try references(in: remote) == [proposed] + published)
+        #expect(try Tool.output("git", ["diff", "--name-only", "main", branch], in: remote.url) == "app.txt\n")
+        #expect(try Tool.output("git", ["log", "-1", "--format=%an", branch], in: remote.url) == "Test\n")
+        #expect(opened == [PullRequest(branch: branch, title: "Update", description: "What it changes")])
         #expect(try references(in: origin).isEmpty)
         #expect(try repository.gitOutput(["config", "user.name"]) == "Someone\n")
+    }
+
+    /// The weekly check finds the same update again until it's merged.
+    @Test func anUpdateIsProposedOnce() throws {
+        let update = try #require(try makeCheckout())
+        try propose(update) { _ in }
+        try FileManager.default.removeItem(at: repository.path("unrelated.md"))
+        try repository.git(["switch", "--quiet", "main"])
+
+        #expect(try makeCheckout() == nil)
+    }
+
+    @Test func aPullRequestThatCannotBeOpenedIsReported() throws {
+        let update = try #require(try makeCheckout())
+        #expect {
+            try propose(update) { _ in throw ScriptFailure("No access") }
+        } throws: {
+            let message = ($0 as? ScriptFailure)?.message
+            return message?.contains(branch) == true && message?.contains("No access") == true
+        }
     }
 
     enum Obstacle: CaseIterable {
         case changedFile, stagedFile, newFile
         case unpublishedCommit, outdatedCheckout
-        case localTag, publishedTag, releaseNotes
+        case unfinishedUpdate
     }
 
     private func add(_ obstacle: Obstacle) throws {
@@ -637,21 +623,13 @@ struct ReleaseCheckoutTests {
             try commit("more.txt")
             try publish("main")
             try repository.git(["reset", "--quiet", "--hard", "HEAD~1"])
-        case .localTag:
-            try repository.git(["tag", "v1.9"])
-        case .publishedTag:
-            try repository.git(["tag", "-a", "v1.9", "-m", "Published"])
-            try publish("v1.9")
-            try repository.git(["tag", "-d", "v1.9"])
-        case .releaseNotes:
-            try commit("ReleaseNotes/v1.9.md")
-            try publish("main")
+        case .unfinishedUpdate:
+            try repository.git(["branch", branch])
         }
     }
 
     @Test(arguments: Obstacle.allCases)
-    func anUpdateCannotStartIfAnythingElseCouldGoOutOrBeReplaced(_ obstacle: Obstacle) throws {
-        #expect(throws: Never.self) { try makeCheckout() }
+    func anUpdateCannotStartIfAnythingElseCouldGoOut(_ obstacle: Obstacle) throws {
         try add(obstacle)
         #expect(throws: ScriptFailure.self) { try makeCheckout() }
     }
@@ -659,25 +637,26 @@ struct ReleaseCheckoutTests {
     @Test func aDryRunCanStartAnywhereAndPushesNothing() throws {
         try commit("more.txt")
         let published = try references(in: remote)
-        let head = try repository.gitOutput(["rev-parse", "HEAD"])
+        let start = try head()
 
-        let update = try makeCheckout(isDryRun: true)
-        try update.writeReleaseNotes("Notes\n")
-        try update.release(files: [], message: "Update", author: "Test")
+        let update = try #require(try makeCheckout(isDryRun: true))
+        var opened = 0
+        try propose(update) { _ in opened += 1 }
+
+        #expect(opened == 0)
         #expect(try references(in: remote) == published)
-        #expect(try repository.gitOutput(["rev-parse", "HEAD"]) == head)
-        #expect(try repository.gitOutput(["tag"]).isEmpty)
-
-        #expect(throws: ScriptFailure.self) { try makeCheckout(isDryRun: true) }
+        #expect(try head() == start)
+        #expect(try repository.gitOutput(["branch", "--format=%(refname:short)"]) == "main\n")
     }
 
     @Test func aReleaseComesFromTheCommitItsTagNames() throws {
-        let head = try repository.gitOutput(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let start = try head()
         let releaseCommit = { try repository.releaseCommit(tag: "v1.9", remote: remote.url.path) }
-        #expect(try releaseCommit() == head)
+        #expect(try releaseCommit() == start)
 
-        try add(.publishedTag)
-        #expect(try releaseCommit() == head)
+        try repository.git(["tag", "-a", "v1.9", "-m", "Published"])
+        try publish("v1.9")
+        #expect(try releaseCommit() == start)
 
         try add(.newFile)
         #expect(throws: ScriptFailure.self) { try releaseCommit() }
@@ -687,12 +666,10 @@ struct ReleaseCheckoutTests {
         #expect(throws: ScriptFailure.self) { try releaseCommit() }
     }
 
-    /// A repository that can't be read isn't proof that a tag is free.
+    /// A repository that can't be read isn't proof that a branch or tag is free.
     @Test func failsWhenTheRemoteCannotBeRead() throws {
         let missing = remote.url.appending(path: "missing").path
-        #expect(throws: ScriptFailure.self) {
-            try ReleaseCheckout(repository, release: release, remote: missing, branch: "main", isDryRun: true)
-        }
+        #expect(throws: ScriptFailure.self) { try UpdateCheckout(repository, name: "sparkle-9.9.9", remote: missing) }
         #expect(throws: ScriptFailure.self) { try repository.releaseCommit(tag: "v1.9", remote: missing) }
     }
 }

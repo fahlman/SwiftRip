@@ -69,8 +69,16 @@ public enum FastCheck {
         let hasTools = Tool.succeedsShowingOutput(repository.fetchToolsScript.path, [])
         say(hasTools ? "Bundled tools fetched." : "Bundled tools could not be fetched. Continuing without them.")
 
+        let pin = try PackageResolved.sparklePin(in: repository.packageResolved.readText())
         for step in steps(project: repository.project.path, hasTools: hasTools, derivedDataPath: derivedDataPath) {
             try Tool.run("/usr/bin/xcodebuild", step.arguments, environment: step.environment)
+        }
+
+        // Xcode picks another Sparkle if it can't use the pinned one, and says nothing. These
+        // checks would then be about a Sparkle that SwiftRip doesn't ship.
+        let used = try PackageResolved.sparklePin(in: repository.packageResolved.readText())
+        if used != pin {
+            throw ScriptFailure("ERROR: Xcode used Sparkle \(used.version) (\(used.revision)) instead of the pinned \(pin.version) (\(pin.revision)).")
         }
 
         say(hasTools

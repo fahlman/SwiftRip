@@ -15,20 +15,6 @@ public enum ProjectFile {
         return value
     }
 
-    /// Sets every `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`.
-    public static func settingVersions(marketing: DottedVersion, project: Int, in text: String) throws -> String {
-        let marketingPattern = /(\bMARKETING_VERSION = )[0-9.]+(;)/
-        let projectPattern = /(\bCURRENT_PROJECT_VERSION = )[0-9]+(;)/
-        let marketingCount = text.matches(of: marketingPattern).count
-        let projectCount = text.matches(of: projectPattern).count
-        if marketingCount == 0 || projectCount == 0 {
-            throw ScriptFailure("ERROR: Could not update Xcode versions: marketing=\(marketingCount), project=\(projectCount)")
-        }
-        return text
-            .replacing(marketingPattern) { "\($0.1)\(marketing)\($0.2)" }
-            .replacing(projectPattern) { "\($0.1)\(project)\($0.2)" }
-    }
-
     /// The Sparkle package requirement's `minimumVersion`.
     public static func sparkleMinimumVersion(in text: String) -> String? {
         setting("minimumVersion", in: text)

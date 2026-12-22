@@ -1,14 +1,14 @@
 import Foundation
 import SwiftRipScriptsCore
 
-/// Consumes an exact SwiftRip-Tools package, records its provenance, bumps
-/// the app version, and pushes a release tag for the release workflow.
+/// Consumes an exact SwiftRip-Tools package, records its provenance, and opens a pull
+/// request with the result.
 struct ConsumeToolsUpdate {
     static let usage = """
     Usage: Scripts/swiftrip-script consume-tools-update [options]
 
-    Consume an exact SwiftRip-Tools update, bump SwiftRip's version, commit the
-    new provenance, and push a version tag for the GitHub release workflow.
+    Consume an exact SwiftRip-Tools update, record where it came from, and open a
+    pull request. It changes no version number and releases nothing.
 
     Options:
       --tools-repository REPOSITORY  SwiftRip-Tools repository, owner/name.
@@ -20,13 +20,11 @@ struct ConsumeToolsUpdate {
       --libdvdcss-version VERSION     libdvdcss version in the package.
       --libdvdcss-source-tag TAG      Exact SwiftRip-libdvdcss source tag.
       --libdvdcss-source-commit SHA   Exact SwiftRip-libdvdcss source commit.
-      --release-version VERSION       App version; defaults to the next patch version.
     """
 
     struct Options {
         var toolsRepository = environmentValue("SWIFTRIP_TOOLS_REPOSITORY") ?? "fahlman/SwiftRip-Tools"
         var values: [String: String] = [:]
-        var releaseVersion: String?
 
         static let requiredOptions = [
             "--tools-revision", "--package-version",
@@ -39,7 +37,6 @@ struct ConsumeToolsUpdate {
             while let argument = arguments.next() {
                 switch argument {
                 case "--tools-repository": options.toolsRepository = try arguments.value(for: argument)
-                case "--release-version": options.releaseVersion = try arguments.value(for: argument)
                 case let option where requiredOptions.contains(option):
                     options.values[option] = try arguments.value(for: option)
                 case "-h", "--help":
@@ -54,8 +51,8 @@ struct ConsumeToolsUpdate {
             return options
         }
 
-        var update: ReleaseNotes.ToolsUpdate {
-            ReleaseNotes.ToolsUpdate(
+        var update: ToolsUpdate {
+            ToolsUpdate(
                 handBrakeVersion: values["--handbrake-version"]!,
                 libdvdcssVersion: values["--libdvdcss-version"]!,
                 packageVersion: values["--package-version"]!,
@@ -70,7 +67,6 @@ struct ConsumeToolsUpdate {
 
     let options: Options
     let repository: Repository
-    let targetBranch = environmentValue("SWIFTRIP_RELEASE_BRANCH") ?? "main"
 
     func run() async throws {
         let update = options.update
@@ -106,25 +102,20 @@ struct ConsumeToolsUpdate {
         )
         offer = try ProvenanceDocuments.settingToolsRevision(update.toolsRevision, repository: options.toolsRepository, in: offer)
 
-        var projectText = try repository.projectFile.readText()
-        let release = try ReleaseVersion(after: projectText, requested: options.releaseVersion, next: \.nextToolsRelease)
-        let checkout = try ReleaseCheckout(repository, release: release, branch: targetBranch)
-        projectText = try ProjectFile.settingVersions(marketing: release.version, project: release.build, in: projectText)
+        guard let checkout = try UpdateCheckout(repository, name: "tools-\(update.packageVersion)") else { return }
 
         try manifest.write(to: repository.toolsManifest)
         try repository.thirdPartyNotices.writeText(notices)
         try repository.sourceOffer.writeText(offer)
-        try repository.projectFile.writeText(projectText)
-
-        try checkout.writeReleaseNotes(ReleaseNotes.toolsUpdate(appVersion: release.version, update))
 
         say("Validating SwiftRip update before committing...")
         try RepositoryValidation.run(repository)
 
-        try checkout.release(
-            files: [repository.toolsManifest, repository.projectFile, repository.thirdPartyNotices, repository.sourceOffer],
-            message: "Update bundled tools to HandBrake \(update.handBrakeVersion) and libdvdcss \(update.libdvdcssVersion)",
-            author: "SwiftRip release automation"
+        try checkout.propose(
+            files: [repository.toolsManifest, repository.thirdPartyNotices, repository.sourceOffer],
+            title: "Update bundled tools to HandBrake \(update.handBrakeVersion) and libdvdcss \(update.libdvdcssVersion)",
+            description: update.description,
+            author: "SwiftRip tools update"
         )
     }
 
@@ -134,5 +125,33 @@ struct ConsumeToolsUpdate {
             throw ScriptFailure("ERROR: \(name) is not a valid SwiftRip-Tools manifest.")
         }
         return version
+    }
+}
+
+/// A SwiftRip-Tools package and the source it was built from.
+struct ToolsUpdate {
+    var handBrakeVersion: String
+    var libdvdcssVersion: String
+    var packageVersion: String
+    var toolsRevision: String
+    var handBrakeSourceTag: String
+    var handBrakeSourceCommit: String
+    var libdvdcssSourceTag: String
+    var libdvdcssSourceCommit: String
+
+    /// The text of its pull request.
+    var description: String {
+        """
+        Updates the bundled tools from their upstream releases.
+
+        - HandBrakeCLI: \(handBrakeVersion)
+        - libdvdcss: \(libdvdcssVersion)
+        - SwiftRip-Tools package: \(packageVersion)
+        - SwiftRip-Tools revision: \(toolsRevision)
+        - SwiftRip-HandBrake source: \(handBrakeSourceTag) (\(handBrakeSourceCommit))
+        - SwiftRip-libdvdcss source: \(libdvdcssSourceTag) (\(libdvdcssSourceCommit))
+
+        `Docs/BundledTools.md` says what to check before merging this and before releasing it.
+        """
     }
 }
