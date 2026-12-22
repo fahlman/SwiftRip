@@ -76,23 +76,18 @@ struct RipViewModelCancellationTests {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
-        let runner = RipTestSupport.CountingWaitingHandBrakeRunner()
+        let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let firstRipTask = Task<Void, Never> {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
-
         await RipTestSupport.waitUntil { runner.runCount == 1 }
-        let secondRipTask = Task<Void, Never> {
-            await viewModel.startRip { _ in }
-        }
-        try? await Task.sleep(for: .milliseconds(50))
 
+        #expect(await viewModel.startRip { _ in } == .ignored)
         #expect(runner.runCount == 1)
 
         viewModel.cancelRip()
-        await firstRipTask.value
-        await secondRipTask.value
+        await ripTask.value
     }
 
     @Test func cancelRipDeletesIncompleteOutputFile() async throws {

@@ -20,7 +20,7 @@ struct RipViewModelPreflightTests {
         }
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
 
-        let appSettings = RipTestSupport.makeTestAppSettings()
+        let appSettings = try RipTestSupport.makeTestAppSettings()
         try appSettings.setOutputDirectory(outputDirectory)
         let viewModel = RipTestSupport.makeViewModel(
             configuration: RipConfiguration(

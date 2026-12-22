@@ -33,7 +33,7 @@ extension RipTestSupport {
         fileManager: FileManager = .default,
         handBrakeRunner: HandBrakeRunning = StubHandBrakeRunner(exitCode: 0, writesOutput: false),
         dvdInputAccessProvider: any SecurityScopedResourceAccessProviding = RecordingAccessProvider(),
-        appSettings: AppSettings? = nil,
+        appSettings: AppSettings,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
         dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector(),
         logDirectoryURL: URL = FileManager.default.temporaryDirectory
@@ -45,7 +45,7 @@ extension RipTestSupport {
             fileManager: fileManager,
             handBrakeRunner: handBrakeRunner,
             dvdInputAccessProvider: dvdInputAccessProvider,
-            appSettings: appSettings ?? makeTestAppSettings(),
+            appSettings: appSettings,
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector,
             logDirectoryURL: logDirectoryURL,
@@ -62,33 +62,18 @@ extension RipTestSupport {
         dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector(),
         dateProvider: @escaping @Sendable () -> Date = Date.init
     ) -> RipViewModel {
-        let viewModel = RipViewModel(environment: RipEnvironment(
+        let viewModel = makeViewModel(
             configuration: environment.configuration,
             fileManager: fileManager,
             handBrakeRunner: runner,
-            dvdInputAccessProvider: RecordingAccessProvider(),
             appSettings: environment.appSettings,
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector,
             logDirectoryURL: environment.logDirectory,
             dateProvider: dateProvider
-        ))
-
+        )
         viewModel.selectDVD(environment.dvd)
         return viewModel
-    }
-
-    @MainActor
-    static func makeTestAppSettings() -> AppSettings {
-        let suiteName = "SwiftRipTests-\(UUID().uuidString)"
-        let userDefaults = UserDefaults(suiteName: suiteName) ?? .standard
-        userDefaults.removePersistentDomain(forName: suiteName)
-        return AppSettings(
-            userDefaults: userDefaults,
-            fileManager: .default,
-            bookmarks: PathBookmarks(),
-            accessProvider: RecordingAccessProvider()
-        )
     }
 
     @MainActor
@@ -117,7 +102,7 @@ extension RipTestSupport {
             ofItemAtPath: handBrakeURL.path
         )
 
-        let appSettings = makeTestAppSettings()
+        let appSettings = try makeTestAppSettings()
         try appSettings.setOutputDirectory(rootURL)
 
         return RunnableTestEnvironment(
