@@ -50,7 +50,7 @@ struct RipLogTests {
             "Encoding: task 1 of 1, 100.00 %",
             "",
             "SwiftRip: Rip completed successfully",
-            "SwiftRip: Completed output protected from cancellation cleanup: \(outputPath)",
+            "Completed output protected from cancellation cleanup: \(outputPath)",
             "Outcome: Completed",
             "Finished: 2026-01-02T03:04:05.000Z",
             "Elapsed: 0.00 seconds",
