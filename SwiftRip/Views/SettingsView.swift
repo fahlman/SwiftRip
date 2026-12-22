@@ -117,7 +117,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("resetOutputDirectoryButton")
             }
             .buttonStyle(.bordered)
-            .disabled(settings.isUsingDefaultOutputDirectory)
+            .disabled(!settings.hasChosenOutputDirectory)
         }
     }
 

@@ -12,8 +12,8 @@ public enum AppcastFeeds {
     ///
     /// The feeds change in a new clone, so nobody's unfinished work can be in the way
     /// or go out with them. They're committed there before `publishRelease` is called,
-    /// so only the push is left to fail once the release is out. If either fails,
-    /// nothing after it happens.
+    /// so only pushing that commit is left to fail once the release is out. If either
+    /// fails, nothing after it happens.
     public static func publish(
         _ appcast: URL,
         message: String,
@@ -31,6 +31,11 @@ public enum AppcastFeeds {
             } catch {
                 throw ScriptFailure("ERROR: Could not clone the existing \(branch) publishing branch.")
             }
+            // Git also clones a tag with that name, which GitHub Pages doesn't publish.
+            let cloned = Tool.outputIfSuccessful("git", ["symbolic-ref", "HEAD"], in: pages)
+            guard cloned == "refs/heads/\(branch)\n" else {
+                throw ScriptFailure("ERROR: \(branch) is a tag, not the publishing branch.")
+            }
 
             try Data().write(to: pages.appending(path: ".nojekyll"))
             for name in fileNames {
@@ -46,6 +51,7 @@ public enum AppcastFeeds {
                 try Tool.run("git", ["config", "user.email", email], in: pages)
                 try Tool.run("git", ["commit", "-m", message], in: pages)
             }
+            let commit = try Repository(root: pages).head()
 
             try publishRelease()
 
@@ -54,7 +60,11 @@ public enum AppcastFeeds {
                 return
             }
             do {
-                try Tool.run("git", ["push", "origin", branch], environment: environment, in: pages)
+                // By address: git can be set to give a clone's remote another name.
+                try Tool.run(
+                    "git", ["push", "--no-follow-tags", remote, "\(commit):refs/heads/\(branch)"],
+                    environment: environment, in: pages
+                )
             } catch {
                 throw ScriptFailure("ERROR: The GitHub release is out, but its appcast could not be pushed, so Sparkle doesn't offer it yet.")
             }

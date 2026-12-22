@@ -26,12 +26,13 @@ final class SwiftRipUITests: XCTestCase {
         XCTAssertTrue(element("settingsWindow", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Output Location:"].exists)
         XCTAssertTrue(app.staticTexts["Filename Format:"].exists)
-        XCTAssertTrue(app.staticTexts["Completion"].exists)
-        XCTAssertTrue(app.staticTexts["Sound:"].exists)
+        XCTAssertTrue(app.buttons["Change…"].exists)
+
+        app.staticTexts["Completion"].firstMatch.click()
+        XCTAssertTrue(app.staticTexts["Sound:"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.checkBoxes["Show notification when finished"].exists)
         XCTAssertTrue(app.checkBoxes["Reveal completed file in Finder"].exists)
         XCTAssertTrue(app.checkBoxes["Eject DVD after successful rip"].exists)
-        XCTAssertTrue(app.buttons["Change…"].exists)
 
         app.typeKey("w", modifierFlags: .command)
 

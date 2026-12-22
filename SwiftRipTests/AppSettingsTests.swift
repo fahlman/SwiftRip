@@ -19,7 +19,7 @@ struct AppSettingsTests {
         #expect(!settings.shouldAutoEjectAfterSuccessfulRip)
         #expect(settings.outputFilenameFormat == .titleCase)
         #expect(!settings.hasAcknowledgedCurrentUsageNotice)
-        #expect(settings.isUsingDefaultOutputDirectory)
+        #expect(!settings.hasChosenOutputDirectory)
         #expect(settings.needsOutputDirectoryPermission)
     }
 
@@ -108,7 +108,7 @@ struct AppSettingsTests {
         let moviesURL = AppSettings.defaultMoviesDirectory(using: .default)
 
         #expect(settings.outputDirectoryURL == moviesURL)
-        #expect(settings.isUsingDefaultOutputDirectory)
+        #expect(settings.hasChosenOutputDirectory)
         #expect(settings.needsOutputDirectoryPermission)
     }
 
