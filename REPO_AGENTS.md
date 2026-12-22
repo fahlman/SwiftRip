@@ -5,8 +5,9 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
 
 ## Application and tool ownership
 
-- SwiftRip is a macOS DVD-to-M4V app. It detects VIDEO_TS volumes, runs bundled
-  HandBrakeCLI, presents progress, and records logs.
+- SwiftRip is a macOS DVD-to-M4V app. It checks that the disc the user chooses
+  has a VIDEO_TS folder, runs bundled HandBrakeCLI, presents progress, and
+  records logs.
 - Preserve rip lifecycle semantics: cancellation deletes incomplete output;
   completed and failed output and diagnostic logs remain available.
 - Bundled tool maintenance belongs to three repositories: SwiftRip-Tools builds
