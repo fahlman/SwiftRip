@@ -66,7 +66,6 @@ enum OutputFilenameFormat: String, CaseIterable, Identifiable, Sendable {
 
 struct OutputFilenameFormatter: Sendable {
     private static let movieFileExtension = "m4v"
-    private static let datedFilenameDateFormat = "yyyy-MM-dd"
 
     private let dateProvider: @Sendable () -> Date
 
@@ -82,7 +81,7 @@ struct OutputFilenameFormatter: Sendable {
         case .originalName:
             baseName = dvdName
         case .datedTitleCase:
-            baseName = "\(titleCasedDVDName(dvdName)) - \(Self.filenameDateFormatter.string(from: dateProvider()))"
+            baseName = "\(titleCasedDVDName(dvdName)) - \(FileNameDate.day(dateProvider()))"
         }
 
         return "\(baseName).\(Self.movieFileExtension)"
@@ -92,12 +91,6 @@ struct OutputFilenameFormatter: Sendable {
         name
             .replacingOccurrences(of: "_", with: " ")
             .capitalized
-    }
-
-    private static var filenameDateFormatter: DateFormatter {
-        let formatter = DateFormatter()
-        formatter.dateFormat = datedFilenameDateFormat
-        return formatter
     }
 }
 
