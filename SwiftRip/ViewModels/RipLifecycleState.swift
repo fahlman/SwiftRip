@@ -34,7 +34,7 @@ struct RipLifecycleState: Sendable {
     /// Nil while idle, and once the last rip's disc is gone.
     private(set) var selectedDVD: DVDVolume?
     /// The disc went away while it was in use. It's let go when that ends.
-    private(set) var isDVDGone = false
+    private var isDVDGone = false
     /// The current or last rip's own file: where HandBrake is writing it, then where it
     /// ended up. Nil until HandBrake has scanned the disc, and if the rip left no file.
     var movieURL: URL?

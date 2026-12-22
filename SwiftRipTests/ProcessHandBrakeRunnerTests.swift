@@ -168,6 +168,29 @@ struct ProcessHandBrakeRunnerTests {
         #expect(!FileManager.default.fileExists(atPath: fileURL.path))
     }
 
+    /// The user's own choice to stop is what the rip should end with.
+    @Test(arguments: [false, true])
+    func aDiscGoneBeforeLaunchRunsNothing(isStopRequested: Bool) async {
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let stopRequest = RipStopRequest()
+        stopRequest.discDidGoAway()
+        if isStopRequested {
+            stopRequest.request()
+        }
+
+        let (outcome, outputs) = await collect(
+            ProcessHandBrakeRunner(),
+            executablePath: "/usr/bin/touch",
+            arguments: [fileURL.path],
+            stopRequest: stopRequest
+        )
+
+        #expect(outcome == (isStopRequested ? .stoppedBeforeLaunch : .discGoneBeforeLaunch))
+        #expect(outputs.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path))
+    }
+
     private func collect(
         _ runner: ProcessHandBrakeRunner,
         executablePath: String,

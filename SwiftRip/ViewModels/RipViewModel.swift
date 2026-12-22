@@ -130,6 +130,7 @@ final class RipViewModel {
         }
         guard state.selectedDVD?.isOnVolume(at: volumeURL) == true else { return }
 
+        activeStopRequest?.discDidGoAway()
         state.removeDVD()
         clearAccessToRemovedDVD()
     }
@@ -268,8 +269,7 @@ final class RipViewModel {
         await beginLog(for: plan)
 
         var result = RipStartResult.ended
-        let events = ripEngine.events(for: plan, stopRequest: stopRequest) { !self.state.isDVDGone }
-        for await event in events {
+        for await event in ripEngine.events(for: plan, stopRequest: stopRequest) {
             await handleRipEngineEvent(event, of: plan, revealOutput: revealOutput)
 
             // Read as the rip ends, before the user can choose another disc.

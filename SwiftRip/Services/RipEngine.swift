@@ -104,15 +104,7 @@ nonisolated struct RipEngine: Sendable {
 
     /// Runs one rip. `.finished` comes only once no HandBrake process is left,
     /// including after a stop.
-    ///
-    /// Getting ready can take a while, and another disc can be in the same place by the
-    /// end of it. `isInputStillThere` is asked last, and says whether it's still the disc
-    /// that was chosen.
-    func events(
-        for plan: RipPlan,
-        stopRequest: RipStopRequest,
-        isInputStillThere: @escaping @MainActor @Sendable () -> Bool
-    ) -> AsyncStream<RipEngineEvent> {
+    func events(for plan: RipPlan, stopRequest: RipStopRequest) -> AsyncStream<RipEngineEvent> {
         AsyncStream { continuation in
             Task {
                 if stopRequest.isRequested {
@@ -127,16 +119,6 @@ nonisolated struct RipEngine: Sendable {
                     workingFolder = folder
                 case .failure(let failure):
                     continuation.yield(.finished(.preflightFailed(failure)))
-                    continuation.finish()
-                    return
-                }
-
-                // The runner deals with a stop that came first.
-                guard await isInputStillThere() || stopRequest.isRequested else {
-                    if let message = workingFolder.removeIfEmpty() {
-                        continuation.yield(.workingFolderKept(message: message))
-                    }
-                    continuation.yield(.finished(.preflightFailed(.missingDisc)))
                     continuation.finish()
                     return
                 }
@@ -228,6 +210,8 @@ nonisolated struct RipEngine: Sendable {
             return .canceled(exitCode: exitCode, cleanup: workingFolder.deleteMovie())
         case .stoppedBeforeLaunch:
             return .canceled(exitCode: nil, cleanup: .noMovie)
+        case .discGoneBeforeLaunch:
+            return .preflightFailed(.missingDisc)
         case .launchFailed:
             return .failed(exitCode: Self.unknownExitCode, cause: .unknown, placement: .noMovie)
         }
