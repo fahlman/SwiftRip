@@ -24,7 +24,6 @@ enum AppStrings {
     nonisolated static let dvdStatusAccessibilityLabel = localized("DVD status")
     nonisolated static let progressAccessibilityLabel = localized("Rip progress")
     nonisolated static let initialStatusMessage = localized("Choose a DVD and output file to begin.")
-    nonisolated static let fallbackMovieName = localized("Movie")
     nonisolated static let showLicensesTitle = localized("Show Licenses")
     nonisolated static let versionUnknown = localized("Version unknown")
     nonisolated static let settingsFilesTitle = localized("Files")

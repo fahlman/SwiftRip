@@ -16,7 +16,6 @@ struct ContentView: View {
     @State private var outputDirectoryPickerMessage: String?
     @State private var hasPresentedUsageNotice = false
     @State private var hasPresentedInitialOutputDirectoryPrompt = false
-    @State private var hasRunLaunchAutomation = false
 
     private static let chooseDVDTitle = AppStrings.chooseDVDTitle
 
@@ -64,7 +63,7 @@ struct ContentView: View {
             }
             Task { @MainActor in
                 await Task.yield()
-                continueLaunchAutomationIfAllowed()
+                presentFirstRunPromptsIfNeeded()
             }
         }
         .onChange(of: viewModel.isEncoding) { _, isEncoding in
@@ -160,10 +159,9 @@ struct ContentView: View {
         }
     }
 
-    private func continueLaunchAutomationIfAllowed() {
+    private func presentFirstRunPromptsIfNeeded() {
         guard presentUsageNoticeIfNeeded() else { return }
         presentInitialOutputDirectoryPromptIfNeeded()
-        runLaunchAutomationIfNeeded()
     }
 
     private func presentUsageNoticeIfNeeded() -> Bool {
@@ -178,7 +176,7 @@ struct ContentView: View {
 
     private func acknowledgeUsageNotice() {
         viewModel.acknowledgeCurrentUsageNotice()
-        continueLaunchAutomationIfAllowed()
+        presentFirstRunPromptsIfNeeded()
     }
 
     private func presentInitialOutputDirectoryPromptIfNeeded() {
@@ -191,17 +189,6 @@ struct ContentView: View {
             purpose: .firstRun,
             message: AppStrings.firstRunOutputFolderMessage
         )
-    }
-
-    private func runLaunchAutomationIfNeeded() {
-        guard !hasRunLaunchAutomation else { return }
-        hasRunLaunchAutomation = true
-
-        guard let invalidDVDPath = AppLaunchConfiguration.value(for: "SWIFTRIP_UI_TEST_INVALID_DVD_PATH") else {
-            return
-        }
-
-        chooseDVD(at: URL(fileURLWithPath: invalidDVDPath, isDirectory: true))
     }
 
     private func chooseDVD(at url: URL) {

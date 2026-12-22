@@ -66,10 +66,6 @@ enum RipStartResult: Equatable {
 
 @MainActor
 final class RipCoordinator {
-    static let initialStatusMessage = AppStrings.initialStatusMessage
-    private static let fallbackMovieName = AppStrings.fallbackMovieName
-    private static let movieFileExtension = "m4v"
-
     private enum RipFinishOutcome {
         case completed(revealOutput: @MainActor @Sendable (URL) -> Void)
         case failed(RipPlacement)
@@ -116,13 +112,6 @@ final class RipCoordinator {
 
     var stateSnapshot: RipLifecycleState {
         state
-    }
-
-    var suggestedOutputName: String {
-        guard let selectedDVD = state.selectedDVD else {
-            return "\(Self.fallbackMovieName).\(Self.movieFileExtension)"
-        }
-        return suggestedOutputName(for: selectedDVD)
     }
 
     var defaultOutputDirectory: URL {

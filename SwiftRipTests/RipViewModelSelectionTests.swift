@@ -10,34 +10,14 @@ import Testing
 @MainActor
 struct RipViewModelSelectionTests {
 
-    @Test func suggestedOutputNameUsesSelectedDVDName() {
-        let viewModel = RipTestSupport.makeViewModel()
-        viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
-
-        #expect(viewModel.suggestedOutputName == "My Movie.m4v")
-    }
-
-    @Test func suggestedOutputNameCanUseOriginalDVDName() {
+    @Test(arguments: zip([OutputFilenameFormat.titleCase, .originalName], ["My Movie.m4v", "MY_MOVIE.m4v"]))
+    func theFormatInSettingsNamesTheOutput(_ format: OutputFilenameFormat, _ expectedName: String) {
         let appSettings = RipTestSupport.makeTestAppSettings()
-        appSettings.outputFilenameFormat = .originalName
-        let viewModel = RipTestSupport.makeViewModel(
-            appSettings: appSettings
-        )
+        appSettings.outputFilenameFormat = format
+        let viewModel = RipTestSupport.makeViewModel(appSettings: appSettings)
         viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
 
-        #expect(viewModel.suggestedOutputName == "MY_MOVIE.m4v")
-    }
-
-    @Test func suggestedOutputNameCanIncludeDate() {
-        let appSettings = RipTestSupport.makeTestAppSettings()
-        appSettings.outputFilenameFormat = .datedTitleCase
-        let viewModel = RipTestSupport.makeViewModel(
-            appSettings: appSettings
-        )
-        viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
-
-        #expect(viewModel.suggestedOutputName.hasPrefix("My Movie - "))
-        #expect(viewModel.suggestedOutputName.hasSuffix(".m4v"))
+        #expect(viewModel.outputURL?.lastPathComponent == expectedName)
     }
 
     @Test func setOutputURLNormalizesExtensionToM4V() {

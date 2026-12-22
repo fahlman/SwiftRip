@@ -9,8 +9,6 @@ import Observation
 @MainActor
 @Observable
 final class RipViewModel {
-    static let initialStatusMessage = RipCoordinator.initialStatusMessage
-
     @ObservationIgnored
     private let coordinator: RipCoordinator
 
@@ -73,20 +71,12 @@ final class RipViewModel {
         state.estimatedRemainingTime
     }
 
-    var canEjectCompletedDVD: Bool {
-        state.canEjectCompletedDVD
-    }
-
     var primaryAction: RipPrimaryAction {
         state.primaryAction
     }
 
     var commandAvailability: RipCommandAvailability {
         state.commandAvailability
-    }
-
-    var suggestedOutputName: String {
-        coordinator.suggestedOutputName
     }
 
     var defaultOutputDirectory: URL {
