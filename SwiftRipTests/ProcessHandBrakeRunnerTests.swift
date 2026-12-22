@@ -72,6 +72,39 @@ struct ProcessHandBrakeRunnerTests {
         #expect(outcome == .stopped(exitCode: SIGTERM))
     }
 
+    /// One more process than there are threads for tasks to share, all silent
+    /// after their first line. None may hold up reading from the others.
+    @Test func silentProcessesDoNotDelayEachOthersOutput() async {
+        let stopRequests = (0...ProcessInfo.processInfo.activeProcessorCount).map { _ in RipStopRequest() }
+        let (firstLines, reportFirstLine) = AsyncStream<Void>.makeStream()
+
+        let runs = stopRequests.map { stopRequest in
+            Task {
+                var outcome: HandBrakeOutcome?
+                for await event in ProcessHandBrakeRunner().events(
+                    executablePath: "/bin/sh",
+                    arguments: ["-c", "echo ready; exec sleep 60"],
+                    stopRequest: stopRequest
+                ) {
+                    switch event {
+                    case .output:
+                        reportFirstLine.yield()
+                    case .ended(let handBrakeOutcome):
+                        outcome = handBrakeOutcome
+                    }
+                }
+                return outcome
+            }
+        }
+
+        for await _ in firstLines.prefix(stopRequests.count) {}
+        stopRequests.forEach { $0.request() }
+
+        for run in runs {
+            #expect(await run.value == .stopped(exitCode: SIGTERM))
+        }
+    }
+
     /// The last output can take longer to read than the process takes to exit.
     /// Here a child process it leaves behind keeps its output open.
     @Test(arguments: [0, 3] as [Int32])
