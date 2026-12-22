@@ -132,7 +132,6 @@ public struct ZipReleaseManifest: Codable, Equatable {
     public var bundleIdentifier: String
     public var architecture: String
     public var sparkleFeedURL: String
-    public var appPath: String
     public var zipName: String
     public var zipPath: String
     public var zipSHA256: String
@@ -141,7 +140,7 @@ public struct ZipReleaseManifest: Codable, Equatable {
 
     public init(
         appName: String, version: String, bundleIdentifier: String, architecture: String,
-        sparkleFeedURL: String, appPath: String, zipName: String, zipPath: String,
+        sparkleFeedURL: String, zipName: String, zipPath: String,
         zipSHA256: String, notarized: Bool, generatedAt: String
     ) {
         self.appName = appName
@@ -149,7 +148,6 @@ public struct ZipReleaseManifest: Codable, Equatable {
         self.bundleIdentifier = bundleIdentifier
         self.architecture = architecture
         self.sparkleFeedURL = sparkleFeedURL
-        self.appPath = appPath
         self.zipName = zipName
         self.zipPath = zipPath
         self.zipSHA256 = zipSHA256

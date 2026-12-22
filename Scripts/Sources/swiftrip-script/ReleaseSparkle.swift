@@ -21,7 +21,6 @@ struct ReleaseSparkle {
                                 publishes nothing, use release-zip.
       --prerelease              Mark a newly created GitHub release as a prerelease.
       --output-dir PATH         Directory for built ZIPs. Defaults to ./dist/VERSION.
-      --pages-worktree PATH     Local gh-pages checkout/worktree.
       --generate-appcast PATH   Sparkle generate_appcast executable.
       -h, --help                Show this help.
 
@@ -30,8 +29,6 @@ struct ReleaseSparkle {
       SWIFTRIP_NOTARY_PROFILE
       SWIFTRIP_NOTARY_APPLE_ID
       SWIFTRIP_NOTARY_PASSWORD
-      SWIFTRIP_PAGES_WORKTREE
-      SWIFTRIP_APPCAST_WORK_DIR
       SWIFTRIP_GENERATE_APPCAST
       SWIFTRIP_GITHUB_TOKEN
       SWIFTRIP_SPARKLE_ED_KEY
@@ -47,8 +44,6 @@ struct ReleaseSparkle {
         var skipNotarization = false
         var prerelease = false
         var outputDirectory: URL?
-        var pagesWorktree = URL(fileURLWithPath: environmentValue("SWIFTRIP_PAGES_WORKTREE")
-            ?? FileManager.default.temporaryDirectory.appending(path: "swiftrip-gh-pages-publish").path)
         var generateAppcast = environmentValue("SWIFTRIP_GENERATE_APPCAST").map { URL(fileURLWithPath: $0) }
 
         static func parse(_ arguments: inout Arguments) throws -> Options? {
@@ -63,7 +58,6 @@ struct ReleaseSparkle {
                 case "--skip-notarization": options.skipNotarization = true
                 case "--prerelease": options.prerelease = true
                 case "--output-dir": options.outputDirectory = URL(fileURLWithPath: try arguments.value(for: argument))
-                case "--pages-worktree": options.pagesWorktree = URL(fileURLWithPath: try arguments.value(for: argument))
                 case "--generate-appcast": options.generateAppcast = URL(fileURLWithPath: try arguments.value(for: argument))
                 case "-h", "--help":
                     print(usage)
@@ -81,8 +75,6 @@ struct ReleaseSparkle {
     let ownerRepository = environmentValue("SWIFTRIP_GITHUB_REPO") ?? "fahlman/SwiftRip"
     let githubToken = environmentValue("SWIFTRIP_GITHUB_TOKEN") ?? environmentValue("GITHUB_TOKEN")
     let allowClobber = environmentValue("SWIFTRIP_RELEASE_ALLOW_CLOBBER") == "1"
-    let appcastWorkDirectory = URL(fileURLWithPath: environmentValue("SWIFTRIP_APPCAST_WORK_DIR")
-        ?? FileManager.default.temporaryDirectory.appending(path: "swiftrip-appcasts").path)
 
     func run() throws {
         guard Tool.isAvailable("gh") else {
@@ -100,56 +92,57 @@ struct ReleaseSparkle {
         say("Tag:            \(tag)")
         say("Repository:     \(ownerRepository)")
         say("Output:         \(outputDirectory.path)")
-        say("Appcast work:   \(appcastWorkDirectory.path)")
-        say("Pages worktree: \(options.pagesWorktree.path)")
 
         var zipOptions = ReleaseZip.Options()
         zipOptions.outputDirectory = outputDirectory
         zipOptions.skipNotarization = options.skipNotarization
         zipOptions.notaryProfile = options.notaryProfile
-        let releaseZip = ReleaseZip(options: zipOptions, repository: repository)
 
-        // Checked before anything is built, so a bad path can't stop a release that's
-        // already partly published.
-        let protected = releaseZip.protectedPaths
-        try refuseUnsafePath(appcastWorkDirectory, label: "appcast work directory", apartFrom: protected)
-        try refuseUnsafePath(options.pagesWorktree, label: "GitHub Pages worktree", apartFrom: protected)
+        try withTemporaryDirectory(prefix: "swiftrip-release") { workDirectory in
+            let zip = try ReleaseZip(options: zipOptions, repository: repository)
+                .run(in: workDirectory, expectedVersion: version)
 
-        let zip = try releaseZip.run(expectedVersion: version)
+            // Publication is blocked unless the final ZIP carries the reviewed notices.
+            try LicenseNotices.verify(zip: zip, appName: ReleaseZip.appName, repository: repository)
 
-        let generateAppcast = options.generateAppcast ?? findGenerateAppcast()
-        guard let generateAppcast, FileManager.default.isExecutableFile(atPath: generateAppcast.path) else {
-            throw ScriptFailure("ERROR: Missing executable: \(generateAppcast?.path ?? "Sparkle generate_appcast")")
+            try AppcastFeeds.publish(
+                try makeAppcast(for: zip, tag: tag, workDirectory: workDirectory),
+                message: "Publish Sparkle appcasts for \(version)",
+                to: "https://github.com/\(ownerRepository).git",
+                environment: githubToken.map(gitAuthorization) ?? [:]
+            ) {
+                try createOrUpdateRelease(tag: tag, title: title, version: version, assets: [zip])
+            }
         }
-
-        // Publication is blocked unless the final ZIP carries the reviewed notices.
-        try LicenseNotices.verify(zip: zip, appName: ReleaseZip.appName, repository: repository)
-
-        try createOrUpdateRelease(tag: tag, title: title, version: version, assets: [zip])
-
-        try createEmptyWorkDirectory(appcastWorkDirectory, label: "appcast work directory", apartFrom: protected)
-        let appcastInput = appcastWorkDirectory.appending(path: "release")
-        try FileManager.default.createDirectory(at: appcastInput, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: zip, to: appcastInput.appending(path: zip.lastPathComponent))
-
-        let appcast = appcastWorkDirectory.appending(path: "appcast.xml")
-        var appcastArguments = [
-            "--download-url-prefix", "https://github.com/\(ownerRepository)/releases/download/\(tag)/",
-            "-o", appcast.path
-        ]
-        if let key = environmentValue("SWIFTRIP_SPARKLE_ED_KEY") {
-            appcastArguments += ["--ed-key-file", "-", appcastInput.path]
-            try Tool.run(generateAppcast.path, appcastArguments, input: Data(key.utf8))
-        } else {
-            try Tool.run(generateAppcast.path, appcastArguments + [appcastInput.path])
-        }
-
-        try publishAppcast(appcast, version: version)
 
         say()
         say("Sparkle release is published:")
         say("https://github.com/\(ownerRepository)/releases/tag/\(tag)")
         say("https://fahlman.github.io/SwiftRip/appcast.xml")
+    }
+
+    private func makeAppcast(for zip: URL, tag: String, workDirectory: URL) throws -> URL {
+        let generateAppcast = options.generateAppcast ?? findGenerateAppcast(in: workDirectory)
+        guard let generateAppcast, FileManager.default.isExecutableFile(atPath: generateAppcast.path) else {
+            throw ScriptFailure("ERROR: Missing executable: \(generateAppcast?.path ?? "Sparkle generate_appcast")")
+        }
+
+        // It lists every ZIP in the folder, so this one gets a folder of its own.
+        let releases = workDirectory.appending(path: "appcast-releases")
+        try FileManager.default.createDirectory(at: releases, withIntermediateDirectories: false)
+        try FileManager.default.copyItem(at: zip, to: releases.appending(path: zip.lastPathComponent))
+
+        let appcast = workDirectory.appending(path: "appcast.xml")
+        let arguments = [
+            "--download-url-prefix", "https://github.com/\(ownerRepository)/releases/download/\(tag)/",
+            "-o", appcast.path
+        ]
+        if let key = environmentValue("SWIFTRIP_SPARKLE_ED_KEY") {
+            try Tool.run(generateAppcast.path, arguments + ["--ed-key-file", "-", releases.path], input: Data(key.utf8))
+        } else {
+            try Tool.run(generateAppcast.path, arguments + [releases.path])
+        }
+        return appcast
     }
 
     private func marketingVersion() -> String? {
@@ -160,14 +153,10 @@ struct ReleaseSparkle {
     }
 
     /// Sparkle's `generate_appcast` from Xcode's resolved package artifacts.
-    private func findGenerateAppcast() -> URL? {
+    private func findGenerateAppcast(in workDirectory: URL) -> URL? {
         let suffix = "SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast"
-        var roots: [URL] = []
-        if let work = environmentValue("SWIFTRIP_RELEASE_WORK_DIR") {
-            roots.append(URL(fileURLWithPath: work))
-        }
-        roots.append(FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Developer/Xcode/DerivedData"))
-        for root in roots where root.isDirectory {
+        let xcodeBuilds = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Developer/Xcode/DerivedData")
+        for root in [workDirectory, xcodeBuilds] where root.isDirectory {
             let found = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?
                 .compactMap { $0 as? URL }
                 .filter { $0.path.hasSuffix(suffix) && !$0.isDirectory }
@@ -203,40 +192,5 @@ struct ReleaseSparkle {
             arguments.append("--prerelease")
         }
         try Tool.run("gh", arguments)
-    }
-
-    private func authenticatedGit(_ arguments: [String], in directory: URL? = nil) throws {
-        try Tool.run("git", arguments, environment: githubToken.map(gitAuthorization) ?? [:], in: directory)
-    }
-
-    private func publishAppcast(_ appcast: URL, version: String) throws {
-        let pages = options.pagesWorktree
-        if pages.appending(path: ".git").exists {
-            try authenticatedGit(["checkout", "gh-pages"], in: pages)
-            try authenticatedGit(["pull", "--ff-only", "origin", "gh-pages"], in: pages)
-        } else {
-            // Git refuses a folder that already has something in it.
-            let origin = githubToken != nil
-                ? "https://github.com/\(ownerRepository).git"
-                : try repository.gitOutput(["remote", "get-url", "origin"]).trimmingCharacters(in: .whitespacesAndNewlines)
-            do {
-                try authenticatedGit(["clone", "--branch", "gh-pages", "--single-branch", origin, pages.path])
-            } catch {
-                throw ScriptFailure("ERROR: Could not clone the existing gh-pages publishing branch.")
-            }
-        }
-
-        try Data().write(to: pages.appending(path: ".nojekyll"))
-        try AppcastFeeds.install(appcast, in: pages)
-
-        try authenticatedGit(["add", ".nojekyll"] + AppcastFeeds.fileNames, in: pages)
-        if Tool.succeeds("git", ["diff", "--cached", "--quiet"], in: pages) {
-            say("GitHub Pages appcasts are already current.")
-            return
-        }
-        try authenticatedGit(["config", "user.name", environmentValue("GIT_AUTHOR_NAME") ?? "SwiftRip Release Automation"], in: pages)
-        try authenticatedGit(["config", "user.email", environmentValue("GIT_AUTHOR_EMAIL") ?? "actions@users.noreply.github.com"], in: pages)
-        try authenticatedGit(["commit", "-m", "Publish Sparkle appcasts for \(version)"], in: pages)
-        try authenticatedGit(["push", "origin", "gh-pages"], in: pages)
     }
 }
