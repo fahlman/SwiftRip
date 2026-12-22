@@ -76,8 +76,8 @@ extension RipTestSupport {
     final class ScriptedHandBrakeRunner: HandBrakeRunning {
         private let script = AsyncStream<HandBrakeEvent>.makeStream()
 
-        func print(_ text: String) {
-            script.continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: text)))
+        func print(_ text: String, to channel: HandBrakeOutputChannel = .standardOutput) {
+            script.continuation.yield(.output(HandBrakeOutput(channel: channel, text: text)))
         }
 
         func exit(code: Int32) {

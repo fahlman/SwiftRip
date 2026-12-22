@@ -89,7 +89,7 @@ nonisolated struct RipEngine: Sendable {
                 continuation.yield(.encodingStarted)
 
                 var loggedPercent: Int?
-                var readErrors = HandBrakeReadErrors()
+                var diagnostics = HandBrakeDiagnostics()
                 var outcome = HandBrakeOutcome.exited(code: Self.unknownExitCode)
                 for await event in handBrakeRunner.events(
                     executablePath: configuration.handBrakeCLIPath,
@@ -98,7 +98,7 @@ nonisolated struct RipEngine: Sendable {
                 ) {
                     switch event {
                     case .output(let output):
-                        readErrors.read(output.text)
+                        diagnostics.read(output)
                         guard let progress = HandBrakeProgressParser.progress(from: output.text) else {
                             continuation.yield(.toolOutput(output.text))
                             continue
@@ -120,7 +120,7 @@ nonisolated struct RipEngine: Sendable {
                     in: workingFolder,
                     after: outcome,
                     requestedURL: plan.outputURL,
-                    hasMissingParts: readErrors.haveCutTheMovie
+                    hasMissingParts: diagnostics.hasMissingParts
                 )
                 if let message = workingFolder.removeIfEmpty() {
                     continuation.yield(.workingFolderKept(message: message))
