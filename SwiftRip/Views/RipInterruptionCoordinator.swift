@@ -101,6 +101,10 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
 
     func updateNSView(_ nsView: WindowObservingView, context: Context) {}
 
+    static func dismantleNSView(_ nsView: WindowObservingView, coordinator: Coordinator) {
+        coordinator.detach()
+    }
+
     /// Says when it's in a window. SwiftUI updates a view before that, and might
     /// not update it again.
     final class WindowObservingView: NSView {
@@ -120,7 +124,11 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
         /// Safe without a check by the compiler: it's set on the main actor, and only
         /// AppKit asks the two overrides below about it, on the main thread, as it does
         /// everything with a window's delegate.
-        private nonisolated(unsafe) weak var swiftUIDelegate: NSWindowDelegate?
+        ///
+        /// Kept alive while this stands in front of it. AppKit goes on sending what
+        /// `responds(to:)` once said yes to, and with nobody to pass it on to, the app
+        /// would crash.
+        private nonisolated(unsafe) var swiftUIDelegate: NSWindowDelegate?
         private let interruptionCoordinator: RipInterruptionCoordinator
 
         init(interruptionCoordinator: RipInterruptionCoordinator) {
@@ -136,6 +144,14 @@ struct WindowCloseConfirmationGate: NSViewRepresentable {
                 swiftUIDelegate = window.delegate
                 window.delegate = self
             }
+        }
+
+        /// Gives the window its own delegate back. If the window is already going away,
+        /// this keeps that delegate for whatever calls are left.
+        func detach() {
+            guard let window = interruptionCoordinator.window, window.delegate === self else { return }
+            window.delegate = swiftUIDelegate
+            swiftUIDelegate = nil
         }
 
         func windowShouldClose(_ sender: NSWindow) -> Bool {

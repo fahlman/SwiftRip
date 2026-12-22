@@ -81,15 +81,7 @@ struct MainWindowAlertsTests {
     @Test(.timeLimit(.minutes(1)))
     func theWindowsOwnDelegateStillGetsItsCalls() async {
         let ownDelegate = OwnWindowDelegate()
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.delegate = ownDelegate
-        window.orderFront(nil)
+        let window = makeWindow(delegate: ownDelegate)
         defer { window.close() }
 
         let interruptionCoordinator = RipInterruptionCoordinator {}
@@ -107,6 +99,39 @@ struct MainWindowAlertsTests {
         interruptionCoordinator.isRipActive = { false }
         window.performClose(nil)
         #expect(ownDelegate.hasClosed)
+    }
+
+    /// AppKit goes on sending what the window's own delegate wants, so that delegate
+    /// has to last as long as the check stands in front of it.
+    @Test(.timeLimit(.minutes(1)))
+    func theWindowsOwnDelegateLastsUntilItsBackInPlace() async throws {
+        var ownDelegate: OwnWindowDelegate? = OwnWindowDelegate()
+        let window = makeWindow(delegate: ownDelegate)
+        defer { window.close() }
+
+        let gate = WindowCloseConfirmationGate(interruptionCoordinator: RipInterruptionCoordinator {}).makeCoordinator()
+        gate.attach(to: window)
+        await RipTestSupport.waitUntil { window.delegate === gate }
+
+        weak let delegateInUse = ownDelegate
+        ownDelegate = nil
+        let keptDelegate = try #require(delegateInUse)
+
+        gate.detach()
+        #expect(window.delegate === keptDelegate)
+    }
+
+    private func makeWindow(delegate: NSWindowDelegate?) -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.delegate = delegate
+        window.orderFront(nil)
+        return window
     }
 }
 
