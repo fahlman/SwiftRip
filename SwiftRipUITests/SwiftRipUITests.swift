@@ -12,7 +12,7 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testAccessibilitySurfacesAndMenus() throws {
-        let app = XCUIApplication.launchSwiftRip()
+        let app = try XCUIApplication.launchSwiftRip()
 
         XCTAssertTrue(app.element("chooseDVDToolbarButton").waitForExistence(timeout: 5))
         XCTAssertTrue(app.element("ripToolbarButton").exists)
@@ -54,7 +54,7 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testFirstRunOutputPermissionPromptCanBeCanceled() throws {
-        let app = XCUIApplication.launchSwiftRip(environment: [
+        let app = try XCUIApplication.launchSwiftRip(environment: [
             "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"
         ])
 
@@ -68,7 +68,7 @@ final class SwiftRipUITests: XCTestCase {
     /// A new user agrees to use SwiftRip legally before choosing where to save.
     @MainActor
     func testUsageNoticeLeadsToTheOutputFolder() throws {
-        let app = XCUIApplication.launchSwiftRip(environment: [
+        let app = try XCUIApplication.launchSwiftRip(environment: [
             "SWIFTRIP_SUPPRESS_USAGE_NOTICE": "0",
             "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"
         ])
@@ -85,7 +85,7 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testUsageNoticeCanQuit() throws {
-        let app = XCUIApplication.launchSwiftRip(environment: ["SWIFTRIP_SUPPRESS_USAGE_NOTICE": "0"])
+        let app = try XCUIApplication.launchSwiftRip(environment: ["SWIFTRIP_SUPPRESS_USAGE_NOTICE": "0"])
 
         XCTAssertTrue(app.staticTexts["Use SwiftRip Responsibly"].waitForExistence(timeout: 5))
         app.buttons["Quit"].click()
@@ -99,7 +99,7 @@ final class SwiftRipUITests: XCTestCase {
         try FileManager.default.createDirectory(at: invalidDVDURL, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: invalidDVDURL) }
 
-        let app = XCUIApplication.launchSwiftRip()
+        let app = try XCUIApplication.launchSwiftRip()
 
         app.element("chooseDVDToolbarButton").click()
         chooseFolder(invalidDVDURL, confirmationButtons: ["Choose DVD…", "Choose DVD", "Open"], in: app)

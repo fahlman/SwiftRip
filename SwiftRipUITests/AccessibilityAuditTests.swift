@@ -15,7 +15,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     @MainActor
     func testMainWindow() throws {
-        let app = XCUIApplication.launchSwiftRip()
+        let app = try XCUIApplication.launchSwiftRip()
         XCTAssertTrue(app.element("chooseDVDToolbarButton").waitForExistence(timeout: 5))
 
         try app.performAccessibilityAudit()
@@ -23,7 +23,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     @MainActor
     func testSettings() throws {
-        let app = XCUIApplication.launchSwiftRip()
+        let app = try XCUIApplication.launchSwiftRip()
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(app.staticTexts["Output Location:"].waitForExistence(timeout: 5))
 
