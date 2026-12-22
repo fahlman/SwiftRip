@@ -34,6 +34,11 @@ extension RipTestSupport {
     @MainActor
     final class SlowBookmarks: DirectoryBookmarking {
         var whileLooking: () -> Void = {}
+        private let isStale: Bool
+
+        init(isStale: Bool = false) {
+            self.isStale = isStale
+        }
 
         nonisolated func bookmarkData(for url: URL) throws -> Data {
             try PathBookmarks().bookmarkData(for: url)
@@ -47,7 +52,7 @@ extension RipTestSupport {
                     MainActor.assumeIsolated { whileLooking() }
                 }
             }
-            return try PathBookmarks().resolve(bookmarkData)
+            return try PathBookmarks(isStale: isStale).resolve(bookmarkData)
         }
     }
 
