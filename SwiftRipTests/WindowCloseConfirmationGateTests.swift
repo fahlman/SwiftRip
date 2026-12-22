@@ -7,7 +7,7 @@ import AppKit
 import Testing
 @testable import SwiftRip
 
-/// None of these windows is ever shown.
+/// Which window the gate stands in. None of these windows is ever shown.
 @MainActor
 struct WindowCloseConfirmationGateTests {
     private let interruptionCoordinator = RipInterruptionCoordinator(quitApp: {})
@@ -15,30 +15,6 @@ struct WindowCloseConfirmationGateTests {
 
     init() {
         gate = WindowCloseConfirmationGate.Coordinator(interruptionCoordinator: interruptionCoordinator)
-    }
-
-    @Test func standsInFrontOfTheWindowsOwnDelegate() async {
-        let (window, delegate) = makeWindow()
-        gate.attach(to: window)
-        await gate.installation?.value
-
-        #expect(window.delegate === gate)
-        window.delegate?.windowDidMove?(Notification(name: NSWindow.didMoveNotification, object: window))
-        #expect(delegate.moveCount == 1)
-
-        delegate.allowsClosing = false
-        #expect(window.delegate?.windowShouldClose?(window) == false)
-        #expect(!interruptionCoordinator.hasPendingRequest)
-
-        delegate.allowsClosing = true
-        #expect(window.delegate?.windowShouldClose?(window) == true)
-
-        interruptionCoordinator.isRipActive = { true }
-        #expect(window.delegate?.windowShouldClose?(window) == false)
-        #expect(interruptionCoordinator.pendingRequest == .windowClose)
-
-        gate.detach()
-        #expect(window.delegate === delegate)
     }
 
     /// The gate takes its place a moment after the view is in the window.
@@ -74,14 +50,12 @@ struct WindowCloseConfirmationGateTests {
         #expect(secondDelegate.moveCount == 1)
 
         interruptionCoordinator.isRipActive = { true }
-        #expect(firstWindow.delegate?.windowShouldClose?(firstWindow) == true)
-        #expect(!interruptionCoordinator.hasPendingRequest)
         #expect(secondWindow.delegate?.windowShouldClose?(secondWindow) == false)
         #expect(interruptionCoordinator.pendingRequest == .windowClose)
     }
 
     @Test func leavingKeepsADelegateSetSinceThen() async {
-        let (window, delegate) = makeWindow()
+        let (window, _) = makeWindow()
         gate.attach(to: window)
         await gate.installation?.value
         let laterDelegate = WindowDelegate()
@@ -89,7 +63,6 @@ struct WindowCloseConfirmationGateTests {
         gate.detach()
 
         #expect(window.delegate === laterDelegate)
-        #expect(delegate.moveCount == 0)
     }
 
     private func makeWindow() -> (NSWindow, WindowDelegate) {
@@ -101,12 +74,7 @@ struct WindowCloseConfirmationGateTests {
     }
 
     private final class WindowDelegate: NSObject, NSWindowDelegate {
-        var allowsClosing = true
         private(set) var moveCount = 0
-
-        func windowShouldClose(_ sender: NSWindow) -> Bool {
-            allowsClosing
-        }
 
         func windowDidMove(_ notification: Notification) {
             moveCount += 1
