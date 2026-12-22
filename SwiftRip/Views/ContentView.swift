@@ -26,7 +26,7 @@ struct ContentView: View {
             progress: viewModel.progress,
             remainingTimeText: remainingTimeText,
             displayName: viewModel.dvdDisplayName,
-            accessibilityValue: dvdStatusAccessibilityValue
+            spokenStatus: viewModel.spokenStatus
         )
         .padding()
         .frame(
@@ -107,30 +107,10 @@ struct ContentView: View {
         chooseDVD(at: url)
     }
 
-    private var dvdStatusAccessibilityValue: String {
-        if viewModel.isEncoding, let selectedDVDName = viewModel.selectedDVDName {
-            return ([
-                AppStrings.ripping(selectedDVDName),
-                AppStrings.percentComplete(viewModel.progress.percent),
-                remainingTimeText
-            ] as [String?])
-                .compactMap(\.self)
-                .joined(separator: " ")
-        }
-
-        return viewModel.dvdDisplayName
-    }
-
     private var remainingTimeText: String? {
         guard viewModel.isEncoding, let remainingTime = viewModel.progress.remainingTime else { return nil }
 
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        let now = Date()
-        return formatter.localizedString(
-            for: Date(timeInterval: remainingTime, since: now),
-            relativeTo: now
-        )
+        return AppStrings.remainingTime(remainingTime)
     }
 
     private func startRip() {

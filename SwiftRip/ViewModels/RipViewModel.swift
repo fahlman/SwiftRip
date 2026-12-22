@@ -240,10 +240,7 @@ final class RipViewModel {
         case .toolOutput(let output):
             await activeLog?.append(output)
         case .progressUpdated(let progress):
-            state.updateProgress(RipProgress(
-                value: progress.value,
-                remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
-            ))
+            showProgress(progress)
         case .workingFolderKept(let message):
             await activeLog?.appendParagraph(message)
         case .finished(let result):
@@ -270,6 +267,17 @@ final class RipViewModel {
         await activeLog?.appendParagraph(AppStrings.ripLogStartedRipping(selectedDVD.name))
         encodingStartedAt = environment.dateProvider()
         state.beginEncoding()
+    }
+
+    private func showProgress(_ progress: RipProgress) {
+        let shown = RipProgress(
+            value: progress.value,
+            remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
+        ).asShown
+
+        // Changing the state redraws the window, even if nothing in it is different.
+        guard shown != state.progress else { return }
+        state.updateProgress(shown)
     }
 
     private func estimatedRemainingTime(for progress: Double) -> TimeInterval? {

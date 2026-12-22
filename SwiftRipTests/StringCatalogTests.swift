@@ -21,8 +21,11 @@ struct StringCatalogTests {
             contentsOf: Self.resourcesURL.appendingPathComponent("AppStrings.swift"),
             encoding: .utf8
         )
-        let usedTexts = try source.matches(of: #/localized\("((?:\\.|[^"\\])*)"\)/#).map { match in
-            try JSONDecoder().decode(String.self, from: Data("\"\(match.1)\"".utf8))
+        let texts = source.matches(of: #/String\(localized: "((?:\\\((?:[^()"]|"[^"]*")*\)|\\[^(]|[^"\\])*)"/#)
+        let usedTexts = try texts.map { match in
+            // A value's place in the text is `%@` in the catalog, or its own specifier.
+            let key = match.1.replacing(#/\\\([^()"]*(?:"([^"]*)")?\)/#) { $0.1 ?? "%@" }
+            return try JSONDecoder().decode(String.self, from: Data("\"\(key)\"".utf8))
         }
 
         #expect(try Set(catalog().strings.keys) == Set(usedTexts))

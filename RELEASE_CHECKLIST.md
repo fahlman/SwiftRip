@@ -44,6 +44,7 @@ SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xc
 Run this against a signed release build whenever changes touch ripping, bundled tools, sandbox access, signing, Sparkle, or app lifecycle behavior.
 
 - Launch SwiftRip from a clean install with no saved output folder bookmark.
+- Confirm "Use SwiftRip Responsibly" appears first, and that **I Understand** goes on to the output folder.
 - Choose an output folder when prompted and confirm Settings shows the same folder.
 - Relaunch SwiftRip and confirm the output folder bookmark is reused without a new prompt.
 - Select a mounted DVD and confirm macOS asks for removable volume access when expected.

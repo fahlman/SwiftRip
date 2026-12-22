@@ -10,7 +10,6 @@ import Testing
 struct AppStringsTests {
 
     @Test func formatsCoreStatusMessages() {
-        #expect(AppStrings.ripping("Movie") == "Ripping Movie...")
         #expect(AppStrings.ripStopped == "Rip stopped.")
         #expect(AppStrings.ripMenuTitle == "Rip")
         #expect(AppStrings.checkForUpdatesTitle == "Check for Updates…")
