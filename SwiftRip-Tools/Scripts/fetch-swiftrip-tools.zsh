@@ -50,23 +50,29 @@ echo "Arch:     $TOOLS_ARCH"
 
 mkdir -p "$DOWNLOAD_DIR"
 
-if [[ ! -f "$PACKAGE_PATH" ]]; then
-    echo ""
-    echo "Downloading SwiftRip-Tools package..."
-    curl -fL "$ARTIFACT_URL" -o "$PACKAGE_PATH"
-else
+if [[ -f "$PACKAGE_PATH" && "$(sha256_file "$PACKAGE_PATH")" == "$EXPECTED_SHA256" ]]; then
     echo ""
     echo "Using existing package: $PACKAGE_PATH"
-fi
+else
+    # Only a complete, verified download gets the package's name, so one that was
+    # cut off or damaged is never reused.
+    PARTIAL_PATH="$PACKAGE_PATH.partial"
 
-echo ""
-echo "Verifying package checksum..."
-ACTUAL_SHA256="$(sha256_file "$PACKAGE_PATH")"
-if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
-    echo "ERROR: SwiftRip-Tools package checksum mismatch."
-    echo "Expected: $EXPECTED_SHA256"
-    echo "Actual:   $ACTUAL_SHA256"
-    exit 1
+    echo ""
+    echo "Downloading SwiftRip-Tools package..."
+    curl -fL "$ARTIFACT_URL" -o "$PARTIAL_PATH"
+
+    echo ""
+    echo "Verifying package checksum..."
+    ACTUAL_SHA256="$(sha256_file "$PARTIAL_PATH")"
+    if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
+        echo "ERROR: SwiftRip-Tools package checksum mismatch."
+        echo "Expected: $EXPECTED_SHA256"
+        echo "Actual:   $ACTUAL_SHA256"
+        exit 1
+    fi
+
+    mv -f "$PARTIAL_PATH" "$PACKAGE_PATH"
 fi
 
 echo ""
