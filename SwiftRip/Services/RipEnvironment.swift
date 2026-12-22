@@ -26,7 +26,7 @@ struct RipEnvironment {
             dvdInputAccessProvider: DefaultSecurityScopedResourceAccessProvider(),
             appSettings: .shared,
             ripNotifier: SystemRipNotifier(),
-            dvdDeviceEjector: WorkspaceDVDDeviceEjector(),
+            dvdDeviceEjector: SystemDVDDeviceEjector(),
             logDirectoryURL: .libraryDirectory
                 .appending(path: "Logs", directoryHint: .isDirectory)
                 .appending(path: "SwiftRip", directoryHint: .isDirectory),

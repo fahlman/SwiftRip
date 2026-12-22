@@ -7,13 +7,13 @@ import Darwin
 import Foundation
 
 /// Makes and opens the saved reference to a folder the user chose.
-@MainActor
-protocol DirectoryBookmarking {
+nonisolated protocol DirectoryBookmarking: Sendable {
     func bookmarkData(for url: URL) throws -> Data
+    /// Can take as long as its drive needs. macOS connects to a network drive first.
     func resolve(_ bookmarkData: Data) throws -> (url: URL, isStale: Bool)
 }
 
-struct SecurityScopedBookmarks: DirectoryBookmarking {
+nonisolated struct SecurityScopedBookmarks: DirectoryBookmarking {
     func bookmarkData(for url: URL) throws -> Data {
         try url.bookmarkData(
             options: [.withSecurityScope],
@@ -61,8 +61,8 @@ final class OutputDirectoryBookmarkStore {
 
     /// The chosen folder, or nil if there's none or it can't be found now.
     /// Finding it doesn't mean it can be opened; only starting access shows that.
-    var availableDirectoryURL: URL? {
-        resolvedBookmark?.url
+    func findDirectory() async -> URL? {
+        await resolvedBookmark()?.url
     }
 
     func setDirectory(_ url: URL) throws {
@@ -73,8 +73,8 @@ final class OutputDirectoryBookmarkStore {
         userDefaults.removeObject(forKey: Self.bookmarkKey)
     }
 
-    func startAccessingDirectory() -> (any SecurityScopedResourceAccess)? {
-        guard let bookmark = resolvedBookmark else { return nil }
+    func startAccessingDirectory() async -> (any SecurityScopedResourceAccess)? {
+        guard let bookmark = await resolvedBookmark() else { return nil }
 
         let access = accessProvider.startAccessing(bookmark.url)
         guard access.isAccessing else { return nil }
@@ -88,9 +88,23 @@ final class OutputDirectoryBookmarkStore {
         return access
     }
 
-    private var resolvedBookmark: (url: URL, isStale: Bool)? {
-        guard let bookmarkData = userDefaults.data(forKey: Self.bookmarkKey) else { return nil }
-        return try? bookmarks.resolve(bookmarkData)
+    /// The user can choose another folder, or none, while this one is being looked for.
+    private func resolvedBookmark() async -> (url: URL, isStale: Bool)? {
+        while let bookmarkData = userDefaults.data(forKey: Self.bookmarkKey) {
+            let bookmark = await Self.resolve(bookmarkData, with: bookmarks)
+            if userDefaults.data(forKey: Self.bookmarkKey) == bookmarkData {
+                return bookmark
+            }
+        }
+        return nil
+    }
+
+    @concurrent
+    private nonisolated static func resolve(
+        _ bookmarkData: Data,
+        with bookmarks: any DirectoryBookmarking
+    ) async -> (url: URL, isStale: Bool)? {
+        try? bookmarks.resolve(bookmarkData)
     }
 
     static func defaultMoviesDirectory(using fileManager: FileManager) -> URL {

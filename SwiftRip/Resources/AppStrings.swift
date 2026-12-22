@@ -23,6 +23,11 @@ enum AppStrings {
     nonisolated static let stopRipConfirmationMessage = String(localized: "Stopping now will terminate HandBrakeCLI and delete the incomplete output file.")
     nonisolated static let keepRippingTitle = String(localized: "Keep Ripping")
     nonisolated static let dvdStatusAccessibilityLabel = String(localized: "DVD status")
+    nonisolated static let dvdStatusNoDVD = String(localized: "No DVD selected")
+    nonisolated static let dvdStatusReady = String(localized: "Ready to rip")
+    nonisolated static let dvdStatusStarting = String(localized: "Starting")
+    nonisolated static let dvdStatusRipping = String(localized: "Ripping")
+    nonisolated static let dvdStatusEjecting = String(localized: "Ejecting")
     nonisolated static let progressAccessibilityLabel = String(localized: "Rip progress")
     nonisolated static let initialStatusMessage = String(localized: "Choose a DVD and output file to begin.")
     nonisolated static let showLicensesTitle = String(localized: "Show Licenses")
@@ -79,6 +84,20 @@ enum AppStrings {
 
     nonisolated static func ripping(_ dvdName: String) -> String {
         String(localized: "Ripping \(dvdName)...")
+    }
+
+    private static let remainingTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        return formatter
+    }()
+
+    static func remainingTime(_ remainingTime: TimeInterval) -> String {
+        let now = Date()
+        return remainingTimeFormatter.localizedString(
+            for: Date(timeInterval: remainingTime, since: now),
+            relativeTo: now
+        )
     }
 
     nonisolated static func percentComplete(_ percent: Int) -> String {
