@@ -64,7 +64,7 @@ public enum RepositoryValidation {
 }
 
 /// The fast check: analyze and unit-test the app with the bundled tools. This is the
-/// only place that says how, for CI, the automatic Sparkle update and people alike.
+/// only place that says how, for CI and people alike.
 public enum FastCheck {
     /// If the bundled tools can't be downloaded, runs without them and says so.
     public static func run(_ repository: Repository, derivedDataPath: String? = nil) throws {

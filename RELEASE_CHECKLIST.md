@@ -55,7 +55,7 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 
 - Update `MARKETING_VERSION` for the public version.
 - Increment `CURRENT_PROJECT_VERSION` for Sparkle. Never reuse a Sparkle build number.
-- Write `ReleaseNotes/vVERSION.md`. The release workflow publishes it with the release, and fails without it.
+- Write `ReleaseNotes/vVERSION.md`. The release workflow publishes it with the release, and fails without it. If the bundled tools changed, name their SwiftRip-Tools commit there.
 - Commit and push the version bump.
 - Wait for GitHub Actions to pass on the exact release commit.
 

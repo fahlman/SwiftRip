@@ -540,8 +540,11 @@ struct UpdateCheckoutTests {
         try repository.git(["push", "--quiet", remote.url.path, reference])
     }
 
-    private func makeCheckout(isDryRun: Bool = false) throws -> UpdateCheckout? {
-        try UpdateCheckout(repository, name: "sparkle-9.9.9", remote: remote.url.path, isDryRun: isDryRun)
+    private func makeCheckout(isDryRun: Bool = false, hasPullRequest: Bool = false) throws -> UpdateCheckout? {
+        try UpdateCheckout(repository, name: "sparkle-9.9.9", remote: remote.url.path, isDryRun: isDryRun) {
+            #expect($0 == branch)
+            return hasPullRequest
+        }
     }
 
     private func references(in bare: TemporaryDirectory) throws -> [String] {
@@ -588,9 +591,10 @@ struct UpdateCheckoutTests {
         try FileManager.default.removeItem(at: repository.path("unrelated.md"))
         try repository.git(["switch", "--quiet", "main"])
 
-        #expect(try makeCheckout() == nil)
+        #expect(try makeCheckout(hasPullRequest: true) == nil)
     }
 
+    /// Now, and each time the job runs until someone deals with the branch.
     @Test func aPullRequestThatCannotBeOpenedIsReported() throws {
         let update = try #require(try makeCheckout())
         #expect {
@@ -598,6 +602,14 @@ struct UpdateCheckoutTests {
         } throws: {
             let message = ($0 as? ScriptFailure)?.message
             return message?.contains(branch) == true && message?.contains("No access") == true
+        }
+
+        try FileManager.default.removeItem(at: repository.path("unrelated.md"))
+        try repository.git(["switch", "--quiet", "main"])
+        #expect {
+            try makeCheckout(hasPullRequest: false)
+        } throws: {
+            ($0 as? ScriptFailure)?.message.contains(branch) == true
         }
     }
 

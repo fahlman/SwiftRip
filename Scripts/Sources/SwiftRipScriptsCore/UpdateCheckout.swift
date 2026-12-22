@@ -19,7 +19,8 @@ public struct UpdateCheckout {
         _ repository: Repository,
         name: String,
         remote: String = ReleaseRepository.remote,
-        isDryRun: Bool = false
+        isDryRun: Bool = false,
+        hasPullRequest: (_ branch: String) throws -> Bool = { try PullRequest.exists(for: $0) }
     ) throws {
         let branch = "automation/\(name)"
         let commit = try repository.cleanCommit()
@@ -29,6 +30,10 @@ public struct UpdateCheckout {
                 throw ScriptFailure("ERROR: An update has to start from main as published: \(published ?? "missing"). \(commit) is checked out.")
             }
             if try Repository.commit(of: "refs/heads/\(branch)", at: remote, in: repository.root) != nil {
+                // Fails every time, or one failed attempt would look like an update that's waiting.
+                guard try hasPullRequest(branch) else {
+                    throw ScriptFailure("ERROR: This update is on the branch \(branch), but it has no pull request. Open one by hand, or delete that branch to propose the update again.")
+                }
                 say("This update is already on the branch \(branch). To propose it again, delete that branch first.")
                 return nil
             }
@@ -80,6 +85,15 @@ public struct PullRequest: Equatable, Sendable {
     public var branch: String
     public var title: String
     public var description: String
+
+    /// Whether one was ever opened from the branch, even if it's closed by now.
+    public static func exists(for branch: String) throws -> Bool {
+        let count = try Tool.output("gh", [
+            "pr", "list", "--repo", ReleaseRepository.name, "--head", branch, "--state", "all",
+            "--json", "number", "--jq", "length"
+        ])
+        return count.trimmingCharacters(in: .whitespacesAndNewlines) != "0"
+    }
 
     /// Asks for the branch to be merged into `main`, with whatever account `gh` uses.
     public func open() throws {
