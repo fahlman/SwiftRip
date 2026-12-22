@@ -166,13 +166,17 @@ final class AppSettings {
         self.moviesDirectoryURL = Self.defaultMoviesDirectory(using: fileManager)
         self.preferences = preferencesStore.load()
         self.hasChosenOutputDirectory = outputDirectoryBookmarkStore.hasDirectory
-        self.availableOutputDirectoryURL = outputDirectoryBookmarkStore.availableDirectoryURL
     }
 
-    /// Whether to ask for a folder when SwiftRip opens. A rip doesn't rely on
-    /// this: it asks if it can't open the folder.
+    /// Whether there's no folder to use, as far as was last looked. A rip doesn't
+    /// rely on this: it asks if it can't open the folder.
     var needsOutputDirectoryPermission: Bool {
-        outputDirectoryBookmarkStore.availableDirectoryURL == nil
+        availableOutputDirectoryURL == nil
+    }
+
+    /// Looks for the chosen folder. Until this returns, Movies is shown.
+    func findOutputDirectory() async {
+        availableOutputDirectoryURL = await outputDirectoryBookmarkStore.findDirectory()
     }
 
     func setOutputDirectory(_ url: URL) throws {
@@ -190,8 +194,8 @@ final class AppSettings {
     /// Opens the chosen folder for a rip, or returns nil if there's none or it
     /// can't be opened now. Either way it updates the folder shown, since a
     /// drive can come and go while SwiftRip is open.
-    func startAccessingOutputDirectory() -> (any SecurityScopedResourceAccess)? {
-        let access = outputDirectoryBookmarkStore.startAccessingDirectory()
+    func startAccessingOutputDirectory() async -> (any SecurityScopedResourceAccess)? {
+        let access = await outputDirectoryBookmarkStore.startAccessingDirectory()
         availableOutputDirectoryURL = access?.url
         return access
     }

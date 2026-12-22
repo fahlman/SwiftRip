@@ -90,6 +90,10 @@ final class RipViewModel {
         return true
     }
 
+    func findOutputDirectory() async {
+        await environment.appSettings.findOutputDirectory()
+    }
+
     func setOutputDirectory(_ url: URL) throws {
         try environment.appSettings.setOutputDirectory(url)
     }
@@ -179,17 +183,21 @@ final class RipViewModel {
     ) async -> RipStartResult {
         guard let selectedDVD = state.selectedDVD else { return .ignored }
 
+        // Opening the folder can take a while, so the rip is under way from here.
+        let stateBefore = state
+        state.beginPreflight()
+
         // Only a folder that actually opened will do. The one shown, or Movies,
         // could be somewhere the user didn't choose.
-        guard let directoryAccess = environment.appSettings.startAccessingOutputDirectory() else {
-            return .needsOutputDirectory
+        guard let directoryAccess = await environment.appSettings.startAccessingOutputDirectory() else {
+            state = stateBefore
+            return stopRequest.isRequested ? .ended : .needsOutputDirectory
         }
         defer {
             directoryAccess.stopAccessing()
             activeLog = nil
         }
 
-        state.beginPreflight()
         let outputName = outputFilenameFormatter.outputName(
             for: selectedDVD.name,
             format: environment.appSettings.outputFilenameFormat

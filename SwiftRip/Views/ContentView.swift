@@ -63,7 +63,7 @@ struct ContentView: View {
             }
             Task { @MainActor in
                 await Task.yield()
-                presentFirstRunPromptsIfNeeded()
+                await presentFirstRunPromptsIfNeeded()
             }
         }
         .onChange(of: viewModel.isEncoding) { _, isEncoding in
@@ -155,9 +155,9 @@ struct ContentView: View {
         }
     }
 
-    private func presentFirstRunPromptsIfNeeded() {
+    private func presentFirstRunPromptsIfNeeded() async {
         guard presentUsageNoticeIfNeeded() else { return }
-        presentInitialOutputDirectoryPromptIfNeeded()
+        await presentInitialOutputDirectoryPromptIfNeeded()
     }
 
     private func presentUsageNoticeIfNeeded() -> Bool {
@@ -172,10 +172,17 @@ struct ContentView: View {
 
     private func acknowledgeUsageNotice() {
         viewModel.acknowledgeCurrentUsageNotice()
-        presentFirstRunPromptsIfNeeded()
+        Task {
+            await presentFirstRunPromptsIfNeeded()
+        }
     }
 
-    private func presentInitialOutputDirectoryPromptIfNeeded() {
+    private func presentInitialOutputDirectoryPromptIfNeeded() async {
+        await viewModel.findOutputDirectory()
+
+        // The user may have gone on while a slow drive was looked for. A rip asks for
+        // a folder if it needs one.
+        guard !isDVDPickerPresented, !isOutputDirectoryPickerPresented, alerts.current?.kind != .warning else { return }
         guard !hasPresentedInitialOutputDirectoryPrompt else { return }
         let switches = LaunchSwitches.current
         guard !switches.hidesOutputFolderPrompt else { return }
