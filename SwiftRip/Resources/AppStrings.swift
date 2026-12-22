@@ -165,6 +165,15 @@ enum AppStrings {
         )
     }
 
+    /// A file's name, without its extension.
+    nonisolated static func incompleteMovieName(_ movieName: String) -> String {
+        String(format: localized("%@ (incomplete)"), movieName)
+    }
+
+    nonisolated static func incompleteMovieKept(fileName: String) -> String {
+        String(format: localized("The incomplete movie was saved as %@."), fileName)
+    }
+
     nonisolated static func incompleteMovieNotDeleted(path: String, errorDescription: String) -> String {
         String(
             format: localized("SwiftRip could not delete the incomplete movie. Look for it at %@. %@"),

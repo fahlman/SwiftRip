@@ -234,7 +234,7 @@ struct RipViewModelFailureTests {
 
         #expect(viewModel.logFileURL != firstLogURL)
         #expect(try String(contentsOf: firstLogURL, encoding: .utf8) == firstLogText)
-        #expect(testEnvironment.outputPaths == ["Movie 2.m4v", "Movie.m4v"])
+        #expect(testEnvironment.outputPaths == ["Movie (incomplete) 2.m4v", "Movie (incomplete).m4v"])
     }
 
     /// macOS can wait for the user before it says a notification can't be shown.
@@ -279,7 +279,8 @@ struct RipViewModelFailureTests {
         let logURL = try #require(viewModel.logFileURL)
         let logText = try String(contentsOf: logURL, encoding: .utf8)
 
-        #expect(FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
+        #expect(testEnvironment.outputPaths == ["Movie (incomplete).m4v"])
+        #expect(viewModel.failureMessage?.contains("The incomplete movie was saved as Movie (incomplete).m4v.") == true)
         #expect(ripNotifier.failureMessages == [
             AppStrings.ripFailedNotificationBody(fileName: "Movie.m4v", exitCode: 4)
         ])
@@ -289,6 +290,40 @@ struct RipViewModelFailureTests {
         #expect(logText.contains("SwiftRip: Rip failed; output preserved for inspection"))
         #expect(logText.contains("Output preserved for inspection"))
         #expect(!viewModel.isEncoding)
+    }
+
+    /// The next try gets the movie's own name, as if the first had never been.
+    @Test func aRetryAfterAFailureGetsTheFinishedName() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let failing = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 5, writesOutput: true)
+        )
+        await failing.startRip { _ in }
+        let retry = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: true)
+        )
+        #expect(await retry.startRip { _ in } == .ended)
+
+        #expect(retry.movieURL == testEnvironment.outputURL)
+        #expect(testEnvironment.outputPaths == ["Movie (incomplete).m4v", "Movie.m4v"])
+    }
+
+    @Test func anEmptyMovieIsNotAFinishedOne() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.ScriptedHandBrakeRunner(movie: "")
+        runner.exit(code: 0)
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        await viewModel.startRip { _ in }
+
+        let incompleteURL = OutputURLResolver.incompleteURL(for: testEnvironment.outputURL)
+        #expect(viewModel.failureMessage?.contains(AppStrings.outputFileEmpty(incompleteURL.path)) == true)
+        #expect(testEnvironment.outputPaths == ["Movie (incomplete).m4v"])
     }
 
     @Test func failedRipLeavesOutputAndLogRevealableForRecovery() async throws {
@@ -302,8 +337,9 @@ struct RipViewModelFailureTests {
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
         await viewModel.startRip { _ in }
 
-        #expect(FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
-        #expect(viewModel.movieURL == testEnvironment.outputURL)
+        let incompleteURL = OutputURLResolver.incompleteURL(for: testEnvironment.outputURL)
+        #expect(FileManager.default.fileExists(atPath: incompleteURL.path))
+        #expect(viewModel.movieURL == incompleteURL)
         #expect(viewModel.logFileURL != nil)
         #expect(viewModel.commandAvailability.canRevealOutput)
         #expect(viewModel.commandAvailability.canRevealLog)

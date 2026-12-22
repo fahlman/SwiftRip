@@ -344,15 +344,20 @@ final class RipViewModel {
             await activeLog?.appendParagraph(AppStrings.ripLogRipFailedOutputPreserved())
             await activeLog?.appendLine(AppStrings.ripLogOutputPreserved(outputURL.path))
         }
-        if case .notMoved(_, let message) = placement {
+        switch placement {
+        case .moved(let movieURL):
+            reason += " \(AppStrings.incompleteMovieKept(fileName: movieURL.lastPathComponent))"
+        case .notMoved(_, let message):
             await activeLog?.appendLine(message)
             reason += " \(message)"
+        case .noMovie:
+            break
         }
         await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
         await activeLog?.appendExitCode(exitCode)
 
         notifyRipFailed(message: AppStrings.ripFailedNotificationBody(
-            fileName: outputURL.lastPathComponent,
+            fileName: requestedURL.lastPathComponent,
             exitCode: exitCode
         ))
         await markFailed(reason)

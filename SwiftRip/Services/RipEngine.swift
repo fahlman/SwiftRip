@@ -149,9 +149,13 @@ nonisolated struct RipEngine: Sendable {
     ) -> RipResult {
         switch outcome {
         case .exited(let exitCode):
+            // Only a finished movie gets the name of one.
+            let isFinished = exitCode == 0 && !workingFolder.hasEmptyMovie
             return result(
                 exitCode: exitCode,
-                placement: workingFolder.moveMovie(to: requestedURL),
+                placement: workingFolder.moveMovie(
+                    to: isFinished ? requestedURL : OutputURLResolver.incompleteURL(for: requestedURL)
+                ),
                 requestedURL: requestedURL
             )
         case .stopped(let exitCode):

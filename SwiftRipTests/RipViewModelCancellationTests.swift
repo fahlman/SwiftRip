@@ -220,7 +220,8 @@ struct RipViewModelCancellationTests {
         viewModel.cancelRip()
         await ripTask.value
 
-        #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "finished output")
+        #expect(try String(contentsOf: #require(viewModel.movieURL), encoding: .utf8) == "finished output")
+        #expect(testEnvironment.outputPaths == [exitCode == 0 ? "Movie.m4v" : "Movie (incomplete).m4v"])
         #expect(exitCode == 0 ? viewModel.commandAvailability.canEject : viewModel.commandAvailability.canRip)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains("Exit code: \(exitCode)"))
@@ -416,14 +417,18 @@ struct RipViewModelCancellationTests {
         }
         await RipTestSupport.waitUntil { runner.hasExited }
 
-        try "another app's file".write(to: testEnvironment.outputURL, atomically: true, encoding: .utf8)
+        let takenURL = exitCode == 0
+            ? testEnvironment.outputURL
+            : OutputURLResolver.incompleteURL(for: testEnvironment.outputURL)
+        try "another app's file".write(to: takenURL, atomically: true, encoding: .utf8)
         viewModel.cancelRip()
         await ripTask.value
 
-        let numberedURL = testEnvironment.rootURL.appendingPathComponent("Movie 2.m4v")
-        #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "another app's file")
+        let movieName = takenURL.deletingPathExtension().lastPathComponent
+        let numberedURL = testEnvironment.rootURL.appendingPathComponent("\(movieName) 2.m4v")
+        #expect(try String(contentsOf: takenURL, encoding: .utf8) == "another app's file")
         #expect(try String(contentsOf: numberedURL, encoding: .utf8) == "finished output")
-        #expect(testEnvironment.outputPaths == ["Movie 2.m4v", "Movie.m4v"])
+        #expect(testEnvironment.outputPaths == ["\(movieName) 2.m4v", "\(movieName).m4v"])
         #expect(viewModel.movieURL == numberedURL)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains(

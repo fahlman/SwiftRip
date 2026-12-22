@@ -75,6 +75,11 @@ extension RipTestSupport {
     /// Prints what a test tells it to, and exits when it's told to.
     final class ScriptedHandBrakeRunner: HandBrakeRunning {
         private let script = AsyncStream<HandBrakeEvent>.makeStream()
+        private let movie: String
+
+        init(movie: String = "movie") {
+            self.movie = movie
+        }
 
         func print(_ text: String) {
             script.continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: text)))
@@ -91,7 +96,7 @@ extension RipTestSupport {
             stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             if let outputURL = RipTestSupport.outputURL(from: arguments) {
-                try? "output".write(to: outputURL, atomically: true, encoding: .utf8)
+                try? movie.write(to: outputURL, atomically: true, encoding: .utf8)
             }
             return script.stream
         }
