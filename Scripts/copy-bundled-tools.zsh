@@ -43,42 +43,9 @@ if [[ "${SWIFTRIP_SKIP_BUNDLED_TOOLS:-0}" == "1" ]]; then
     exit 0
 fi
 
-required_artifacts=(
-    "${HANDBRAKE_SOURCE}"
-    "${LIBDVDCSS_SOURCE}"
-)
-
-missing_artifacts=()
-for artifact in "${required_artifacts[@]}"; do
-    if [[ -f "${artifact}" ]]; then
-        continue
-    fi
-
-    missing_artifacts+=("${artifact}")
-done
-
-if [[ "${#missing_artifacts[@]}" -gt 0 ]]; then
-    echo ""
-    echo "Restoring missing SwiftRip-Tools artifacts..."
-
-    if [[ ! -x "${FETCH_TOOLS_SCRIPT}" ]]; then
-        echo "ERROR: SwiftRip-Tools fetch script is not executable:"
-        echo "${FETCH_TOOLS_SCRIPT}"
-        exit 1
-    fi
-
-    "${FETCH_TOOLS_SCRIPT}" --arch "${ARTIFACTS_ARCH}"
-fi
-
-for artifact in "${required_artifacts[@]}"; do
-    if [[ -f "${artifact}" ]]; then
-        continue
-    fi
-
-    echo "ERROR: Missing SwiftRip-Tools artifact after restore:"
-    echo "${artifact}"
-    exit 1
-done
+# Unpacks the package the manifest names, unless that's already done, so a build
+# never keeps an older version's tools.
+"${FETCH_TOOLS_SCRIPT}" --arch "${ARTIFACTS_ARCH}" --if-needed
 
 mkdir -p "${APP_MACOS_DIR}"
 mkdir -p "${APP_FRAMEWORKS_DIR}"

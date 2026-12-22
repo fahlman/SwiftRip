@@ -317,6 +317,7 @@
 			isa = PBXShellScriptBuildPhase;
 			inputPaths = (
 				"$(SRCROOT)/Scripts/copy-bundled-tools.zsh",
+				"$(SRCROOT)/SwiftRip-Tools/Manifest/swiftrip-tools.json",
 				"$(SRCROOT)/SwiftRip-Tools/Artifacts/macos-arm64/HandBrakeCLI",
 				"$(SRCROOT)/SwiftRip-Tools/Artifacts/macos-arm64/libdvdcss.2.dylib",
 			);

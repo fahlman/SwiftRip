@@ -7,6 +7,7 @@ TOOLS_DIR="$ROOT_DIR/SwiftRip-Tools"
 DOWNLOAD_DIR="$TOOLS_DIR/Packages"
 ARTIFACTS_ROOT="$TOOLS_DIR/Artifacts"
 TOOLS_ARCH="${SWIFTRIP_TOOLS_ARCH:-arm64}"
+ONLY_IF_NEEDED=0
 VERIFY_SCRIPT="$SCRIPT_DIR/verify-swiftrip-tools.zsh"
 COMMON_SCRIPT="$SCRIPT_DIR/lib/common.zsh"
 
@@ -19,8 +20,12 @@ while [[ $# -gt 0 ]]; do
             TOOLS_ARCH="${2:-}"
             shift 2
             ;;
+        --if-needed)
+            ONLY_IF_NEEDED=1
+            shift
+            ;;
         *)
-            echo "Usage: $0 [--arch arm64]"
+            echo "Usage: $0 [--arch arm64] [--if-needed]"
             exit 64
             ;;
     esac
@@ -40,6 +45,11 @@ ARTIFACT_NAME="$(json_value "$MANIFEST_FILE" artifactName)"
 ARTIFACT_URL="$(json_value "$MANIFEST_FILE" url)"
 EXPECTED_SHA256="$(json_value "$MANIFEST_FILE" sha256)"
 PACKAGE_PATH="$DOWNLOAD_DIR/$ARTIFACT_NAME"
+ARTIFACTS_DIR="$ARTIFACTS_ROOT/macos-$TOOLS_ARCH"
+
+# Which package the unpacked tools came from. It's written last, so tools without
+# it, or with another package's checksum, are out of date or incomplete.
+UNPACKED_RECORD="$ARTIFACTS_DIR.sha256"
 
 echo "SwiftRip-Tools fetch"
 echo "Root:     $ROOT_DIR"
@@ -47,6 +57,14 @@ echo "Manifest: $MANIFEST_FILE"
 echo "Version:  $VERSION"
 echo "Package:  $PACKAGE_PATH"
 echo "Arch:     $TOOLS_ARCH"
+
+if (( ONLY_IF_NEEDED )) \
+    && [[ -f "$UNPACKED_RECORD" && "$(<"$UNPACKED_RECORD")" == "$EXPECTED_SHA256" ]] \
+    && [[ -f "$ARTIFACTS_DIR/HandBrakeCLI" && -f "$ARTIFACTS_DIR/libdvdcss.2.dylib" ]]; then
+    echo ""
+    echo "The unpacked SwiftRip-Tools already match the manifest."
+    exit 0
+fi
 
 mkdir -p "$DOWNLOAD_DIR"
 
@@ -77,12 +95,14 @@ fi
 
 echo ""
 echo "Extracting SwiftRip-Tools artifacts..."
-rm -rf "$ARTIFACTS_ROOT/macos-$TOOLS_ARCH"
+rm -f "$UNPACKED_RECORD"
+rm -rf "$ARTIFACTS_DIR"
 mkdir -p "$ARTIFACTS_ROOT"
 tar -xzf "$PACKAGE_PATH" -C "$ARTIFACTS_ROOT"
 
 echo ""
 SWIFTRIP_TOOLS_ARCH="$TOOLS_ARCH" "$VERIFY_SCRIPT"
+echo "$EXPECTED_SHA256" > "$UNPACKED_RECORD"
 
 echo ""
 echo "SwiftRip-Tools fetch complete."
