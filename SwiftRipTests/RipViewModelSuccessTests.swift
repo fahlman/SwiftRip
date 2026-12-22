@@ -38,7 +38,12 @@ struct RipViewModelSuccessTests {
         #expect(ripNotifier.completedOutputURLs == [testEnvironment.outputURL])
         #expect(ripNotifier.missingPartsValues == [hasReadError])
         #expect(testEnvironment.outputPaths == ["Movie.m4v"])
-        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        // Ejecting the disc clears the window's link to the log.
+        let logURL = try #require(FileManager.default.contentsOfDirectory(
+            at: testEnvironment.logDirectory,
+            includingPropertiesForKeys: nil
+        ).first)
+        let logText = try String(contentsOf: logURL, encoding: .utf8)
         let missingParts = AppStrings.missingParts(fileName: "Movie.m4v")
         #expect(logText.contains(missingParts) == hasReadError)
         #expect(logText.contains(AppStrings.ripLogRipCompletedSuccessfully()) == !hasReadError)
