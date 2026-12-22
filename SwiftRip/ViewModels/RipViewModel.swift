@@ -14,8 +14,13 @@ enum RipStartResult: Equatable {
     case needsOutputDirectory
     /// The rip finished, or ended as the user asked.
     case ended
+    /// The rip finished, but the user should be told that the movie isn't whole.
+    case endedWithMissingParts(message: String)
     /// The rip couldn't start or failed, and the user should be told why.
     case failed(message: String)
+    /// The rip finished, but its disc couldn't be ejected, and the user should be
+    /// told why.
+    case notEjected(message: String)
 }
 
 /// Runs rips and holds what the main window shows. The window reads `state`'s
@@ -81,7 +86,7 @@ final class RipViewModel {
 
         guard isValidDVD(at: url) else {
             access.stopAccessing()
-            clearDVDSelection(statusMessage: AppStrings.chooseVideoTSFolder(directoryName: DVDVolume.videoTSDirectoryName))
+            clearDVDSelection()
             return false
         }
 
@@ -148,6 +153,7 @@ final class RipViewModel {
         clearDVDInputAccess()
     }
 
+    /// Ejects the last finished rip's disc. If that fails, `ejectFailureMessage` says why.
     func ejectCompletedDVD() async {
         guard state.canEjectCompletedDVD, let selectedDVD = state.selectedDVD else { return }
 
@@ -155,16 +161,16 @@ final class RipViewModel {
         do {
             try await environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
         } catch {
-            state.markEjectFailed(statusMessage: error.localizedDescription)
+            state.markEjectFailed(message: error.localizedDescription)
             return
         }
 
         clearDVDSelection()
     }
 
-    private func clearDVDSelection(statusMessage: String = AppStrings.initialStatusMessage) {
+    private func clearDVDSelection() {
         clearDVDInputAccess()
-        state.clearDVDSelection(statusMessage: statusMessage)
+        state.clearDVDSelection()
     }
 
     private func replaceDVDInputAccess(with access: any SecurityScopedResourceAccess) {
@@ -213,8 +219,15 @@ final class RipViewModel {
             await handleRipEngineEvent(event, of: plan, revealOutput: revealOutput)
 
             // Read as the rip ends, before the user can choose another disc.
-            if case .finished = event, let failureMessage = state.failureMessage {
-                result = .failed(message: failureMessage)
+            guard case .finished = event else { continue }
+            if let message = state.failureMessage {
+                result = .failed(message: message)
+            } else if let message = state.ejectFailureMessage {
+                result = .notEjected(message: message)
+            } else if state.movieHasMissingParts, let movieURL = state.movieURL {
+                let missingParts = AppStrings.missingParts(fileName: movieURL.lastPathComponent)
+                let logStatus = await activeLog?.status ?? ""
+                result = .endedWithMissingParts(message: "\(missingParts) \(logStatus)")
             }
         }
         return result
@@ -259,7 +272,7 @@ final class RipViewModel {
     private func beginEncoding(_ selectedDVD: DVDVolume) async {
         await activeLog?.appendParagraph(AppStrings.ripLogStartedRipping(selectedDVD.name))
         encodingStartedAt = environment.dateProvider()
-        state.beginEncoding(statusMessage: AppStrings.ripping(selectedDVD.name))
+        state.beginEncoding()
     }
 
     private func showProgress(_ progress: RipProgress) {
@@ -288,8 +301,13 @@ final class RipViewModel {
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch result {
-        case let .completed(exitCode, movieURL):
-            await finishCompletedRip(exitCode: exitCode, movieURL: movieURL, revealOutput: revealOutput)
+        case let .completed(exitCode, movieURL, hasMissingParts):
+            await finishCompletedRip(
+                exitCode: exitCode,
+                movieURL: movieURL,
+                hasMissingParts: hasMissingParts,
+                revealOutput: revealOutput
+            )
         case let .failed(exitCode, cause, placement):
             await finishFailedRip(exitCode: exitCode, cause: cause, placement: placement, requestedURL: plan.outputURL)
         case let .outputValidationFailed(exitCode, movieURL, message):
@@ -312,22 +330,27 @@ final class RipViewModel {
     private func finishCompletedRip(
         exitCode: Int32,
         movieURL: URL,
+        hasMissingParts: Bool,
         revealOutput: @MainActor @Sendable (URL) -> Void
     ) async {
+        let missingParts = AppStrings.missingParts(fileName: movieURL.lastPathComponent)
+
         state.movieURL = movieURL
-        await activeLog?.appendParagraph(AppStrings.ripLogRipCompletedSuccessfully())
+        await activeLog?.appendParagraph(
+            hasMissingParts ? missingParts : AppStrings.ripLogRipCompletedSuccessfully()
+        )
         await activeLog?.appendLine(AppStrings.ripLogCompletedOutputProtected(movieURL.path))
-        notifyRipCompleted(outputURL: movieURL)
+        notifyRipCompleted(outputURL: movieURL, hasMissingParts: hasMissingParts)
         await activeLog?.appendOutcome(AppStrings.ripLogOutcomeCompleted)
         await activeLog?.appendExitCode(exitCode)
 
-        let logStatus = await activeLog?.status ?? ""
-        state.markCompleted(statusMessage: "\(AppStrings.done(outputPath: movieURL.path)) \(logStatus)")
+        state.markCompleted(hasMissingParts: hasMissingParts)
         clearDVDInputAccess()
         if environment.appSettings.shouldRevealCompletedFile {
             revealOutput(movieURL)
         }
-        if environment.appSettings.shouldAutoEjectAfterSuccessfulRip {
+        // A disc that couldn't be read all the way isn't done with.
+        if environment.appSettings.shouldAutoEjectAfterSuccessfulRip, !hasMissingParts {
             await ejectCompletedDVD()
         }
     }
@@ -365,9 +388,10 @@ final class RipViewModel {
         await markFailed(reason)
     }
 
-    private func notifyRipCompleted(outputURL: URL) {
+    private func notifyRipCompleted(outputURL: URL, hasMissingParts: Bool) {
         environment.ripNotifier.notifyRipCompleted(
             outputURL: outputURL,
+            hasMissingParts: hasMissingParts,
             sound: environment.appSettings.completionSound,
             isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled,
             logError: notificationErrorLogger()
@@ -424,12 +448,12 @@ final class RipViewModel {
             // should know about.
             await markFailed("\(AppStrings.ripStopped) \(cleanupFailure)")
         } else {
-            state.markCanceled(statusMessage: AppStrings.ripStopped)
+            state.markCanceled()
         }
     }
 
     private func markFailed(_ reason: String) async {
         let logStatus = await activeLog?.status ?? ""
-        state.markFailed(statusMessage: "\(reason) \(logStatus)")
+        state.markFailed(message: "\(reason) \(logStatus)")
     }
 }

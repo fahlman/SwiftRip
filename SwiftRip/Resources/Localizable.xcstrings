@@ -381,6 +381,82 @@
         }
       }
     },
+    "%@ was saved, but parts of the movie are missing. Clean the DVD, then rip it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ was saved, but parts of the movie are missing. Clean the DVD, then rip it again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ se guardó, pero faltan partes de la película. Limpia el DVD y vuelve a extraerlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a été enregistré, mais il manque des parties du film. Nettoyez le DVD, puis relancez l’extraction."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wurde gespeichert, aber Teile des Films fehlen. Reinige die DVD und rippe sie noch einmal."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を保存しましたが、ムービーの一部が欠けています。DVDの汚れを拭き取ってから、もう一度リッピングしてください。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è stato salvato, ma mancano parti del film. Pulisci il DVD ed estrailo di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ foi salvo, mas faltam partes do filme. Limpe o DVD e extraia-o novamente."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is bewaard, maar er ontbreken delen van de film. Maak de dvd schoon en rip deze opnieuw."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已保存，但影片缺少部分内容。请清洁 DVD，然后重新翻录。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@이(가) 저장되었지만 동영상의 일부가 빠져 있습니다. DVD를 닦은 다음 다시 리핑하세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильм сохранён: %@. Но некоторых его частей не хватает. Протрите DVD и скопируйте его ещё раз."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已儲存，但影片缺少部分內容。請清潔 DVD，然後重新擷取。"
+          }
+        }
+      }
+    },
     "%@: Output file: %@": {
       "localizations": {
         "en": {
@@ -1597,82 +1673,6 @@
         }
       }
     },
-    "Choose a DVD and output file to begin.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a DVD and output file to begin."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige un DVD y un archivo de salida para comenzar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez un DVD et un fichier de sortie pour commencer."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle eine DVD und eine Ausgabedatei aus, um zu beginnen."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開始するにはDVDと出力ファイルを選択してください。"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scegli un DVD e un file di output per iniziare."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolha um DVD e um arquivo de saída para começar."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kies een dvd en een uitvoerbestand om te beginnen."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择 DVD 和输出文件以开始。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "시작하려면 DVD와 출력 파일을 선택하세요."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите DVD и выходной файл, чтобы начать."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選擇 DVD 和輸出檔案以開始。"
-          }
-        }
-      }
-    },
     "Choose a folder that contains a %@ directory.": {
       "localizations": {
         "en": {
@@ -2125,6 +2125,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "完成"
+          }
+        }
+      }
+    },
+    "Could Not Eject DVD": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could Not Eject DVD"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo expulsar el DVD"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’éjecter le DVD"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD konnte nicht ausgeworfen werden"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDを取り出せませんでした"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile espellere il DVD"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ejetar o DVD"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kan dvd niet uitwerpen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法弹出 DVD"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD를 꺼낼 수 없음"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось извлечь DVD"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法退出 DVD"
           }
         }
       }
@@ -2813,82 +2889,6 @@
         }
       }
     },
-    "Done. Saved to %@.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done. Saved to %@."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Listo. Guardado en %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminé. Enregistré dans %@."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fertig. Gespeichert unter %@."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完了しました。%@に保存しました。"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fatto. Salvato in %@."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Concluído. Salvo em %@."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klaar. Bewaard in %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完成。已保存到 %@。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "완료. %@에 저장됨."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Готово. Фильм сохранён: %@."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完成。已儲存至 %@。"
-          }
-        }
-      }
-    },
     "Eject": {
       "localizations": {
         "en": {
@@ -3037,6 +3037,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "成功擷取後退出 DVD"
+          }
+        }
+      }
+    },
+    "Ejecting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expulsando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éjection en cours"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird ausgeworfen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り出しています"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espulsione in corso"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejetando"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bezig met uitwerpen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在弹出"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "꺼내는 중"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Идёт извлечение"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在退出"
           }
         }
       }
@@ -4561,6 +4637,82 @@
         }
       }
     },
+    "No DVD selected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No DVD selected"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún DVD seleccionado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun DVD sélectionné"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine DVD ausgewählt"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDが選択されていません"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun DVD selezionato"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum DVD selecionado"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen dvd gekozen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未选择 DVD"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 DVD 없음"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD не выбран"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未選擇 DVD"
+          }
+        }
+      }
+    },
     "No movie was found on the DVD. It may no longer be in the drive.": {
       "localizations": {
         "en": {
@@ -5549,78 +5701,78 @@
         }
       }
     },
-    "Ready to rip %@.": {
+    "Ready to rip": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready to rip %@."
+            "value": "Ready to rip"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listo para extraer %@."
+            "value": "Listo para extraer"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prêt à extraire %@."
+            "value": "Prêt pour l’extraction"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bereit, %@ zu rippen."
+            "value": "Bereit zum Rippen"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@をリッピングする準備ができました。"
+            "value": "リッピングの準備完了"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pronto per estrarre %@."
+            "value": "Pronto per l’estrazione"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pronto para extrair %@."
+            "value": "Pronto para extrair"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klaar om %@ te rippen."
+            "value": "Klaar om te rippen"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已准备好翻录 %@。"
+            "value": "已准备好翻录"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 리핑 준비 완료."
+            "value": "리핑 준비 완료"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Всё готово к копированию %@."
+            "value": "Всё готово к копированию"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已準備好擷取 %@。"
+            "value": "已準備好擷取"
           }
         }
       }
@@ -6385,78 +6537,78 @@
         }
       }
     },
-    "Ripping %@...": {
+    "Ripping": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ripping %@..."
+            "value": "Ripping"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extrayendo %@..."
+            "value": "Extrayendo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extraction de %@…"
+            "value": "Extraction en cours"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ wird gerippt…"
+            "value": "Wird gerippt"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@をリッピング中..."
+            "value": "リッピング中"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estrazione di %@…"
+            "value": "Estrazione in corso"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extraindo %@..."
+            "value": "Extraindo"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ rippen..."
+            "value": "Bezig met rippen"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在翻录 %@..."
+            "value": "正在翻录"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 리핑 중..."
+            "value": "리핑 중"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Копирование %@..."
+            "value": "Идёт копирование"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在擷取 %@..."
+            "value": "正在擷取"
           }
         }
       }
@@ -6689,6 +6841,82 @@
         }
       }
     },
+    "Some of the DVD Could Not Be Read": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of the DVD Could Not Be Read"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer parte del DVD"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une partie du DVD n’a pas pu être lue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile der DVD waren nicht lesbar"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDの一部を読み取れませんでした"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile leggere parte del DVD"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler parte do DVD"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een deel van de dvd kon niet worden gelezen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取 DVD 的部分内容"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD의 일부를 읽을 수 없음"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать часть DVD"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取 DVD 的部分內容"
+          }
+        }
+      }
+    },
     "Sound:": {
       "localizations": {
         "en": {
@@ -6837,6 +7065,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "開始時間：%@"
+          }
+        }
+      }
+    },
+    "Starting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrage en cours"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird gestartet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始しています"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvio in corso"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciando"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bezig met starten"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在开始"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작하는 중"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Идёт запуск"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在開始"
           }
         }
       }

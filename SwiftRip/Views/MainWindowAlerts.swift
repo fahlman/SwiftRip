@@ -52,13 +52,13 @@ final class MainWindowAlerts {
         await interruptionCoordinator.window?.sheetsDidEnd()
     }
 
-    /// Says why a rip failed, once the screen is clear. By then the user may have
-    /// moved on, which `isCurrent` checks.
-    func showRipFailure(_ message: String, isCurrent: () -> Bool) async {
+    /// Says why a rip, or ejecting its disc, failed, once the screen is clear. By then
+    /// the user may have moved on, which `isCurrent` checks.
+    func showFailure(title: String, message: String, isCurrent: () -> Bool) async {
         await ripDidEnd()
 
         guard isCurrent() else { return }
-        current = .warning(title: AppStrings.ripFailedTitle, message: message)
+        current = .warning(title: title, message: message)
     }
 }
 

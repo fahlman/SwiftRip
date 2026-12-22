@@ -10,9 +10,6 @@ import Testing
 struct AppStringsTests {
 
     @Test func formatsCoreStatusMessages() {
-        #expect(AppStrings.initialStatusMessage == "Choose a DVD and output file to begin.")
-        #expect(AppStrings.readyToRip("Movie") == "Ready to rip Movie.")
-        #expect(AppStrings.ripping("Movie") == "Ripping Movie...")
         #expect(AppStrings.ripStopped == "Rip stopped.")
         #expect(AppStrings.ripMenuTitle == "Rip")
         #expect(AppStrings.checkForUpdatesTitle == "Check for Updates…")
@@ -30,7 +27,6 @@ struct AppStringsTests {
 
     @Test func formatsCompletionAndFailureMessages() {
         #expect(AppStrings.ripFailedTitle == "Rip Failed")
-        #expect(AppStrings.done(outputPath: "/tmp/Movie.m4v") == "Done. Saved to /tmp/Movie.m4v.")
         #expect(AppStrings.ripNotCompleted == "The rip could not be completed.")
         #expect(AppStrings.logSaved(to: "/tmp/Movie.log") == "Log saved to /tmp/Movie.log.")
         #expect(AppStrings.couldNotWriteLog("Disk full.") == "Could not write log: Disk full.")

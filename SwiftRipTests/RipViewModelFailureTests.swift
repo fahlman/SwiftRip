@@ -21,7 +21,8 @@ struct RipViewModelFailureTests {
             runner: RipTestSupport.StubHandBrakeRunner(exitCode: 4, writesOutput: false)
         )
         let firstResult = await viewModel.startRip { _ in }
-        #expect(firstResult == .failed(message: viewModel.statusMessage))
+        let firstMessage = try #require(viewModel.failureMessage)
+        #expect(firstResult == .failed(message: firstMessage))
 
         let retry = Task { await viewModel.startRip { _ in } }
         let ignoredRequest = Task {
@@ -31,7 +32,9 @@ struct RipViewModelFailureTests {
         }
 
         #expect(await ignoredRequest.value == .ignored)
-        #expect(await retry.value == .failed(message: viewModel.statusMessage))
+        let retryResult = await retry.value
+        let retryMessage = try #require(viewModel.failureMessage)
+        #expect(retryResult == .failed(message: retryMessage))
     }
 
     /// People can act on a reason, but not on HandBrake's exit code. That's in the log.
@@ -233,7 +236,7 @@ struct RipViewModelFailureTests {
         #expect(dvdDeviceEjector.ejectedURLs.isEmpty)
 
         let message = AppStrings.movieNotMoved(path: workingMovieURL.path, errorDescription: "")
-        #expect(viewModel.statusMessage.contains(message))
+        #expect(viewModel.failureMessage?.contains(message) == true)
         #expect(ripNotifier.failureMessages.count == 1)
         #expect(ripNotifier.failureMessages.first?.contains(
             exitCode == 0
@@ -311,7 +314,7 @@ struct RipViewModelFailureTests {
         #expect(viewModel.failureMessage?.contains("The incomplete movie was saved as Movie (incomplete).m4v.") == true)
         #expect(ripNotifier.failureMessages == [AppStrings.ripNotCompleted])
         #expect(ripNotifier.failureNotificationEnabledValues == [true])
-        #expect(viewModel.statusMessage.contains(AppStrings.ripNotCompleted))
+        #expect(viewModel.failureMessage?.contains(AppStrings.ripNotCompleted) == true)
         #expect(logText.contains("Outcome: Failed"))
         #expect(logText.contains("SwiftRip: Rip failed; output preserved for inspection"))
         #expect(logText.contains("Output preserved for inspection"))
@@ -369,8 +372,8 @@ struct RipViewModelFailureTests {
         #expect(viewModel.logFileURL != nil)
         #expect(viewModel.commandAvailability.canRevealOutput)
         #expect(viewModel.commandAvailability.canRevealLog)
-        #expect(viewModel.statusMessage.contains(AppStrings.ripNotCompleted))
-        #expect(viewModel.statusMessage.contains("Log saved to"))
+        #expect(viewModel.failureMessage?.contains(AppStrings.ripNotCompleted) == true)
+        #expect(viewModel.failureMessage?.contains("Log saved to") == true)
         #expect(viewModel.commandAvailability.canRip)
     }
 
