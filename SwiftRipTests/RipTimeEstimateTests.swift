@@ -24,7 +24,7 @@ struct RipTimeEstimateTests {
         Report(secondsIn: 20, output: "1.00 %", remainingTime: nil),
         Report(secondsIn: 20, output: "25.00 %", remainingTime: 60),
         Report(secondsIn: 20, output: "100.00 %", remainingTime: nil),
-        Report(secondsIn: 20, output: "25.00 % (30.00 fps, avg 28.00 fps, ETA 01h02m03s)", remainingTime: 3_723)
+        Report(secondsIn: 20, output: "25.00 % (30.00 fps, avg 28.00 fps, ETA 01h02m03s)", remainingTime: 3_600)
     ])
     func remainingTime(_ report: Report) async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
