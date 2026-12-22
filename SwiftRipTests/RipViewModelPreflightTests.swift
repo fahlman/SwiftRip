@@ -60,7 +60,7 @@ struct RipViewModelPreflightTests {
 
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, outputURLToCreate: nil)
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: false)
         )
 
         await viewModel.startRip { _ in }
@@ -81,7 +81,7 @@ struct RipViewModelPreflightTests {
 
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, outputURLToCreate: nil)
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: false)
         )
 
         await viewModel.startRip { _ in }
@@ -117,6 +117,30 @@ struct RipViewModelPreflightTests {
         #expect(logText.contains("Outcome: Preflight failed"))
     }
 
+    @Test func unwritableOutputDirectoryStopsTheRip() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let fileManager = FileManager.default
+        let lockedDirectory = testEnvironment.rootURL.appendingPathComponent("Locked", isDirectory: true)
+        try fileManager.createDirectory(
+            at: lockedDirectory,
+            withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o555]
+        )
+        let runner = RipTestSupport.RecordingHandBrakeRunner()
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        viewModel.setOutputURL(lockedDirectory.appendingPathComponent("Movie.m4v"))
+
+        await viewModel.startRip { _ in }
+
+        #expect(runner.runCount == 0)
+        #expect(viewModel.statusMessage.contains(
+            AppStrings.outputDirectoryNotWritable(lockedDirectory.path, errorDescription: "")
+        ))
+        #expect(!viewModel.commandAvailability.canRevealOutput)
+    }
+
     @Test func preflightFailureDoesNotNotify() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
@@ -125,7 +149,7 @@ struct RipViewModelPreflightTests {
         let ripNotifier = RipTestSupport.RecordingRipNotifier()
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
-            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, outputURLToCreate: nil),
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: false),
             ripNotifier: ripNotifier
         )
 

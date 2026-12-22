@@ -49,6 +49,10 @@ final class RipViewModel {
         state.outputURL
     }
 
+    var movieURL: URL? {
+        state.movieURL
+    }
+
     var statusMessage: String {
         state.statusMessage
     }
@@ -134,8 +138,8 @@ final class RipViewModel {
         coordinator.cancelRip()
     }
 
-    func cancelRipForWindowCloseOrAppQuit() {
-        coordinator.cancelRipForWindowCloseOrAppQuit()
+    func stopRipForWindowCloseOrAppQuit() async {
+        await coordinator.stopRipForWindowCloseOrAppQuit()
     }
 
     func ejectCompletedDVD() {

@@ -20,7 +20,7 @@ actor FileRipLogWriter: RipLogWriting {
             url = log.url
             directoryURL = log.directoryURL
             try FileManager.default.createDirectory(at: log.directoryURL, withIntermediateDirectories: true)
-            try log.text.write(to: log.url, atomically: true, encoding: .utf8)
+            try Data(log.text.utf8).write(to: log.url, options: .withoutOverwriting)
             hasStarted = true
             return nil
         } catch {

@@ -17,32 +17,33 @@ enum RipInterruptionRequest {
 final class RipInterruptionCoordinator {
     static let shared = RipInterruptionCoordinator()
 
-    var isRipActive = false
     private(set) var pendingRequest: RipInterruptionRequest?
-    private(set) var shouldAllowConfirmedAppQuit = false
-    private(set) var shouldAllowConfirmedWindowClose = false
+
+    /// Asks the rip itself. A copy kept here could still say no just after HandBrake
+    /// launched, and quitting then would leave it running.
+    @ObservationIgnored
+    var isRipActive: @MainActor () -> Bool = { false }
 
     @ObservationIgnored
     weak var pendingWindow: NSWindow?
+
+    @ObservationIgnored
+    private let quitApp: @MainActor () -> Void
+
+    init(quitApp: @escaping @MainActor () -> Void = { NSApp.terminate(nil) }) {
+        self.quitApp = quitApp
+    }
 
     var hasPendingRequest: Bool {
         pendingRequest != nil
     }
 
     var shouldConfirmAppQuit: Bool {
-        isRipActive && !shouldAllowConfirmedAppQuit
-    }
-
-    func updateRipActivity(_ isRipActive: Bool) {
-        self.isRipActive = isRipActive
-
-        if !isRipActive {
-            clearPendingRequest()
-        }
+        isRipActive()
     }
 
     func shouldConfirmWindowClose(_ window: NSWindow) -> Bool {
-        guard isRipActive, !shouldAllowConfirmedWindowClose else { return false }
+        guard isRipActive() else { return false }
 
         pendingWindow = window
         pendingRequest = .windowClose
@@ -56,24 +57,28 @@ final class RipInterruptionCoordinator {
     func clearPendingRequest() {
         pendingRequest = nil
         pendingWindow = nil
-        shouldAllowConfirmedAppQuit = false
-        shouldAllowConfirmedWindowClose = false
     }
 
-    func closePendingWindowAfterConfirmation() {
-        shouldAllowConfirmedWindowClose = true
+    /// Closes the window or quits, as the user just confirmed, but only after
+    /// `stopRip` returns. The rip has ended by then, so neither asks again. Takes the
+    /// request first, since the alert clears it.
+    func confirmPendingRequest(stopRip: @escaping @MainActor () async -> Void) {
+        let request = pendingRequest
         let window = pendingWindow
-        pendingRequest = nil
-        pendingWindow = nil
-        window?.performClose(nil)
-        shouldAllowConfirmedWindowClose = false
-    }
+        clearPendingRequest()
 
-    func quitAppAfterConfirmation() {
-        pendingRequest = nil
-        pendingWindow = nil
-        shouldAllowConfirmedAppQuit = true
-        NSApp.terminate(nil)
+        Task {
+            await stopRip()
+
+            switch request {
+            case .windowClose:
+                window?.performClose(nil)
+            case .appQuit:
+                quitApp()
+            case nil:
+                break
+            }
+        }
     }
 }
 

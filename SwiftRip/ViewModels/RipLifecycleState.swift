@@ -38,6 +38,7 @@ enum RipLifecycleCommand: Sendable {
     case setOutputURL(URL)
     case clearDVDSelection(statusMessage: String)
     case setStatusMessage(String)
+    case beginPreflight(outputURL: URL)
     case prepareRipSession(RipSession, statusMessage: String)
     case beginEncoding(statusMessage: String)
     case updateProgress(value: Double, remainingTime: TimeInterval?)
@@ -60,6 +61,9 @@ struct RipLifecycleState: Sendable {
 
     private(set) var dvdVolumes: [DVDVolume] = []
     private(set) var logFileURL: URL?
+    /// The file the current or last rip made, if there is one. `outputURL` is only
+    /// the name a rip asks for, where another app's file can be.
+    private(set) var movieURL: URL?
     private(set) var activeRip: RipSession?
     private(set) var phase: Phase = .idle(statusMessage: AppStrings.initialStatusMessage)
 
@@ -173,7 +177,7 @@ struct RipLifecycleState: Sendable {
             canRip: primaryAction == .rip,
             canStop: primaryAction == .stop,
             canEject: primaryAction == .eject,
-            canRevealOutput: outputURL != nil,
+            canRevealOutput: movieURL != nil,
             canRevealLog: logFileURL != nil
         )
     }
@@ -190,6 +194,8 @@ struct RipLifecycleState: Sendable {
             clearDVDSelection(statusMessage: statusMessage)
         case .setStatusMessage(let statusMessage):
             setStatusMessage(statusMessage)
+        case .beginPreflight(let outputURL):
+            beginPreflight(outputURL: outputURL)
         case let .prepareRipSession(session, statusMessage):
             prepareRipSession(session, statusMessage: statusMessage)
         case .beginEncoding(let statusMessage):
@@ -212,6 +218,7 @@ struct RipLifecycleState: Sendable {
     }
 
     mutating func selectDVD(_ dvd: DVDVolume, outputURL: URL, statusMessage: String) {
+        movieURL = nil
         phase = .ready(dvd: dvd, outputURL: outputURL, statusMessage: statusMessage)
     }
 
@@ -230,6 +237,7 @@ struct RipLifecycleState: Sendable {
     mutating func clearDVDSelection(statusMessage: String = AppStrings.initialStatusMessage) {
         activeRip = nil
         logFileURL = nil
+        movieURL = nil
         phase = .idle(statusMessage: statusMessage)
     }
 
@@ -252,9 +260,18 @@ struct RipLifecycleState: Sendable {
         }
     }
 
+    /// Counts the rip as under way before anything is created or launched for it,
+    /// so quitting asks first and the disc can't be changed.
+    mutating func beginPreflight(outputURL: URL) {
+        guard let selectedDVD else { return }
+        movieURL = nil
+        phase = .preflighting(dvd: selectedDVD, outputURL: outputURL, statusMessage: statusMessage)
+    }
+
     mutating func prepareRipSession(_ session: RipSession, statusMessage: String) {
         activeRip = session
         logFileURL = session.log.url
+        movieURL = session.movieURL
         phase = .preflighting(dvd: session.input, outputURL: session.outputURL, statusMessage: statusMessage)
     }
 
@@ -324,6 +341,7 @@ struct RipLifecycleState: Sendable {
     mutating func resetAfterEject() {
         activeRip = nil
         logFileURL = nil
+        movieURL = nil
         phase = .idle(statusMessage: AppStrings.initialStatusMessage)
     }
 
@@ -332,5 +350,6 @@ struct RipLifecycleState: Sendable {
         update(&session)
         activeRip = session
         logFileURL = session.log.url
+        movieURL = session.movieURL
     }
 }

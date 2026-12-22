@@ -55,18 +55,24 @@ struct ContentView: View {
         .fileDialogConfirmationLabel(AppStrings.chooseOutputFolderPrompt)
         .fileDialogMessage(outputDirectoryPickerMessage.map(Text.init))
         .onDisappear {
-            viewModel.cancelRipForWindowCloseOrAppQuit()
+            Task {
+                await viewModel.stopRipForWindowCloseOrAppQuit()
+            }
         }
         .onAppear {
             viewModel.refreshDVDs()
-            interruptionCoordinator.isRipActive = viewModel.isEncoding
+            interruptionCoordinator.isRipActive = { [weak viewModel = viewModel] in
+                viewModel?.isEncoding ?? false
+            }
             Task { @MainActor in
                 await Task.yield()
                 continueLaunchAutomationIfAllowed()
             }
         }
         .onChange(of: viewModel.isEncoding) { _, isEncoding in
-            interruptionCoordinator.updateRipActivity(isEncoding)
+            if !isEncoding {
+                interruptionCoordinator.clearPendingRequest()
+            }
         }
         .background(WindowCloseConfirmationGate())
         .alert(AppStrings.stopRipConfirmationTitle, isPresented: stopRipConfirmationBinding) {
@@ -283,17 +289,8 @@ struct ContentView: View {
     }
 
     private func confirmStopRipForInterruption() {
-        let pendingRequest = interruptionCoordinator.pendingRequest
-
-        viewModel.cancelRipForWindowCloseOrAppQuit()
-
-        switch pendingRequest {
-        case .windowClose:
-            interruptionCoordinator.closePendingWindowAfterConfirmation()
-        case .appQuit:
-            interruptionCoordinator.quitAppAfterConfirmation()
-        case nil:
-            interruptionCoordinator.clearPendingRequest()
+        interruptionCoordinator.confirmPendingRequest {
+            await viewModel.stopRipForWindowCloseOrAppQuit()
         }
     }
 
@@ -304,8 +301,8 @@ struct ContentView: View {
     }
 
     private func revealOutput() {
-        guard let outputURL = viewModel.outputURL else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([outputURL])
+        guard let movieURL = viewModel.movieURL else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([movieURL])
     }
 
     private func revealLog() {

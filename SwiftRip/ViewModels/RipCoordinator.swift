@@ -64,7 +64,7 @@ final class RipCoordinator {
 
     private enum RipFinishOutcome {
         case completed(revealOutput: @MainActor @Sendable (URL) -> Void)
-        case failed
+        case failed(RipPlacement)
         case outputValidationFailed(message: String)
 
         var logOutcome: String {
@@ -86,10 +86,10 @@ final class RipCoordinator {
     private let environment: RipEnvironment
 
     private var ripTask: Task<Void, Never>?
+    private var activeStopRequest: RipStopRequest?
     private var selectedDVDInputAccess: (any DVDInputAccess)?
     private var activeOutputDirectoryAccess: (any SecurityScopedResourceAccess)?
     private var activeLogWriter: (any RipLogWriting)?
-    private var didFinalizeCancellation = false
     private var encodingStartedAt: Date?
 
     init(environment: RipEnvironment = .production) {
@@ -142,7 +142,8 @@ final class RipCoordinator {
         let mountedDVDs = environment.volumeFinder.findMountedDVDs()
         updateState { $0.apply(.replaceMountedDVDs(mountedDVDs)) }
 
-        guard let selectedDVD = state.selectedDVD else { return }
+        // An active rip keeps its disc, even one that has just disappeared.
+        guard !state.isEncoding, let selectedDVD = state.selectedDVD else { return }
         guard !mountedDVDs.contains(selectedDVD) else { return }
 
         clearDVDSelection()
@@ -183,6 +184,8 @@ final class RipCoordinator {
     }
 
     func selectDVD(_ dvd: DVDVolume, outputURL: URL? = nil, statusMessage: String? = nil) {
+        guard !state.isEncoding else { return }
+
         let resolvedOutputURL = outputURLResolver.availableURL(
             for: outputURL ?? defaultOutputDirectory.appendingPathComponent(suggestedOutputName(for: dvd))
         )
@@ -195,25 +198,30 @@ final class RipCoordinator {
     func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async {
         guard !state.isEncoding, ripTask == nil else { return }
 
+        let stopRequest = RipStopRequest()
         let task = Task { [weak self] in
             guard let self else { return }
-            await self.performRip(revealOutput: revealOutput)
+            await self.performRip(stopRequest: stopRequest, revealOutput: revealOutput)
         }
 
+        activeStopRequest = stopRequest
         ripTask = task
         await task.value
         ripTask = nil
+        activeStopRequest = nil
     }
 
+    /// Asks the active rip to stop. It stays active, holding its disc and output
+    /// folder, until HandBrake has exited and the incomplete file is deleted.
     func cancelRip() {
-        guard state.isEncoding else { return }
-
-        ripTask?.cancel()
-        finalizeCancellationIfNeeded(exitCode: nil)
+        activeStopRequest?.request()
     }
 
-    func cancelRipForWindowCloseOrAppQuit() {
+    /// Stops the active rip, if there is one, and returns once it has ended, so
+    /// closing or quitting can't leave HandBrake running.
+    func stopRipForWindowCloseOrAppQuit() async {
         cancelRip()
+        await ripTask?.value
         clearDVDInputAccess()
     }
 
@@ -264,10 +272,12 @@ final class RipCoordinator {
         selectedDVDInputAccess = nil
     }
 
-    private func performRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async {
+    private func performRip(
+        stopRequest: RipStopRequest,
+        revealOutput: @escaping @MainActor @Sendable (URL) -> Void
+    ) async {
         guard let selectedDVD = state.selectedDVD, let outputURL = state.outputURL else { return }
 
-        didFinalizeCancellation = false
         activeOutputDirectoryAccess = environment.appSettings.startAccessingOutputDirectory()
         defer {
             activeOutputDirectoryAccess?.stopAccessing()
@@ -276,9 +286,7 @@ final class RipCoordinator {
         }
 
         let resolvedOutputURL = outputURLResolver.availableURL(for: outputURL)
-        if resolvedOutputURL != outputURL {
-            updateState { $0.apply(.setOutputURL(resolvedOutputURL)) }
-        }
+        updateState { $0.apply(.beginPreflight(outputURL: resolvedOutputURL)) }
 
         let request = RipRequest(
             input: selectedDVD,
@@ -286,14 +294,13 @@ final class RipCoordinator {
             logDirectoryURL: defaultLogDirectory
         )
 
-        for await event in ripEngine.events(for: request) {
-            await handleRipEngineEvent(event, outputURL: resolvedOutputURL, revealOutput: revealOutput)
+        for await event in ripEngine.events(for: request, stopRequest: stopRequest) {
+            await handleRipEngineEvent(event, revealOutput: revealOutput)
         }
     }
 
     private func handleRipEngineEvent(
         _ event: RipEngineEvent,
-        outputURL: URL,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch event {
@@ -303,6 +310,8 @@ final class RipCoordinator {
             await savePreflightFailure(message)
         case .encodingStarted(let dvd):
             await beginEncoding(dvd)
+        case .movieStarted(let movieURL):
+            updateState { $0.mutateActiveRip { $0.movieURL = movieURL } }
         case .toolOutput(let output):
             await handleToolOutput(output)
         case .progressUpdated(let progress):
@@ -312,8 +321,10 @@ final class RipCoordinator {
                     remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
                 ))
             }
+        case .workingFolderKept(let message):
+            _ = await appendActiveLogBlankLine(message)
         case .finished(let result):
-            await finishRip(result, outputURL: outputURL, revealOutput: revealOutput)
+            await finishRip(result, revealOutput: revealOutput)
         }
     }
 
@@ -350,36 +361,44 @@ final class RipCoordinator {
 
     private func finishRip(
         _ result: RipResult,
-        outputURL: URL,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch result {
-        case .completed(let exitCode):
+        case let .completed(exitCode, movieURL):
             await finishRipWithOutputPreserved(
-                outputURL: outputURL,
+                movieURL: movieURL,
                 exitCode: exitCode,
                 outcome: .completed(revealOutput: revealOutput)
             )
-        case .failed(let exitCode):
-            await finishRipWithOutputPreserved(outputURL: outputURL, exitCode: exitCode, outcome: .failed)
-        case let .outputValidationFailed(exitCode, message):
+        case let .failed(exitCode, placement):
             await finishRipWithOutputPreserved(
-                outputURL: outputURL,
+                movieURL: placement.movieURL,
+                exitCode: exitCode,
+                outcome: .failed(placement)
+            )
+        case let .outputValidationFailed(exitCode, movieURL, message):
+            await finishRipWithOutputPreserved(
+                movieURL: movieURL,
                 exitCode: exitCode,
                 outcome: .outputValidationFailed(message: message)
             )
-        case .canceled(let exitCode):
-            finalizeCancellationIfNeeded(exitCode: exitCode)
+        case let .canceled(exitCode, cleanup):
+            await finishCanceledRip(exitCode: exitCode, cleanup: cleanup)
         case .preflightFailed:
             break
         }
     }
 
     private func finishRipWithOutputPreserved(
-        outputURL: URL,
+        movieURL: URL?,
         exitCode: Int32,
         outcome: RipFinishOutcome
     ) async {
+        guard let activeRip = state.activeRip else { return }
+
+        // Without a file, all there is to name is the one that was asked for.
+        let outputURL = movieURL ?? activeRip.outputURL
+        updateState { $0.mutateActiveRip { $0.movieURL = movieURL } }
         await appendOutputPreservationLog(outputURL: outputURL, outcome: outcome)
 
         if case .completed = outcome {
@@ -402,12 +421,16 @@ final class RipCoordinator {
     private func appendOutputPreservationLog(outputURL: URL, outcome: RipFinishOutcome) async {
         switch outcome {
         case .completed:
-            updateState { $0.mutateActiveRip { $0.protectCompletedOutput() } }
             _ = await appendActiveLogBlankLine(AppStrings.ripLogRipCompletedSuccessfully())
             _ = await appendActiveLogLine(AppStrings.ripLogCompletedOutputProtected(outputURL.path))
-        case .failed:
+        case .failed(.noMovie):
+            _ = await appendActiveLogBlankLine(AppStrings.outputFileMissing(outputURL.path))
+        case .failed(let placement):
             _ = await appendActiveLogBlankLine(AppStrings.ripLogRipFailedOutputPreserved())
             _ = await appendActiveLogLine(AppStrings.ripLogOutputPreserved(outputURL.path))
+            if case let .notMoved(_, message) = placement {
+                _ = await appendActiveLogLine(message)
+            }
         case .outputValidationFailed(let message):
             _ = await appendActiveLogBlankLine(AppStrings.ripLogOutputValidationFailed())
             _ = await appendActiveLogLine(message)
@@ -439,9 +462,12 @@ final class RipCoordinator {
             if environment.appSettings.shouldAutoEjectAfterSuccessfulRip {
                 ejectCompletedDVD()
             }
-        case .failed:
+        case .failed(let placement):
             notifyRipFailed(outputURL: outputURL, exitCode: exitCode)
-            let statusMessage = AppStrings.handBrakeFailed(exitCode: exitCode, logPath: activeLogPath)
+            var statusMessage = AppStrings.handBrakeFailed(exitCode: exitCode, logPath: activeLogPath)
+            if case let .notMoved(_, message) = placement {
+                statusMessage += " \(message)"
+            }
             encodingStartedAt = nil
             updateState { $0.apply(.markFailed(statusMessage: statusMessage)) }
             appendLogWriteErrorIfNeeded(logWriteError)
@@ -496,38 +522,30 @@ final class RipCoordinator {
         return environment.fileManager.fileExists(atPath: videoTSURL.path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
-    private func deleteIncompleteOutputFile(at url: URL) {
-        guard environment.fileManager.fileExists(atPath: url.path) else { return }
-
-        do {
-            try environment.fileManager.removeItem(at: url)
-            appendActiveLogBlankLineSynchronously(AppStrings.ripLogDeletedIncompleteOutputFile(url.path))
-        } catch {
-            appendActiveLogBlankLineSynchronously(
-                AppStrings.ripLogCouldNotDeleteIncompleteOutputFile(error.localizedDescription)
-            )
-        }
-    }
-
-    private func finalizeCancellationIfNeeded(exitCode: Int32?) {
-        guard !didFinalizeCancellation else { return }
-        guard let activeRip = state.activeRip else { return }
-        didFinalizeCancellation = true
-
+    private func finishCanceledRip(exitCode: Int32?, cleanup: RipCleanup) async {
         if let exitCode {
-            appendActiveLogExitCodeSynchronously(exitCode)
+            _ = await appendActiveLogExitCode(exitCode)
         }
 
-        appendActiveLogBlankLineSynchronously(AppStrings.ripLogUserRequestedStop())
+        _ = await appendActiveLogBlankLine(AppStrings.ripLogUserRequestedStop())
 
-        if activeRip.shouldDeleteOutputOnCancel {
-            deleteIncompleteOutputFile(at: activeRip.outputURL)
+        var statusMessage = AppStrings.ripStopped
+        switch cleanup {
+        case .noMovie:
+            updateState { $0.mutateActiveRip { $0.movieURL = nil } }
+        case .deletedMovie(let movieURL):
+            updateState { $0.mutateActiveRip { $0.movieURL = nil } }
+            _ = await appendActiveLogBlankLine(AppStrings.ripLogDeletedIncompleteOutputFile(movieURL.path))
+        case let .notDeleted(movieURL, message):
+            updateState { $0.mutateActiveRip { $0.movieURL = movieURL } }
+            _ = await appendActiveLogBlankLine(message)
+            statusMessage += " \(message)"
         }
 
-        appendActiveLogBlankLineSynchronously(AppStrings.ripLogRipStoppedByUser)
-        appendActiveLogOutcomeSynchronously(AppStrings.ripLogOutcomeCanceled)
+        _ = await appendActiveLogBlankLine(AppStrings.ripLogRipStoppedByUser)
+        _ = await appendActiveLogOutcome(AppStrings.ripLogOutcomeCanceled)
         encodingStartedAt = nil
-        updateState { $0.apply(.markCanceled(statusMessage: AppStrings.ripStopped)) }
+        updateState { $0.apply(.markCanceled(statusMessage: statusMessage)) }
     }
 
     private var activeLogPath: String {
@@ -549,51 +567,36 @@ final class RipCoordinator {
     }
 
     private func appendActiveLog(_ output: String) async -> Error? {
-        let appended = appendActiveLogSynchronously { $0.append(output) }
+        let appended = updateActiveLog { $0.append(output) }
         guard let activeLogWriter else { return nil }
         return await activeLogWriter.append(appended)
     }
 
     private func appendActiveLogLine(_ line: String) async -> Error? {
-        let appended = appendActiveLogSynchronously { $0.appendLine(line) }
+        let appended = updateActiveLog { $0.appendLine(line) }
         guard let activeLogWriter else { return nil }
         return await activeLogWriter.append(appended)
     }
 
     private func appendActiveLogBlankLine(_ line: String) async -> Error? {
-        let appended = appendActiveLogSynchronously { $0.appendBlankLine(line) }
+        let appended = updateActiveLog { $0.appendBlankLine(line) }
         guard let activeLogWriter else { return nil }
         return await activeLogWriter.append(appended)
     }
 
     private func appendActiveLogExitCode(_ exitCode: Int32) async -> Error? {
-        let appended = appendActiveLogSynchronously { $0.appendExitCode(exitCode) }
+        let appended = updateActiveLog { $0.appendExitCode(exitCode) }
         guard let activeLogWriter else { return nil }
         return await activeLogWriter.append(appended)
     }
 
     private func appendActiveLogOutcome(_ outcome: String) async -> Error? {
-        let appended = appendActiveLogSynchronously { $0.appendOutcome(outcome) }
+        let appended = updateActiveLog { $0.appendOutcome(outcome) }
         guard let activeLogWriter else { return nil }
         return await activeLogWriter.append(appended)
     }
 
-    private func appendActiveLogBlankLineSynchronously(_ line: String) {
-        _ = appendActiveLogSynchronously { $0.appendBlankLine(line) }
-        _ = saveActiveLogSnapshot()
-    }
-
-    private func appendActiveLogExitCodeSynchronously(_ exitCode: Int32) {
-        _ = appendActiveLogSynchronously { $0.appendExitCode(exitCode) }
-        _ = saveActiveLogSnapshot()
-    }
-
-    private func appendActiveLogOutcomeSynchronously(_ outcome: String) {
-        _ = appendActiveLogSynchronously { $0.appendOutcome(outcome) }
-        _ = saveActiveLogSnapshot()
-    }
-
-    private func appendActiveLogSynchronously(_ update: (inout RipLog) -> String) -> String {
+    private func updateActiveLog(_ update: (inout RipLog) -> String) -> String {
         var appendedText = ""
         updateState {
             $0.mutateActiveRip { session in
@@ -601,9 +604,5 @@ final class RipCoordinator {
             }
         }
         return appendedText
-    }
-
-    private func saveActiveLogSnapshot() -> Error? {
-        state.activeRip?.log.save(using: environment.fileManager)
     }
 }
