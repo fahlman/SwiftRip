@@ -8,6 +8,8 @@ public struct UpdateCheckout {
     private let repository: Repository
     private let branch: String
     private let remote: String
+    /// The commit the update is made from.
+    private let start: String
 
     /// Checks that nothing else can go out with the update: the checkout is clean and has
     /// no commits the published `main` doesn't. Nil if the update was proposed before.
@@ -19,10 +21,10 @@ public struct UpdateCheckout {
         hasPullRequest: (_ branch: String) throws -> Bool = { try PullRequest.exists(for: $0) }
     ) throws {
         let branch = "automation/\(name)"
-        let commit = try repository.cleanCommit()
+        let start = try repository.cleanCommit()
         let published = try Repository.commit(of: "refs/heads/main", at: remote, in: repository.root)
-        if published != commit {
-            throw ScriptFailure("ERROR: An update has to start from main as published: \(published ?? "missing"). \(commit) is checked out.")
+        if published != start {
+            throw ScriptFailure("ERROR: An update has to start from main as published: \(published ?? "missing"). \(start) is checked out.")
         }
         if try Repository.commit(of: "refs/heads/\(branch)", at: remote, in: repository.root) != nil {
             // Fails every time, or one failed attempt would look like an update that's waiting.
@@ -38,6 +40,7 @@ public struct UpdateCheckout {
         self.repository = repository
         self.branch = branch
         self.remote = remote
+        self.start = start
     }
 
     /// Commits an update's files, pushes them to its branch and opens its pull request.
@@ -53,11 +56,10 @@ public struct UpdateCheckout {
             "-c", "user.name=\(author)",
             "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"
         ]
-        try repository.git(["add", "--"] + files.map(\.path))
-        try repository.git(identity + ["commit", "-m", title])
+        let update = try repository.commit(files, onto: start, message: title, identity: identity)
         // Git can be set to add the checkout's tags to every push, and a version tag
         // starts the release workflow.
-        try repository.git(["push", "--no-follow-tags", remote, "HEAD:refs/heads/\(branch)"])
+        try repository.git(["push", "--no-follow-tags", remote, "\(update):refs/heads/\(branch)"])
 
         do {
             try openPullRequest(PullRequest(branch: branch, title: title, description: description))
