@@ -111,7 +111,7 @@ struct ContentView: View {
         if viewModel.isEncoding, let selectedDVDName = viewModel.selectedDVDName {
             return ([
                 AppStrings.ripping(selectedDVDName),
-                AppStrings.percentComplete(progressPercent),
+                AppStrings.percentComplete(viewModel.progress.percent),
                 remainingTimeText
             ] as [String?])
                 .compactMap(\.self)
@@ -121,18 +121,14 @@ struct ContentView: View {
         return viewModel.dvdDisplayName
     }
 
-    private var progressPercent: Int {
-        Int(min(max(viewModel.progress, 0), 1) * 100)
-    }
-
     private var remainingTimeText: String? {
-        guard viewModel.isEncoding, let estimatedRemainingTime = viewModel.estimatedRemainingTime else { return nil }
+        guard viewModel.isEncoding, let remainingTime = viewModel.progress.remainingTime else { return nil }
 
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
         let now = Date()
         return formatter.localizedString(
-            for: Date(timeInterval: max(estimatedRemainingTime, 0), since: now),
+            for: Date(timeInterval: remainingTime, since: now),
             relativeTo: now
         )
     }

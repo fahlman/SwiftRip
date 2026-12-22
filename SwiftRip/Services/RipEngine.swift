@@ -31,7 +31,7 @@ nonisolated enum RipEngineEvent: Sendable {
     case movieStarted(URL)
     /// Text HandBrake printed.
     case toolOutput(String)
-    case progressUpdated(HandBrakeProgressUpdate)
+    case progressUpdated(RipProgress)
     case workingFolderKept(message: String)
     case finished(RipResult)
 }
@@ -94,7 +94,7 @@ nonisolated struct RipEngine: Sendable {
                     switch event {
                     case .output(let output):
                         continuation.yield(.toolOutput(output.text))
-                        if let progress = HandBrakeProgressParser.progressUpdate(from: output.text) {
+                        if let progress = HandBrakeProgressParser.progress(from: output.text) {
                             if !hasStartedMovie {
                                 hasStartedMovie = true
                                 continuation.yield(.movieStarted(workingFolder.movieURL))

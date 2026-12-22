@@ -224,10 +224,10 @@ final class RipViewModel {
         case .toolOutput(let output):
             await activeLog?.append(output)
         case .progressUpdated(let progress):
-            state.updateProgress(
-                progress.value,
+            state.updateProgress(RipProgress(
+                value: progress.value,
                 remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
-            )
+            ))
         case .workingFolderKept(let message):
             await activeLog?.appendParagraph(message)
         case .finished(let result):
