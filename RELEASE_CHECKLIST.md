@@ -77,7 +77,7 @@ Prerequisites:
 - Sparkle `generate_appcast` available from Xcode's resolved package artifacts.
 - The Apple silicon SwiftRip-Tools package available from the pinned manifest.
 
-GitHub Actions release publishing is documented in [`Docs/GitHubActionsRelease.md`](Docs/GitHubActionsRelease.md). Official releases should use the dedicated GitHub Actions tag workflow. Publishing locally is only a fallback for a release Ryan has approved. No workflow switch stops it, and it publishes even with `--skip-notarization`; for a packaging check that publishes nothing, use `Scripts/swiftrip-script release-zip --skip-notarization`. The fallback command does it all: package, notarize, staple, upload the Apple silicon ZIP, generate the Sparkle appcast, and publish it to GitHub Pages:
+GitHub Actions release publishing is documented in [`Docs/GitHubActionsRelease.md`](Docs/GitHubActionsRelease.md). Official releases should use the dedicated GitHub Actions tag workflow. It's switched off between releases, and a tag pushed while it's off publishes nothing: switch it on before pushing the tag, and off again once its run has finished. Publishing locally is only a fallback for a release Ryan has approved. No workflow switch stops it, and it publishes even with `--skip-notarization`; for a packaging check that publishes nothing, use `Scripts/swiftrip-script release-zip --skip-notarization`. The fallback command does it all: package, notarize, staple, upload the Apple silicon ZIP, generate the Sparkle appcast, and publish it to GitHub Pages:
 
 ```sh
 Scripts/swiftrip-script release-sparkle --notary-profile "SwiftRip Notary"
@@ -94,7 +94,7 @@ The expected public artifacts are:
 
 - Confirm the GitHub release points at the intended commit.
 - Confirm the Apple silicon ZIP is attached to the release.
-- Confirm the generated release manifest exists in `dist/VERSION/`.
+- If the release was published locally, confirm its manifest exists in `dist/VERSION/`. The workflow doesn't keep one.
 - Confirm the appcast references the new version and ZIP.
 - Download the published ZIP from GitHub, expand it, and launch the app.
 - Confirm Gatekeeper accepts the downloaded app on a clean machine or clean user account.
