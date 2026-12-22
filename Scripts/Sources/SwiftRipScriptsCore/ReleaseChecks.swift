@@ -94,29 +94,35 @@ public struct Entitlements {
 
 /// Checks bundled executables are Apple silicon and self-contained.
 public enum BinaryChecks {
+    /// Where MacPorts and Homebrew put libraries, which users' Macs don't have.
+    private static let packageManagerFolders = ["/opt/local/", "/opt/homebrew/", "/usr/local/"]
+
     public static func requireArm64Only(_ binary: URL, label: String) throws {
-        let description = try Tool.output("/usr/bin/file", [binary.path])
-        print(description, terminator: "")
-        if !description.contains("arm64") {
-            throw ScriptFailure("ERROR: \(label) is not arm64.")
-        }
-        if description.contains("x86_64") {
-            throw ScriptFailure("ERROR: \(label) contains x86_64, but SwiftRip is Apple silicon only.")
-        }
-    }
-
-    public static func requireArm64(_ binary: URL, label: String) throws {
-        let description = try Tool.output("/usr/bin/file", [binary.path])
-        print(description, terminator: "")
-        if !description.contains("arm64") {
-            throw ScriptFailure("ERROR: \(label) is not arm64.")
+        // Not `file`, which also prints the path, where "arm64" can be a folder's name.
+        let architectures = try Tool.output("/usr/bin/lipo", ["-archs", binary.path])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        print("\(label): \(architectures)")
+        if architectures != "arm64" {
+            throw ScriptFailure("ERROR: \(label) must be arm64 only, but contains: \(architectures)")
         }
     }
 
-    /// MacPorts libraries would not exist on users' Macs.
-    public static func requireNoMacPortsLinks(_ binary: URL, label: String) throws {
-        if try Tool.output("/usr/bin/otool", ["-L", binary.path]).contains("/opt/local") {
-            throw ScriptFailure("ERROR: \(label) links against /opt/local libraries.")
+    public static func requireNoPackageManagerLinks(_ binary: URL, label: String) throws {
+        try requireNoPackageManagerLinks(
+            inOtoolOutput: Tool.output("/usr/bin/otool", ["-L", binary.path]),
+            label: label
+        )
+    }
+
+    static func requireNoPackageManagerLinks(inOtoolOutput output: String, label: String) throws {
+        // The first line is the binary's own path.
+        for line in output.split(separator: "\n").dropFirst() {
+            if packageManagerFolders.contains(where: { line.contains($0) }) {
+                throw ScriptFailure(
+                    "ERROR: \(label) links against a library users' Macs don't have: "
+                        + line.trimmingCharacters(in: .whitespaces)
+                )
+            }
         }
     }
 

@@ -292,6 +292,28 @@ struct ReleaseCheckTests {
         #expect(problems.contains { $0.hasPrefix("Sparkle_LICENSE ") })
     }
 
+    /// macOS's own tools hold Intel code as well as Apple silicon code.
+    @Test func refusesABinaryThatIsNotOnlyArm64() throws {
+        #expect(throws: ScriptFailure.self) {
+            try BinaryChecks.requireArm64Only(URL(filePath: "/bin/ls"), label: "ls")
+        }
+    }
+
+    @Test(arguments: ["/opt/local/lib", "/opt/homebrew/opt/x264/lib", "/usr/local/lib"])
+    func refusesLibrariesUsersDoNotHave(_ folder: String) throws {
+        let system = "\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)"
+        let binary = "/usr/local/build/HandBrakeCLI:"
+        try BinaryChecks.requireNoPackageManagerLinks(inOtoolOutput: "\(binary)\n\(system)\n", label: "HandBrakeCLI")
+
+        let library = "\t\(folder)/libx264.dylib (compatibility version 0.0.0, current version 0.0.0)"
+        #expect(throws: ScriptFailure.self) {
+            try BinaryChecks.requireNoPackageManagerLinks(
+                inOtoolOutput: "\(binary)\n\(system)\n\(library)\n",
+                label: "HandBrakeCLI"
+            )
+        }
+    }
+
     @Test func manifestTimestampsAreUTC() {
         #expect(utcTimestamp(Date(timeIntervalSince1970: 0)) == "1970-01-01T00:00:00Z")
     }

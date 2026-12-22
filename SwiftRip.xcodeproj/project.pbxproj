@@ -318,8 +318,9 @@
 			inputPaths = (
 				"$(SRCROOT)/Scripts/copy-bundled-tools.zsh",
 				"$(SRCROOT)/SwiftRip-Tools/Manifest/swiftrip-tools.json",
-				"$(SRCROOT)/SwiftRip-Tools/Artifacts/macos-arm64/HandBrakeCLI",
-				"$(SRCROOT)/SwiftRip-Tools/Artifacts/macos-arm64/libdvdcss.2.dylib",
+				"$(SRCROOT)/SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh",
+				"$(SRCROOT)/SwiftRip-Tools/Scripts/verify-swiftrip-tools.zsh",
+				"$(SRCROOT)/SwiftRip-Tools/Scripts/lib/common.zsh",
 			);
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/HandBrakeCLI",

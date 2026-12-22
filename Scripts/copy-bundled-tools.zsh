@@ -43,9 +43,9 @@ if [[ "${SWIFTRIP_SKIP_BUNDLED_TOOLS:-0}" == "1" ]]; then
     exit 0
 fi
 
-# Unpacks the package the manifest names, unless that's already done, so a build
-# never keeps an older version's tools.
-"${FETCH_TOOLS_SCRIPT}" --arch "${ARTIFACTS_ARCH}" --if-needed
+# Unpacks and checks the package the manifest names every time, so a build never
+# keeps an older version's tools. It downloads only a package that isn't here yet.
+"${FETCH_TOOLS_SCRIPT}" --arch "${ARTIFACTS_ARCH}"
 
 mkdir -p "${APP_MACOS_DIR}"
 mkdir -p "${APP_FRAMEWORKS_DIR}"
@@ -79,36 +79,6 @@ if [[ "${CODE_SIGNING_ALLOWED:-NO}" == "YES" ]]; then
 else
     echo "Skipping bundled tool signing because CODE_SIGNING_ALLOWED is not YES."
 fi
-
-echo ""
-echo "Verifying copied artifacts..."
-
-file "${HANDBRAKE_DESTINATION}"
-file "${LIBDVDCSS_FRAMEWORKS_DESTINATION}"
-
-if ! file "${HANDBRAKE_DESTINATION}" | grep -q "${ARTIFACTS_ARCH}"; then
-    echo "ERROR: Bundled HandBrakeCLI is not ${ARTIFACTS_ARCH}."
-    exit 1
-fi
-
-if ! file "${LIBDVDCSS_FRAMEWORKS_DESTINATION}" | grep -q "${ARTIFACTS_ARCH}"; then
-    echo "ERROR: Bundled Frameworks libdvdcss.2.dylib is not ${ARTIFACTS_ARCH}."
-    exit 1
-fi
-
-if otool -L "${HANDBRAKE_DESTINATION}" | grep -q "/opt/local"; then
-    echo "ERROR: Bundled HandBrakeCLI links against /opt/local libraries."
-    exit 1
-fi
-
-if otool -L "${LIBDVDCSS_FRAMEWORKS_DESTINATION}" | grep -q "/opt/local"; then
-    echo "ERROR: Frameworks libdvdcss.2.dylib links against /opt/local libraries."
-    exit 1
-fi
-
-echo ""
-echo "libdvdcss install names:"
-otool -D "${LIBDVDCSS_FRAMEWORKS_DESTINATION}"
 
 echo ""
 echo "SwiftRip tool artifacts copied successfully."
