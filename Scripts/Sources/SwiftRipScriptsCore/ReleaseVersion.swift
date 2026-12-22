@@ -139,17 +139,22 @@ public struct ReleaseCheckout {
             return
         }
 
-        // Named for these commands only, so the checkout's own settings stay. The first
-        // push says not to add tags, which git can be set to do.
+        // Named for these commands only, so the checkout's own settings stay.
         let identity = [
             "-c", "user.name=\(author)",
             "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"
         ]
         try repository.git(["add", "--"] + (files + [releaseNotes]).map(\.path))
         try repository.git(identity + ["commit", "-m", message])
-        try repository.git(["push", "--no-follow-tags", remote, "HEAD:refs/heads/\(branch)"])
+        try push("HEAD:refs/heads/\(branch)")
         try repository.git(identity + ["tag", "-a", release.tag, "-m", "SwiftRip \(release.version)"])
-        try repository.git(["push", remote, "refs/tags/\(release.tag)"])
+        try push("refs/tags/\(release.tag)")
         say("Update committed and release tag pushed: \(release.tag)")
+    }
+
+    /// Pushes one reference and nothing else. Git can be set to add the checkout's
+    /// other tags to every push, and a version tag starts the release workflow.
+    private func push(_ reference: String) throws {
+        try repository.git(["push", "--no-follow-tags", remote, reference])
     }
 }
