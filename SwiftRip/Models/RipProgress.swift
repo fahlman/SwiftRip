@@ -23,8 +23,9 @@ nonisolated struct RipProgress: Equatable, Sendable {
         }
     }
 
+    /// Whole percents, by way of tenths: 0.29 times 100 is just under 29.
     var percent: Int {
-        Int(value * 100)
+        Int((value * 1_000).rounded(.down)) / 10
     }
 
     /// Only as exact as the window shows it, so two that look the same are equal. A
