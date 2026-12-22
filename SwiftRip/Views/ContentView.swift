@@ -17,8 +17,6 @@ struct ContentView: View {
     @State private var hasPresentedUsageNotice = false
     @State private var hasPresentedInitialOutputDirectoryPrompt = false
 
-    private static let chooseDVDTitle = AppStrings.chooseDVDTitle
-
     var body: some View {
         DVDStatusView(
             hasSelectedDVD: viewModel.hasSelectedDVD,
@@ -41,7 +39,7 @@ struct ContentView: View {
             handleDVDPickerResult(result)
         }
         .fileDialogDefaultDirectory(URL(fileURLWithPath: "/Volumes", isDirectory: true))
-        .fileDialogConfirmationLabel(Self.chooseDVDTitle)
+        .fileDialogConfirmationLabel(AppStrings.chooseDVDPrompt)
         .fileImporter(
             isPresented: $isOutputDirectoryPickerPresented,
             allowedContentTypes: [.folder],

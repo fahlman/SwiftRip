@@ -48,6 +48,7 @@ struct AppStringsTests {
         #expect(AppStrings.settingsResetTitle == "Reset")
         #expect(AppStrings.settingsOKTitle == "OK")
         #expect(AppStrings.chooseOutputFolderPrompt == "Choose Output Folder")
+        #expect(AppStrings.chooseDVDPrompt == "Choose DVD")
         #expect(AppStrings.outputFolderPermissionFailedTitle == "Could Not Use Output Folder")
         #expect(AppStrings.outputDirectoryMissing == "The output folder does not exist.")
         #expect(AppStrings.outputDirectoryNotFolder == "The output location is not a folder.")

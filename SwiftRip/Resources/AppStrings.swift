@@ -7,6 +7,7 @@ import Foundation
 
 enum AppStrings {
     nonisolated static let chooseDVDTitle = localized("Choose DVD…")
+    nonisolated static let chooseDVDPrompt = localized("Choose DVD")
     nonisolated static let ripTitle = localized("Rip")
     nonisolated static let stopTitle = localized("Stop")
     nonisolated static let ejectTitle = localized("Eject")
