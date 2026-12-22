@@ -63,6 +63,13 @@
 			);
 			target = 9412AF032FB9503F004E17B6 /* SwiftRip */;
 		};
+		941A80512FC15B6200DA6426 /* Exceptions for "SwiftRipUITests" folder in "SwiftRipTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				TestedApp.swift,
+			);
+			target = 9412AF102FB95040004E17B6 /* SwiftRipTests */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -81,6 +88,9 @@
 		};
 		9412AF1E2FB95040004E17B6 /* SwiftRipUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				941A80512FC15B6200DA6426 /* Exceptions for "SwiftRipUITests" folder in "SwiftRipTests" target */,
+			);
 			path = SwiftRipUITests;
 			sourceTree = "<group>";
 		};
