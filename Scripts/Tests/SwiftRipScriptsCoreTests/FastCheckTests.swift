@@ -31,8 +31,10 @@ struct FastCheckTests {
                 return script
             }
 
-            #expect(try FastCheck.fetchTools(with: script(exitingWith: 0)))
-            #expect(try !FastCheck.fetchTools(with: script(exitingWith: 69)))
+            let hasTools = try FastCheck.fetchTools(with: script(exitingWith: 0))
+            #expect(hasTools)
+            let hasMissingTools = try FastCheck.fetchTools(with: script(exitingWith: 69))
+            #expect(!hasMissingTools)
             #expect(throws: ScriptFailure.self) { try FastCheck.fetchTools(with: script(exitingWith: 1)) }
         }
     }
