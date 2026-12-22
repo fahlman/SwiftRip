@@ -121,6 +121,8 @@ extension RipTestSupport {
         private(set) var runCount = 0
         private(set) var isStopping = false
         private(set) var hasExited = false
+        /// Called as HandBrake launches, before anything else can run.
+        var onLaunch: @MainActor () -> Void = {}
         private let writesOutput: Bool
         private let exitGate = AsyncStream<Void>.makeStream()
 
@@ -137,7 +139,8 @@ extension RipTestSupport {
             arguments: [String],
             stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
-            AsyncStream { continuation in
+            MainActor.assumeIsolated { onLaunch() }
+            return AsyncStream { continuation in
                 Task { @MainActor in
                     runCount += 1
                     continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
@@ -220,28 +223,6 @@ extension RipTestSupport {
                     continuation.yield(.ended(outcome))
                     continuation.finish()
                 }
-            }
-        }
-    }
-
-    /// Notes whether the app counted the rip as active when HandBrake was about to
-    /// launch.
-    @MainActor
-    final class LaunchObservingHandBrakeRunner: HandBrakeRunning {
-        weak var viewModel: RipViewModel?
-        private(set) var wasRipActiveAtLaunch: Bool?
-
-        nonisolated func events(
-            executablePath: String,
-            arguments: [String],
-            stopRequest: RipStopRequest
-        ) -> AsyncStream<HandBrakeEvent> {
-            MainActor.assumeIsolated {
-                wasRipActiveAtLaunch = viewModel?.isEncoding
-            }
-            return AsyncStream { continuation in
-                continuation.yield(.ended(.exited(code: 0)))
-                continuation.finish()
             }
         }
     }
