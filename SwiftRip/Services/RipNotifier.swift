@@ -33,7 +33,31 @@ protocol RipNotifying: Sendable {
     )
 }
 
+nonisolated struct RipNotification: Sendable {
+    let title: String
+    let body: String
+    let hasSound: Bool
+
+    var content: UNNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = hasSound ? .default : nil
+        return content
+    }
+}
+
 struct SystemRipNotifier: RipNotifying {
+    typealias Delivery = @MainActor @Sendable (RipNotification) async throws -> Void
+
+    private let deliver: Delivery
+
+    init(deliver: @escaping Delivery = Self.deliverToNotificationCenter) {
+        self.deliver = deliver
+    }
+
+    /// The user chooses the sound for a finished rip, which can be none. SwiftRip
+    /// plays it here, so the notification has no sound of its own.
     @MainActor
     func notifyRipCompleted(
         outputURL: URL,
@@ -51,6 +75,7 @@ struct SystemRipNotifier: RipNotifying {
             title: AppStrings.ripCompleteNotificationTitle,
             body: AppStrings.ripCompleteNotificationBody(fileName: outputURL.lastPathComponent),
             errorPrefix: AppStrings.ripNotificationCompletionErrorPrefix,
+            hasSound: false,
             logError: logError
         )
     }
@@ -68,6 +93,7 @@ struct SystemRipNotifier: RipNotifying {
             title: AppStrings.ripFailedNotificationTitle,
             body: AppStrings.ripFailedNotificationBody(fileName: outputURL.lastPathComponent, exitCode: exitCode),
             errorPrefix: AppStrings.ripNotificationFailureErrorPrefix,
+            hasSound: true,
             logError: logError
         )
     }
@@ -85,6 +111,7 @@ struct SystemRipNotifier: RipNotifying {
             title: AppStrings.ripFailedNotificationTitle,
             body: message,
             errorPrefix: AppStrings.ripNotificationFailureErrorPrefix,
+            hasSound: true,
             logError: logError
         )
     }
@@ -94,30 +121,27 @@ struct SystemRipNotifier: RipNotifying {
         title: String,
         body: String,
         errorPrefix: String,
+        hasSound: Bool,
         logError: @escaping @MainActor @Sendable (String) -> Void
     ) {
         Task {
-            let center = UNUserNotificationCenter.current()
-
             do {
-                let isAllowed = try await center.requestAuthorization(options: [.alert, .sound])
-                guard isAllowed else { return }
-
-                let content = UNMutableNotificationContent()
-                content.title = title
-                content.body = body
-                content.sound = .default
-
-                let request = UNNotificationRequest(
-                    identifier: UUID().uuidString,
-                    content: content,
-                    trigger: nil
-                )
-
-                try await center.add(request)
+                try await deliver(RipNotification(title: title, body: body, hasSound: hasSound))
             } catch {
                 logError("\(errorPrefix): \(error.localizedDescription)")
             }
         }
+    }
+
+    @MainActor
+    private static func deliverToNotificationCenter(_ notification: RipNotification) async throws {
+        let center = UNUserNotificationCenter.current()
+        guard try await center.requestAuthorization(options: [.alert, .sound]) else { return }
+
+        try await center.add(UNNotificationRequest(
+            identifier: UUID().uuidString,
+            content: notification.content,
+            trigger: nil
+        ))
     }
 }
