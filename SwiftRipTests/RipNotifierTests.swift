@@ -13,17 +13,22 @@ struct RipNotifierTests {
     private let outputURL = URL(fileURLWithPath: "/tmp/Movie.m4v")
 
     /// "None" has to mean silence, so the notification can't bring its own sound.
-    @Test func aFinishedRipsNotificationIsSilent() async throws {
+    @Test(arguments: [false, true])
+    func aFinishedRipsNotificationIsSilent(_ hasMissingParts: Bool) async throws {
         let content = try await deliveredContent { notifier in
             notifier.notifyRipCompleted(
                 outputURL: outputURL,
+                hasMissingParts: hasMissingParts,
                 sound: .none,
                 isNotificationEnabled: true,
                 logError: { Issue.record("\($0)") }
             )
         }
 
-        #expect(content.title == AppStrings.ripCompleteNotificationTitle)
+        #expect(content.title == (
+            hasMissingParts ? AppStrings.missingPartsTitle : AppStrings.ripCompleteNotificationTitle
+        ))
+        #expect(content.body.contains("Movie.m4v"))
         #expect(content.sound == nil)
     }
 

@@ -14,6 +14,8 @@ enum RipStartResult: Equatable {
     case needsOutputDirectory
     /// The rip finished, or ended as the user asked.
     case ended
+    /// The rip finished, but the user should be told that the movie isn't whole.
+    case endedWithMissingParts(message: String)
     /// The rip couldn't start or failed, and the user should be told why.
     case failed(message: String)
 }
@@ -213,8 +215,12 @@ final class RipViewModel {
             await handleRipEngineEvent(event, of: plan, revealOutput: revealOutput)
 
             // Read as the rip ends, before the user can choose another disc.
-            if case .finished = event, let failureMessage = state.failureMessage {
-                result = .failed(message: failureMessage)
+            if case .finished(let ripResult) = event {
+                if let failureMessage = state.failureMessage {
+                    result = .failed(message: failureMessage)
+                } else if case .completed(exitCode: _, movieURL: _, hasMissingParts: true) = ripResult {
+                    result = .endedWithMissingParts(message: state.statusMessage)
+                }
             }
         }
         return result
@@ -288,8 +294,13 @@ final class RipViewModel {
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch result {
-        case let .completed(exitCode, movieURL):
-            await finishCompletedRip(exitCode: exitCode, movieURL: movieURL, revealOutput: revealOutput)
+        case let .completed(exitCode, movieURL, hasMissingParts):
+            await finishCompletedRip(
+                exitCode: exitCode,
+                movieURL: movieURL,
+                hasMissingParts: hasMissingParts,
+                revealOutput: revealOutput
+            )
         case let .failed(exitCode, placement):
             await finishFailedRip(exitCode: exitCode, placement: placement, requestedURL: plan.outputURL)
         case let .outputValidationFailed(exitCode, movieURL, message):
@@ -312,22 +323,29 @@ final class RipViewModel {
     private func finishCompletedRip(
         exitCode: Int32,
         movieURL: URL,
+        hasMissingParts: Bool,
         revealOutput: @MainActor @Sendable (URL) -> Void
     ) async {
+        let missingParts = AppStrings.missingParts(fileName: movieURL.lastPathComponent)
+
         state.movieURL = movieURL
-        await activeLog?.appendParagraph(AppStrings.ripLogRipCompletedSuccessfully())
+        await activeLog?.appendParagraph(
+            hasMissingParts ? missingParts : AppStrings.ripLogRipCompletedSuccessfully()
+        )
         await activeLog?.appendLine(AppStrings.ripLogCompletedOutputProtected(movieURL.path))
-        notifyRipCompleted(outputURL: movieURL)
+        notifyRipCompleted(outputURL: movieURL, hasMissingParts: hasMissingParts)
         await activeLog?.appendOutcome(AppStrings.ripLogOutcomeCompleted)
         await activeLog?.appendExitCode(exitCode)
 
         let logStatus = await activeLog?.status ?? ""
-        state.markCompleted(statusMessage: "\(AppStrings.done(outputPath: movieURL.path)) \(logStatus)")
+        let outcome = hasMissingParts ? missingParts : AppStrings.done(outputPath: movieURL.path)
+        state.markCompleted(statusMessage: "\(outcome) \(logStatus)")
         clearDVDInputAccess()
         if environment.appSettings.shouldRevealCompletedFile {
             revealOutput(movieURL)
         }
-        if environment.appSettings.shouldAutoEjectAfterSuccessfulRip {
+        // A disc that couldn't be read all the way isn't done with.
+        if environment.appSettings.shouldAutoEjectAfterSuccessfulRip, !hasMissingParts {
             await ejectCompletedDVD()
         }
     }
@@ -358,9 +376,10 @@ final class RipViewModel {
         await markFailed(reason)
     }
 
-    private func notifyRipCompleted(outputURL: URL) {
+    private func notifyRipCompleted(outputURL: URL, hasMissingParts: Bool) {
         environment.ripNotifier.notifyRipCompleted(
             outputURL: outputURL,
+            hasMissingParts: hasMissingParts,
             sound: environment.appSettings.completionSound,
             isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled,
             logError: notificationErrorLogger()

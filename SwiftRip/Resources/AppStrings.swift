@@ -18,6 +18,7 @@ enum AppStrings {
     nonisolated static let noValidDVDTitle = localized("No valid DVD")
     nonisolated static let invalidDVDSelectionTitle = localized("Not a Video DVD")
     nonisolated static let ripCompleteNotificationTitle = localized("Rip Complete")
+    nonisolated static let missingPartsTitle = localized("Some of the DVD Could Not Be Read")
     nonisolated static let ripFailedTitle = localized("Rip Failed")
     nonisolated static let stopRipConfirmationTitle = localized("Stop Rip?")
     nonisolated static let stopRipConfirmationMessage = localized("Stopping now will terminate HandBrakeCLI and delete the incomplete output file.")
@@ -101,6 +102,13 @@ enum AppStrings {
 
     nonisolated static func ripCompleteNotificationBody(fileName: String) -> String {
         String(format: localized("Saved %@"), fileName)
+    }
+
+    nonisolated static func missingParts(fileName: String) -> String {
+        String(
+            format: localized("%@ was saved, but parts of the movie are missing. Clean the DVD, then rip it again."),
+            fileName
+        )
     }
 
     nonisolated static func ripFailedNotificationBody(fileName: String, exitCode: Int32) -> String {

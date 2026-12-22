@@ -381,6 +381,82 @@
         }
       }
     },
+    "%@ was saved, but parts of the movie are missing. Clean the DVD, then rip it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ was saved, but parts of the movie are missing. Clean the DVD, then rip it again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ se guardó, pero faltan partes de la película. Limpia el DVD y vuelve a extraerlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a été enregistré, mais il manque des parties du film. Nettoyez le DVD, puis relancez l’extraction."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wurde gespeichert, aber Teile des Films fehlen. Reinige die DVD und rippe sie noch einmal."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を保存しましたが、ムービーの一部が欠けています。DVDの汚れを拭き取ってから、もう一度リッピングしてください。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è stato salvato, ma mancano parti del film. Pulisci il DVD ed estrailo di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ foi salvo, mas faltam partes do filme. Limpe o DVD e extraia-o novamente."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is bewaard, maar er ontbreken delen van de film. Maak de dvd schoon en rip deze opnieuw."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已保存，但影片缺少部分内容。请清洁 DVD，然后重新翻录。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@이(가) 저장되었지만 동영상의 일부가 빠져 있습니다. DVD를 닦은 다음 다시 리핑하세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильм сохранён: %@. Но некоторых его частей не хватает. Протрите DVD и скопируйте его ещё раз."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已儲存，但影片缺少部分內容。請清潔 DVD，然後重新擷取。"
+          }
+        }
+      }
+    },
     "%@: Output file: %@": {
       "localizations": {
         "en": {
@@ -6685,6 +6761,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "完成時顯示通知"
+          }
+        }
+      }
+    },
+    "Some of the DVD Could Not Be Read": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of the DVD Could Not Be Read"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer parte del DVD"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une partie du DVD n’a pas pu être lue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile der DVD waren nicht lesbar"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDの一部を読み取れませんでした"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile leggere parte del DVD"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler parte do DVD"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een deel van de dvd kon niet worden gelezen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取 DVD 的部分内容"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD의 일부를 읽을 수 없음"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать часть DVD"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取 DVD 的部分內容"
           }
         }
       }

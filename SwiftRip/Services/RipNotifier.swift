@@ -13,6 +13,7 @@ protocol RipNotifying: Sendable {
     @MainActor
     func notifyRipCompleted(
         outputURL: URL,
+        hasMissingParts: Bool,
         sound: CompletionSound,
         isNotificationEnabled: Bool,
         logError: @escaping @Sendable (String) async -> Void
@@ -54,6 +55,7 @@ struct SystemRipNotifier: RipNotifying {
     @MainActor
     func notifyRipCompleted(
         outputURL: URL,
+        hasMissingParts: Bool,
         sound: CompletionSound,
         isNotificationEnabled: Bool,
         logError: @escaping @Sendable (String) async -> Void
@@ -64,9 +66,12 @@ struct SystemRipNotifier: RipNotifying {
 
         guard isNotificationEnabled else { return }
 
+        let fileName = outputURL.lastPathComponent
         showNotification(
-            title: AppStrings.ripCompleteNotificationTitle,
-            body: AppStrings.ripCompleteNotificationBody(fileName: outputURL.lastPathComponent),
+            title: hasMissingParts ? AppStrings.missingPartsTitle : AppStrings.ripCompleteNotificationTitle,
+            body: hasMissingParts
+                ? AppStrings.missingParts(fileName: fileName)
+                : AppStrings.ripCompleteNotificationBody(fileName: fileName),
             errorPrefix: AppStrings.ripNotificationCompletionErrorPrefix,
             hasSound: false,
             logError: logError

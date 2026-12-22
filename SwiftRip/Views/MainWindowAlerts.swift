@@ -52,13 +52,23 @@ final class MainWindowAlerts {
         await interruptionCoordinator.window?.sheetsDidEnd()
     }
 
-    /// Says why a rip failed, once the screen is clear. By then the user may have
-    /// moved on, which `isCurrent` checks.
+    /// Says why a rip failed.
     func showRipFailure(_ message: String, isCurrent: () -> Bool) async {
+        await show(.warning(title: AppStrings.ripFailedTitle, message: message), isCurrent: isCurrent)
+    }
+
+    /// Says that a finished movie isn't whole.
+    func showMissingParts(_ message: String, isCurrent: () -> Bool) async {
+        await show(.warning(title: AppStrings.missingPartsTitle, message: message), isCurrent: isCurrent)
+    }
+
+    /// Waits until the screen is clear. By then the user may have moved on, which
+    /// `isCurrent` checks.
+    private func show(_ alert: AppAlert, isCurrent: () -> Bool) async {
         await ripDidEnd()
 
         guard isCurrent() else { return }
-        current = .warning(title: AppStrings.ripFailedTitle, message: message)
+        current = alert
     }
 }
 

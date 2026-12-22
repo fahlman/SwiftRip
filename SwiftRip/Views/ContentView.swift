@@ -145,6 +145,8 @@ struct ContentView: View {
                     purpose: .startRip,
                     message: AppStrings.outputFolderPermissionMessage
                 )
+            case .endedWithMissingParts(let message):
+                await alerts.showMissingParts(message) { viewModel.statusMessage == message }
             case .failed(let message):
                 await alerts.showRipFailure(message) { viewModel.failureMessage == message }
             }
