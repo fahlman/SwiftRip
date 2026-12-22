@@ -1,6 +1,6 @@
 ## Summary
 
-- 
+-
 
 ## Verification
 
@@ -13,4 +13,4 @@
 
 ## Notes
 
-- 
+-

@@ -66,9 +66,9 @@ xcrun swift test --package-path Scripts
 Scripts/swiftrip-script fast-check
 ```
 
-If the bundled tools can't be fetched, the last command still continues: it
+If the bundled tools can't be downloaded, the last command still continues: it
 builds without them and skips `BundleIntegrityTests`, and the job can still
-pass. That reduced run does not check the bundled tools, preset, license notices
+pass. Tools that download but fail their checks stop it. The reduced run does not check the bundled tools, preset, license notices
 or Sparkle configuration. Before crediting a CI run as the fast check, read its
 log and confirm:
 

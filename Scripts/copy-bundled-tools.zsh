@@ -40,11 +40,14 @@ echo "Frameworks: ${APP_FRAMEWORKS_DIR}"
 
 if [[ "${SWIFTRIP_SKIP_BUNDLED_TOOLS:-0}" == "1" ]]; then
     echo "Skipping bundled tool copy because SWIFTRIP_SKIP_BUNDLED_TOOLS=1."
+    # A reused build folder can hold an older version's tools. Without these files,
+    # Xcode also runs this phase again once the tools are wanted.
+    rm -f "${HANDBRAKE_DESTINATION}" "${LIBDVDCSS_FRAMEWORKS_DESTINATION}"
     exit 0
 fi
 
-# Unpacks and checks the package the manifest names every time, so a build never
-# keeps an older version's tools. It downloads only a package that isn't here yet.
+# Unpacks and checks the package the manifest names each time this runs, so a build
+# never keeps an older version's tools. It downloads only a package that isn't here yet.
 "${FETCH_TOOLS_SCRIPT}" --arch "${ARTIFACTS_ARCH}"
 
 mkdir -p "${APP_MACOS_DIR}"
