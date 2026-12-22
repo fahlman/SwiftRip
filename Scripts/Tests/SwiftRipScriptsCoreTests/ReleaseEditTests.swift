@@ -169,6 +169,30 @@ struct ProvenanceDocumentTests {
         }
     }
 
+    /// Every page the offer promises has to be there, once: here one is missing,
+    /// replaced by a second copy of another, repeated, or at the wrong path.
+    @Test(arguments: [
+        ["tree/SHA", "blob/SHA/Scripts/build-swiftrip-tools.zsh"],
+        ["blob/SHA/Scripts/build-libdvdcss.zsh", "blob/SHA/Scripts/build-swiftrip-tools.zsh"],
+        ["tree/SHA", "blob/SHA/Scripts/build-swiftrip-tools.zsh", "blob/SHA/Scripts/build-swiftrip-tools.zsh"],
+        ["tree/SHA", "tree/SHA", "blob/SHA/Scripts/build-libdvdcss.zsh", "blob/SHA/Scripts/build-swiftrip-tools.zsh"],
+        ["tree/SHA", "blob/SHA/build-libdvdcss.zsh", "blob/SHA/Scripts/build-swiftrip-tools.zsh"]
+    ])
+    func refusesAnOfferWithoutExactlyTheExpectedPages(_ pages: [String]) {
+        let text = offer(pages.map {
+            "https://github.com/fahlman/SwiftRip-Tools/" + $0.replacingOccurrences(of: "SHA", with: oldRevision)
+        })
+        #expect(throws: ScriptFailure.self) {
+            try ProvenanceDocuments.settingToolsRevision(newRevision, repository: "fahlman/SwiftRip-Tools", in: text)
+        }
+    }
+
+    @Test func thisRepositorysOfferCanBeUpdated() throws {
+        let text = try Repository.current().sourceOffer.readText()
+        let updated = try ProvenanceDocuments.settingToolsRevision(newRevision, repository: "fahlman/SwiftRip-Tools", in: text)
+        #expect(updated.components(separatedBy: newRevision.lowercased()).count == 4)
+    }
+
     @Test func refusesAnOfferWithNoPinnedLinks() {
         #expect(throws: ScriptFailure.self) {
             try ProvenanceDocuments.settingToolsRevision(newRevision, repository: "fahlman/SwiftRip-Tools", in: "No links here.\n")
@@ -272,39 +296,89 @@ struct ReleaseCheckTests {
         #expect(utcTimestamp(Date(timeIntervalSince1970: 0)) == "1970-01-01T00:00:00Z")
     }
 
-    @Test func refusesUnsafeWorkDirectories() {
-        let root = URL(fileURLWithPath: "/tmp/swiftrip-checkout")
-        #expect(throws: ScriptFailure.self) { try refuseUnsafePath(URL(fileURLWithPath: "/"), label: "work") }
-        #expect(throws: ScriptFailure.self) {
-            try refuseUnsafePath(FileManager.default.homeDirectoryForCurrentUser, label: "work")
+    /// Nothing on the way to the home folder can be emptied, nor the folder itself.
+    @Test func refusesTheHomeFolderAndEverythingAboveIt() {
+        var folder = FileManager.default.homeDirectoryForCurrentUser
+        while folder.path != "/" {
+            #expect(throws: ScriptFailure.self) { try refuseUnsafePath(folder, label: "work", apartFrom: []) }
+            folder.deleteLastPathComponent()
         }
-        #expect(throws: ScriptFailure.self) {
-            try refuseUnsafePath(root.appending(path: "dist"), label: "work", insideOf: root)
-        }
-        #expect((try? refuseUnsafePath(URL(fileURLWithPath: "/tmp/swiftrip-work"), label: "work", insideOf: root)) != nil)
+        #expect(throws: ScriptFailure.self) { try refuseUnsafePath(folder, label: "work", apartFrom: []) }
     }
 
-    /// A link into the checkout must be refused even when the folder named
-    /// after it doesn't exist yet.
-    @Test func refusesWorkDirectoriesReachedThroughALink() throws {
-        let checkout = try TemporaryDirectory(prefix: "checkout")
-        let elsewhere = try TemporaryDirectory(prefix: "elsewhere")
-        let link = elsewhere.url.appending(path: "link")
-        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: checkout.url)
+    /// `work/SwiftRip` is the checkout. Its parent is as unsafe as the checkout, and
+    /// so is another way to reach either, even to a folder that doesn't exist yet.
+    @Test(arguments: [
+        "work", "work/SwiftRip", "work/SwiftRip/dist", "work/SwiftRip/new/work",
+        "link", "link/SwiftRip", "link/SwiftRip/new/work", "WORK", "WORK/SWIFTRIP/new"
+    ])
+    func refusesWorkDirectoriesThatOverlapTheCheckout(_ path: String) throws {
+        let parent = try TemporaryDirectory(prefix: "parent")
+        let checkout = parent.url.appending(path: "work/SwiftRip")
+        let source = checkout.appending(path: "Sources/kept.swift")
+        try FileManager.default.createDirectory(at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("kept".utf8).write(to: source)
+        try FileManager.default.createSymbolicLink(
+            at: parent.url.appending(path: "link"), withDestinationURL: parent.url.appending(path: "work")
+        )
+
         #expect(throws: ScriptFailure.self) {
-            try refuseUnsafePath(link.appending(path: "new/work"), label: "work", insideOf: checkout.url)
+            try createEmptyWorkDirectory(parent.url.appending(path: path), label: "work", apartFrom: [checkout])
         }
-        try refuseUnsafePath(elsewhere.url.appending(path: "new/work"), label: "work", insideOf: checkout.url)
+        #expect(try source.readText() == "kept")
     }
 
-    @Test func workDirectoriesStartEmpty() throws {
-        let checkout = try TemporaryDirectory(prefix: "checkout")
-        let parent = try TemporaryDirectory(prefix: "work")
-        let work = parent.url.appending(path: "release")
-        try createEmptyWorkDirectory(work, label: "work", outsideOf: checkout.url)
+    @Test func workDirectoriesBesideTheCheckoutStartEmpty() throws {
+        let parent = try TemporaryDirectory(prefix: "parent")
+        let checkout = parent.url.appending(path: "SwiftRip")
+        try FileManager.default.createDirectory(at: checkout, withIntermediateDirectories: true)
+        let work = parent.url.appending(path: "SwiftRip-work")
+        try createEmptyWorkDirectory(work, label: "work", apartFrom: [checkout])
         try Data().write(to: work.appending(path: "stale"))
-        try createEmptyWorkDirectory(work, label: "work", outsideOf: checkout.url)
+        try createEmptyWorkDirectory(work, label: "work", apartFrom: [checkout])
         #expect(try FileManager.default.contentsOfDirectory(atPath: work.path).isEmpty)
+        #expect(checkout.isDirectory)
+    }
+
+    @Test func removingAFileLeavesWhatItLinksTo() throws {
+        let output = try TemporaryDirectory(prefix: "output")
+        let zip = output.url.appending(path: "SwiftRip-1.8.zip")
+        try removeFileIfPresent(zip)
+
+        let linked = output.url.appending(path: "linked.zip")
+        try linked.writeText("kept")
+        try FileManager.default.createSymbolicLink(at: zip, withDestinationURL: linked)
+        try removeFileIfPresent(zip)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: output.url.path) == ["linked.zip"])
+    }
+
+    /// A folder that has the name of a ZIP or a feed keeps everything in it.
+    @Test(arguments: ["SwiftRip-1.8.zip", "appcast.xml", "appcast-arm64.xml"])
+    func aFolderInAFilesPlaceIsKept(_ name: String) throws {
+        let output = try TemporaryDirectory(prefix: "output")
+        let kept = output.url.appending(path: "\(name)/inside/kept.txt")
+        try FileManager.default.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try kept.writeText("kept")
+
+        #expect(throws: ScriptFailure.self) { try removeFileIfPresent(output.url.appending(path: name)) }
+        if AppcastFeeds.fileNames.contains(name) {
+            let elsewhere = try TemporaryDirectory(prefix: "appcast")
+            let appcast = elsewhere.url.appending(path: "appcast.xml")
+            try appcast.writeText("<rss/>")
+            #expect(throws: ScriptFailure.self) { try AppcastFeeds.install(appcast, in: output.url) }
+        }
+        #expect(try kept.readText() == "kept")
+    }
+
+    @Test func everyFeedIsReplaced() throws {
+        let pages = try TemporaryDirectory(prefix: "pages")
+        let elsewhere = try TemporaryDirectory(prefix: "appcast")
+        let appcast = elsewhere.url.appending(path: "appcast.xml")
+        try appcast.writeText("new")
+        try pages.url.appending(path: "appcast.xml").writeText("old")
+        try AppcastFeeds.install(appcast, in: pages.url)
+        #expect(try pages.url.appending(path: "appcast.xml").readText() == "new")
+        #expect(try pages.url.appending(path: "appcast-arm64.xml").readText() == "new")
     }
 
     /// Option values can be passwords or tokens, so a failure never shows them.

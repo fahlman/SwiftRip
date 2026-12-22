@@ -17,7 +17,8 @@ struct ReleaseSparkle {
       --title TITLE             GitHub release title. Defaults to SwiftRip VERSION.
       --notes-file PATH         Release notes file for the GitHub release.
       --notary-profile NAME     notarytool keychain profile name.
-      --skip-notarization       Pass through to release-zip.
+      --skip-notarization       Publish without notarizing. For a local check that
+                                publishes nothing, use release-zip.
       --prerelease              Mark a newly created GitHub release as a prerelease.
       --output-dir PATH         Directory for built ZIPs. Defaults to ./dist/VERSION.
       --pages-worktree PATH     Local gh-pages checkout/worktree.
@@ -106,7 +107,15 @@ struct ReleaseSparkle {
         zipOptions.outputDirectory = outputDirectory
         zipOptions.skipNotarization = options.skipNotarization
         zipOptions.notaryProfile = options.notaryProfile
-        let zip = try ReleaseZip(options: zipOptions, repository: repository).run(expectedVersion: version)
+        let releaseZip = ReleaseZip(options: zipOptions, repository: repository)
+
+        // Checked before anything is built, so a bad path can't stop a release that's
+        // already partly published.
+        let protected = releaseZip.protectedPaths
+        try refuseUnsafePath(appcastWorkDirectory, label: "appcast work directory", apartFrom: protected)
+        try refuseUnsafePath(options.pagesWorktree, label: "GitHub Pages worktree", apartFrom: protected)
+
+        let zip = try releaseZip.run(expectedVersion: version)
 
         let generateAppcast = options.generateAppcast ?? findGenerateAppcast()
         guard let generateAppcast, FileManager.default.isExecutableFile(atPath: generateAppcast.path) else {
@@ -118,7 +127,7 @@ struct ReleaseSparkle {
 
         try createOrUpdateRelease(tag: tag, title: title, version: version, assets: [zip])
 
-        try createEmptyWorkDirectory(appcastWorkDirectory, label: "appcast work directory", outsideOf: repository.root)
+        try createEmptyWorkDirectory(appcastWorkDirectory, label: "appcast work directory", apartFrom: protected)
         let appcastInput = appcastWorkDirectory.appending(path: "release")
         try FileManager.default.createDirectory(at: appcastInput, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: zip, to: appcastInput.appending(path: zip.lastPathComponent))
@@ -202,12 +211,11 @@ struct ReleaseSparkle {
 
     private func publishAppcast(_ appcast: URL, version: String) throws {
         let pages = options.pagesWorktree
-        try refuseUnsafePath(pages, label: "GitHub Pages worktree", insideOf: repository.root)
         if pages.appending(path: ".git").exists {
             try authenticatedGit(["checkout", "gh-pages"], in: pages)
             try authenticatedGit(["pull", "--ff-only", "origin", "gh-pages"], in: pages)
         } else {
-            try removeIfPresent(pages)
+            // Git refuses a folder that already has something in it.
             let origin = githubToken != nil
                 ? "https://github.com/\(ownerRepository).git"
                 : try repository.gitOutput(["remote", "get-url", "origin"]).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -219,15 +227,9 @@ struct ReleaseSparkle {
         }
 
         try Data().write(to: pages.appending(path: ".nojekyll"))
-        for name in ["appcast.xml", "appcast-arm64.xml"] {
-            // appcast-arm64.xml serves released builds whose SUFeedURL still
-            // names the architecture-specific feed; new builds use appcast.xml.
-            let destination = pages.appending(path: name)
-            try removeIfPresent(destination)
-            try FileManager.default.copyItem(at: appcast, to: destination)
-        }
+        try AppcastFeeds.install(appcast, in: pages)
 
-        try authenticatedGit(["add", ".nojekyll", "appcast.xml", "appcast-arm64.xml"], in: pages)
+        try authenticatedGit(["add", ".nojekyll"] + AppcastFeeds.fileNames, in: pages)
         if Tool.succeeds("git", ["diff", "--cached", "--quiet"], in: pages) {
             say("GitHub Pages appcasts are already current.")
             return

@@ -10,13 +10,17 @@ public enum ProvenanceDocuments {
             .replacing(/swiftrip-libdvdcss-[0-9.]+/) { _ in libdvdcss }
     }
 
+    /// The SwiftRip-Tools pages the source offer has to name: the revision itself,
+    /// and the scripts that build the tools at it.
+    static let toolsPages = ["blob/Scripts/build-libdvdcss.zsh", "blob/Scripts/build-swiftrip-tools.zsh", "tree"]
+
     /// Points every SwiftRip-Tools `tree` or `blob` link at `revision`.
     ///
     /// The source offer must name the exact SwiftRip-Tools commit that matches
     /// the consumed package, never the moving repository. Every link to the
     /// repository's tree or blob is checked before anything is written: each
-    /// must already carry a full lowercase commit SHA, and there must be at
-    /// least one, or the offer has lost its pin.
+    /// must already carry a full lowercase commit SHA, and together they must be
+    /// exactly `toolsPages`, or the offer has lost part of what it promises.
     public static func settingToolsRevision(_ revision: String, repository: String, in text: String) throws -> String {
         guard isFullCommitSHA(revision) else {
             throw ScriptFailure("ERROR: SwiftRip-Tools revision must be a full 40-character SHA: \(revision)")
@@ -24,6 +28,7 @@ public enum ProvenanceDocuments {
         let prefix = "https://github.com/\(repository)/"
         var malformed: [String] = []
         var pinnedRanges: [Range<String.Index>] = []
+        var pages: [String] = []
 
         var searchStart = text.startIndex
         while let linkStart = text.range(of: prefix, range: searchStart..<text.endIndex) {
@@ -37,6 +42,8 @@ public enum ProvenanceDocuments {
             let endsCleanly = terminator == "/" || terminator == ")" || terminator == ">" || terminator == "#" || terminator.isWhitespace
             if candidate.count == 40, candidate.allSatisfy(\.isLowercaseHexDigit), endsCleanly {
                 pinnedRanges.append(revisionStart..<revisionEnd)
+                let pageEnd = text[revisionEnd...].firstIndex { $0.isWhitespace || $0 == ")" || $0 == ">" } ?? text.endIndex
+                pages.append(String(rest.prefix(4) + text[revisionEnd..<pageEnd]))
             } else {
                 let lineEnd = text[linkStart.lowerBound...].firstIndex { $0.isWhitespace || $0 == ")" } ?? text.endIndex
                 malformed.append(String(text[linkStart.lowerBound..<lineEnd]))
@@ -46,8 +53,13 @@ public enum ProvenanceDocuments {
         if !malformed.isEmpty {
             throw ScriptFailure("ERROR: SOURCE_OFFER.md has SwiftRip-Tools links without a full commit SHA:\n" + malformed.joined(separator: "\n"))
         }
-        if pinnedRanges.isEmpty {
-            throw ScriptFailure("ERROR: Could not update the SwiftRip-Tools revision links in SOURCE_OFFER.md")
+        if pages.sorted() != toolsPages {
+            throw ScriptFailure("""
+            ERROR: SOURCE_OFFER.md must link to each of these SwiftRip-Tools pages once:
+            \(toolsPages.joined(separator: "\n"))
+            It links to:
+            \(pages.isEmpty ? "none" : pages.sorted().joined(separator: "\n"))
+            """)
         }
 
         var updated = text
