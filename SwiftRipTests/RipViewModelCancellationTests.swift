@@ -3,6 +3,7 @@
 //  SwiftRipTests
 //
 
+import AppKit
 import Foundation
 import Testing
 @testable import SwiftRip
@@ -11,6 +12,7 @@ import Testing
 struct RipViewModelCancellationTests {
     /// What was true each time the app was told to quit.
     private final class QuitRecorder {
+        var replies: [NSApplication.TerminateReply] = []
         var hadHandBrakeExited: [Bool] = []
         var wasFileLeft: [Bool] = []
     }
@@ -356,20 +358,6 @@ struct RipViewModelCancellationTests {
         #expect(!logText.contains("Deleted incomplete output file"))
     }
 
-    /// Quitting asks first only while a rip is active, so it has to count as active
-    /// before there's anything to stop.
-    @Test func aRipIsActiveBeforeHandBrakeLaunches() async throws {
-        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
-        defer { testEnvironment.cleanup() }
-
-        let runner = RipTestSupport.LaunchObservingHandBrakeRunner()
-        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        runner.viewModel = viewModel
-        await viewModel.startRip { _ in }
-
-        #expect(runner.wasRipActiveAtLaunch == true)
-    }
-
     /// The disc isn't among the mounted ones, as when it's pulled out mid-rip. The
     /// rip still has to finish and say what became of its file.
     @Test func changesToDiscsDuringARipDoNotDropIt() async throws {
@@ -425,29 +413,44 @@ struct RipViewModelCancellationTests {
         ))
     }
 
-    @Test func confirmedQuitWaitsForHandBrakeToExit() async throws {
+    /// Quit can come later, or as HandBrake launches, before the window has redrawn.
+    /// Either way it asks first, and then waits for HandBrake's last output and exit.
+    @Test(arguments: [true, false])
+    func quitAsksAndThenWaitsForHandBrakeToExit(asItLaunches: Bool) async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
         let runner = RipTestSupport.SlowToExitHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        let appDelegate = SwiftRipAppDelegate()
         let quits = QuitRecorder()
         let interruptionCoordinator = RipInterruptionCoordinator {
+            quits.replies.append(appDelegate.applicationShouldTerminate(.shared))
             quits.hadHandBrakeExited.append(runner.hasExited)
             quits.wasFileLeft.append(!testEnvironment.outputPaths.isEmpty)
+        }
+        interruptionCoordinator.isRipActive = { viewModel.isEncoding }
+        appDelegate.interruptionCoordinator = interruptionCoordinator
+
+        let quitAndConfirm: @MainActor () -> Void = {
+            quits.replies.append(appDelegate.applicationShouldTerminate(.shared))
+            interruptionCoordinator.confirmPendingRequest {
+                await viewModel.stopRipForWindowCloseOrAppQuit()
+            }
+        }
+        if asItLaunches {
+            runner.onLaunch = quitAndConfirm
         }
         let ripTask = Task {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.progress > 0 }
-
-        interruptionCoordinator.updateRipActivity(true)
-        interruptionCoordinator.requestAppQuitConfirmation()
-        interruptionCoordinator.confirmPendingRequest {
-            await viewModel.stopRipForWindowCloseOrAppQuit()
+        if !asItLaunches {
+            await RipTestSupport.waitUntil { viewModel.progress > 0 }
+            quitAndConfirm()
         }
+
         await RipTestSupport.waitUntil { runner.isStopping }
-        #expect(runner.isStopping)
+        #expect(quits.replies == [.terminateCancel])
         #expect(quits.hadHandBrakeExited.isEmpty)
         #expect(interruptionCoordinator.shouldConfirmAppQuit)
 
@@ -455,9 +458,9 @@ struct RipViewModelCancellationTests {
         await ripTask.value
         await RipTestSupport.waitUntil { !quits.hadHandBrakeExited.isEmpty }
 
+        #expect(quits.replies == [.terminateCancel, .terminateNow])
         #expect(quits.hadHandBrakeExited == [true])
         #expect(quits.wasFileLeft == [false])
-        #expect(!interruptionCoordinator.shouldConfirmAppQuit)
     }
 
     @Test func windowCloseOrAppQuitCancelsRipAndDeletesIncompleteOutputFile() async throws {

@@ -61,14 +61,18 @@ struct ContentView: View {
         }
         .onAppear {
             viewModel.refreshDVDs()
-            interruptionCoordinator.isRipActive = viewModel.isEncoding
+            interruptionCoordinator.isRipActive = { [weak viewModel = viewModel] in
+                viewModel?.isEncoding ?? false
+            }
             Task { @MainActor in
                 await Task.yield()
                 continueLaunchAutomationIfAllowed()
             }
         }
         .onChange(of: viewModel.isEncoding) { _, isEncoding in
-            interruptionCoordinator.updateRipActivity(isEncoding)
+            if !isEncoding {
+                interruptionCoordinator.clearPendingRequest()
+            }
         }
         .background(WindowCloseConfirmationGate())
         .alert(AppStrings.stopRipConfirmationTitle, isPresented: stopRipConfirmationBinding) {
