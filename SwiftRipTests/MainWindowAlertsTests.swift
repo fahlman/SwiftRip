@@ -18,7 +18,6 @@ struct MainWindowAlertsTests {
         let host = await AlertHost.make()
         defer { host.close() }
 
-        host.interruptionCoordinator.updateRipActivity(true)
         host.interruptionCoordinator.requestAppQuitConfirmation()
         #expect(await host.nextSheetEvent() == .began("Stop Rip?"))
 
@@ -65,7 +64,6 @@ struct MainWindowAlertsTests {
         let host = await AlertHost.make()
         defer { host.close() }
 
-        host.interruptionCoordinator.updateRipActivity(true)
         host.interruptionCoordinator.requestAppQuitConfirmation()
         #expect(await host.nextSheetEvent() == .began("Stop Rip?"))
 
