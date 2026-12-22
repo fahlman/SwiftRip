@@ -28,7 +28,9 @@ do {
         try FastCheck.run(repository, derivedDataPath: options.derivedDataPath)
     case "release-zip":
         guard let options = try ReleaseZip.Options.parse(&arguments) else { break }
-        _ = try ReleaseZip(options: options, repository: repository).run()
+        _ = try withTemporaryDirectory(prefix: "swiftrip-release") {
+            try ReleaseZip(options: options, repository: repository).run(in: $0)
+        }
     case "release-sparkle":
         guard let options = try ReleaseSparkle.Options.parse(&arguments) else { break }
         try ReleaseSparkle(options: options, repository: repository).run()
