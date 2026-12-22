@@ -12,20 +12,32 @@ struct RipViewModelSelectionTests {
 
     @Test(arguments: zip([OutputFilenameFormat.titleCase, .originalName], ["My Movie.m4v", "MY_MOVIE.m4v"]))
     func theFormatInSettingsNamesTheOutput(_ format: OutputFilenameFormat, _ expectedName: String) throws {
-        // Empty, so no other movie has the name already.
-        let folderURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        let folderURL = try makeEmptyFolder()
         defer {
             try? FileManager.default.removeItem(at: folderURL)
         }
 
-        let appSettings = RipTestSupport.makeTestAppSettings(bookmarks: RipTestSupport.PathBookmarks())
-        try appSettings.setOutputDirectory(folderURL)
+        let appSettings = try makeAppSettings(savingTo: folderURL)
         appSettings.outputFilenameFormat = format
         let viewModel = RipTestSupport.makeViewModel(appSettings: appSettings)
         viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
 
+        #expect(viewModel.outputURL?.path == folderURL.appendingPathComponent(expectedName).path)
+    }
+
+    @Test func theDateInTheOutputNameComesFromTheAppsClock() throws {
+        let folderURL = try makeEmptyFolder()
+        defer {
+            try? FileManager.default.removeItem(at: folderURL)
+        }
+
+        let appSettings = try makeAppSettings(savingTo: folderURL)
+        appSettings.outputFilenameFormat = .datedTitleCase
+        let date = Date(timeIntervalSince1970: 1_767_323_045)
+        let viewModel = RipTestSupport.makeViewModel(appSettings: appSettings, dateProvider: { date })
+        viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
+
+        let expectedName = "My Movie - \(FileNameDate.day(date)).m4v"
         #expect(viewModel.outputURL?.path == folderURL.appendingPathComponent(expectedName).path)
     }
 
@@ -172,5 +184,19 @@ struct RipViewModelSelectionTests {
         let videoTSURL = dvdURL.appendingPathComponent(DVDVolume.videoTSDirectoryName, isDirectory: true)
         try FileManager.default.createDirectory(at: videoTSURL, withIntermediateDirectories: true)
         return dvdURL
+    }
+
+    /// Empty, so no other movie has the expected name already.
+    private func makeEmptyFolder() throws -> URL {
+        let folderURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        return folderURL
+    }
+
+    private func makeAppSettings(savingTo folderURL: URL) throws -> AppSettings {
+        let appSettings = RipTestSupport.makeTestAppSettings(bookmarks: RipTestSupport.PathBookmarks())
+        try appSettings.setOutputDirectory(folderURL)
+        return appSettings
     }
 }
