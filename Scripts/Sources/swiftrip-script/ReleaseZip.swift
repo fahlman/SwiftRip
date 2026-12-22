@@ -71,9 +71,11 @@ struct ReleaseZip {
 
     var outputDirectory: URL { options.outputDirectory ?? repository.path("dist") }
 
-    /// Builds the ZIP and returns its path. `workDirectory` is an empty folder for
-    /// everything else. With `expectedVersion`, stops before signing or notarizing an
-    /// app of any other version.
+    /// Builds the ZIP and returns it, alone in a folder in `workDirectory`, which is an
+    /// empty folder for everything the script makes. The output folder gets a copy:
+    /// anyone can replace that one, so nothing that's published may come from it.
+    /// With `expectedVersion`, stops before signing or notarizing an app of any other
+    /// version.
     func run(in workDirectory: URL, expectedVersion: String? = nil) throws -> URL {
         let teamID = try require(options.teamID, named: "TEAM_ID")
         let notaryArguments = try notarizationArguments(teamID: teamID)
@@ -108,9 +110,11 @@ struct ReleaseZip {
         if let expectedVersion, info.version != expectedVersion {
             throw ScriptFailure("ERROR: The app is version \(info.version), not the \(expectedVersion) being released.")
         }
-        let zip = try OutputFile(outputDirectory.appending(path: "\(Self.appName)-\(info.version).zip"), madeFrom: source)
-        let manifest = try OutputFile(outputDirectory.appending(path: "\(Self.appName)-\(info.version)-manifest.json"), madeFrom: source)
-        let notaryZip = workDirectory.appending(path: "\(Self.appName)-\(info.version)-notary.zip")
+        let zipCopy = try OutputFile(outputDirectory.appending(path: "\(Self.appName)-\(info.version).zip"), madeFrom: source)
+        let manifestCopy = try OutputFile(outputDirectory.appending(path: "\(Self.appName)-\(info.version)-manifest.json"), madeFrom: source)
+        let finished = workDirectory.appending(path: "finished")
+        try FileManager.default.createDirectory(at: finished, withIntermediateDirectories: false)
+        let zip = finished.appending(path: zipCopy.url.lastPathComponent)
 
         if info.feedURL != options.sparkleFeedURL {
             throw ScriptFailure("ERROR: App has the wrong Sparkle feed URL.\nExpected: \(options.sparkleFeedURL)\nActual:   \(info.feedURL)")
@@ -121,22 +125,39 @@ struct ReleaseZip {
         }
         try verify(app, bundleIdentifier: info.bundleIdentifier)
 
-        say()
-        say("Creating notarization ZIP...")
-        try Tool.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, notaryZip.path])
-
-        guard let notaryArguments else {
-            try zip.replace(with: notaryZip)
-            try manifest.replace(with: makeManifest(info: info, zip: zip.url, notarized: false, in: workDirectory))
-            say("Release manifest: \(manifest.url.path)")
+        if let notaryArguments {
+            try notarize(app, version: info.version, notaryArguments: notaryArguments, workDirectory: workDirectory)
+        } else {
             say("Skipped notarization.")
-            say("ZIP: \(zip.url.path)")
-            return zip.url
         }
 
         say()
+        say("Creating release ZIP...")
+        try Tool.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, zip.path])
+        let manifest = try makeManifest(
+            info: info, zip: zip, copiedTo: zipCopy.url, notarized: notaryArguments != nil, in: workDirectory
+        )
+        try zipCopy.replace(with: zip)
+        try manifestCopy.replace(with: manifest)
+
+        say()
+        say("Release ZIP is ready:")
+        say(zipCopy.url.path)
+        say("Release manifest:")
+        say(manifestCopy.url.path)
+        return zip
+    }
+
+    /// Has Apple notarize the app and attaches the ticket to it.
+    private func notarize(_ app: URL, version: String, notaryArguments: [String], workDirectory: URL) throws {
+        say()
+        say("Creating notarization ZIP...")
+        let zip = workDirectory.appending(path: "\(Self.appName)-\(version)-notary.zip")
+        try Tool.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, zip.path])
+
+        say()
         say("Submitting ZIP for notarization...")
-        try Tool.run("/usr/bin/xcrun", ["notarytool", "submit", notaryZip.path, "--wait"] + notaryArguments)
+        try Tool.run("/usr/bin/xcrun", ["notarytool", "submit", zip.path, "--wait"] + notaryArguments)
 
         say()
         say("Stapling notarization ticket to app...")
@@ -146,20 +167,6 @@ struct ReleaseZip {
         say()
         say("Assessing notarized app with Gatekeeper...")
         try Tool.run("/usr/sbin/spctl", ["--assess", "--type", "execute", "--verbose=4", app.path])
-
-        say()
-        say("Creating final ZIP...")
-        let finalZip = workDirectory.appending(path: "\(Self.appName)-\(info.version)-final.zip")
-        try Tool.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, finalZip.path])
-        try zip.replace(with: finalZip)
-
-        say()
-        say("Release ZIP is ready:")
-        say(zip.url.path)
-        try manifest.replace(with: makeManifest(info: info, zip: zip.url, notarized: true, in: workDirectory))
-        say("Release manifest:")
-        say(manifest.url.path)
-        return zip.url
     }
 
     /// The notarytool credentials, or nil when notarization is skipped.
@@ -336,7 +343,7 @@ struct ReleaseZip {
         try BinaryChecks.requireNoMacPortsLinks(libdvdcss, label: "Frameworks libdvdcss.2.dylib")
     }
 
-    private func makeManifest(info: AppInfo, zip: URL, notarized: Bool, in workDirectory: URL) throws -> URL {
+    private func makeManifest(info: AppInfo, zip: URL, copiedTo copy: URL, notarized: Bool, in workDirectory: URL) throws -> URL {
         let manifest = workDirectory.appending(path: "manifest.json")
         try ZipReleaseManifest(
             appName: Self.appName,
@@ -344,8 +351,8 @@ struct ReleaseZip {
             bundleIdentifier: info.bundleIdentifier,
             architecture: Self.architecture,
             sparkleFeedURL: options.sparkleFeedURL,
-            zipName: zip.lastPathComponent,
-            zipPath: zip.path,
+            zipName: copy.lastPathComponent,
+            zipPath: copy.path,
             zipSHA256: try sha256(of: zip),
             notarized: notarized,
             generatedAt: utcTimestamp()

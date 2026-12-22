@@ -412,8 +412,9 @@ struct AppcastFeedTests {
         try Tool.run("git", ["init", "--quiet", "--bare", "--initial-branch=main"], in: remote.url)
     }
 
-    /// Puts files on the remote's `gh-pages`, from a checkout that's then gone.
-    private func publishPages(_ files: [String: String]) throws {
+    /// Puts files on the remote's `gh-pages` branch, or another reference, from a
+    /// checkout that's then gone.
+    private func publishPages(_ files: [String: String], as reference: String = "refs/heads/gh-pages") throws {
         let checkout = try TemporaryDirectory(prefix: "checkout")
         let pages = Repository(root: checkout.url)
         try pages.git(["init", "--quiet", "--initial-branch=gh-pages"])
@@ -423,15 +424,15 @@ struct AppcastFeedTests {
         }
         try pages.git(["add", "."])
         try pages.git(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "-m", "Pages"])
-        try pages.git(["push", "--quiet", remote.url.path, "gh-pages"])
+        try pages.git(["push", "--quiet", remote.url.path, "HEAD:\(reference)"])
     }
 
     private func published(_ name: String) throws -> String {
-        try Tool.output("git", ["show", "gh-pages:\(name)"], in: remote.url)
+        try Tool.output("git", ["show", "refs/heads/gh-pages:\(name)"], in: remote.url)
     }
 
     private func publishedCommit() -> String? {
-        Tool.outputIfSuccessful("git", ["rev-parse", "--verify", "gh-pages"], in: remote.url)
+        Tool.outputIfSuccessful("git", ["rev-parse", "--verify", "refs/heads/gh-pages"], in: remote.url)
     }
 
     @Test func everyFeedIsReplacedOnceTheReleaseIsOut() throws {
@@ -453,14 +454,35 @@ struct AppcastFeedTests {
         #expect(publishedCommit() == commit)
     }
 
+    /// After the release is out is too late to find out that git can't push the feed.
+    @Test func gitsOwnSettingsAndATagWithTheBranchsNameDoNotMatter() throws {
+        try publishPages(["appcast.xml": "old"])
+        try Tool.run("git", ["tag", "gh-pages", "refs/heads/gh-pages"], in: remote.url)
+        let tags = { try Tool.output("git", ["for-each-ref", "refs/tags"], in: remote.url) }
+        let tagsBefore = try tags()
+
+        let settings = [
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "clone.defaultRemoteName",
+            "GIT_CONFIG_VALUE_0": "upstream"
+        ]
+        var releases = 0
+        try AppcastFeeds.publish(appcast, message: "Publish", to: remote.url.path, environment: settings) { releases += 1 }
+        #expect(releases == 1)
+        #expect(try published("appcast.xml") == "new")
+        #expect(try tags() == tagsBefore)
+    }
+
     enum Obstacle: CaseIterable {
-        case noPagesBranch, folderNamedLikeTheSecondFeed
+        case noPagesBranch, tagInItsPlace, folderNamedLikeTheSecondFeed
     }
 
     @Test(arguments: Obstacle.allCases)
     func nothingIsReleasedIfItsFeedsCannotBeMade(_ obstacle: Obstacle) throws {
-        if obstacle == .folderNamedLikeTheSecondFeed {
-            try publishPages(["appcast.xml": "old", "appcast-arm64.xml/kept.txt": "kept"])
+        switch obstacle {
+        case .noPagesBranch: break
+        case .tagInItsPlace: try publishPages(["appcast.xml": "old"], as: "refs/tags/gh-pages")
+        case .folderNamedLikeTheSecondFeed: try publishPages(["appcast.xml": "old", "appcast-arm64.xml/kept.txt": "kept"])
         }
         let commit = publishedCommit()
 
@@ -575,22 +597,55 @@ struct ReleaseCheckoutTests {
     @Test func pushesOnlyTheUpdateAndItsTag() throws {
         try repository.git(["tag", "-a", "v0.1", "-m", "Never published"])
         try repository.git(["config", "push.followTags", "true"])
+        try commit("other.txt")
+        try publish("main")
 
         let update = try makeCheckout()
         let file = repository.path("app.txt")
         try file.writeText("Updated\n")
         try update.writeReleaseNotes("Notes\n")
-        try repository.path("unrelated.md").writeText("Not part of the update\n")
+        // Someone works in the checkout while the update is tested.
+        for name in ["other.txt", "staged.md", "unrelated.md"] {
+            try repository.path(name).writeText("Not part of the update\n")
+        }
+        try repository.git(["add", "other.txt", "staged.md"])
         try update.release(files: [file], message: "Update", author: "Test")
 
         let head = try repository.gitOutput(["rev-parse", "HEAD"])
         #expect(try Tool.output("git", ["rev-parse", "main"], in: remote.url) == head)
         #expect(try Tool.output("git", ["rev-parse", "v1.9^{commit}"], in: remote.url) == head)
         #expect(try Tool.output("git", ["tag"], in: remote.url) == "v1.9\n")
-        #expect(try Tool.output("git", ["ls-tree", "-r", "--name-only", "v1.9"], in: remote.url) == "ReleaseNotes/v1.9.md\napp.txt\n")
+        #expect(try Tool.output("git", ["ls-tree", "-r", "--name-only", "v1.9"], in: remote.url) == "ReleaseNotes/v1.9.md\napp.txt\nother.txt\n")
+        #expect(try Tool.output("git", ["show", "v1.9:other.txt"], in: remote.url) == "Something\n")
+        #expect(try repository.gitOutput(["status", "--porcelain"]) == "M  other.txt\nA  staged.md\n?? unrelated.md\n")
         #expect(try Tool.output("git", ["log", "-1", "--format=%an"], in: remote.url) == "Test\n")
         #expect(try references(in: origin).isEmpty)
         #expect(try repository.gitOutput(["config", "user.name"]) == "Someone\n")
+    }
+
+    /// Someone can commit while an update is tested, or just as it's committed itself.
+    @Test(arguments: [true, false])
+    func anotherCommitIsNeitherPublishedNorLost(whileCommitting: Bool) throws {
+        let published = try references(in: remote)
+        let update = try makeCheckout()
+        let file = repository.path("app.txt")
+        try update.writeReleaseNotes("Notes\n")
+        if whileCommitting {
+            let hook = repository.path(".git/hooks/post-commit")
+            try FileManager.default.createDirectory(at: hook.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try hook.writeText("#!/bin/sh\n[ \"$SECOND\" ] || SECOND=1 git commit --quiet --allow-empty -m Theirs\n")
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook.path)
+        } else {
+            try repository.git(["commit", "--quiet", "--allow-empty", "-m", "Theirs"])
+        }
+        try file.writeText("Updated\n")
+
+        #expect(throws: ScriptFailure.self) { try update.release(files: [file], message: "Update", author: "Test") }
+        #expect(try references(in: remote) == published)
+        #expect(try references(in: origin).isEmpty)
+        #expect(try repository.gitOutput(["log", "-1", "--format=%s"]) == "Theirs\n")
+        #expect(try repository.gitOutput(["tag"]).isEmpty)
+        #expect(try file.readText() == "Updated\n")
     }
 
     enum Obstacle: CaseIterable {

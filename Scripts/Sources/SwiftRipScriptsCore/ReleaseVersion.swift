@@ -53,6 +53,11 @@ public extension Repository {
         return commits["\(reference)^{}"] ?? commits[reference]
     }
 
+    /// The commit checked out here.
+    func head() throws -> String {
+        try gitOutput(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// The commit checked out here, which has to be all there is: unfinished work would
     /// be in a build but not in its source.
     func cleanCommit() throws -> String {
@@ -60,7 +65,7 @@ public extension Repository {
         if !changes.isEmpty {
             throw ScriptFailure("ERROR: The SwiftRip checkout has changes. This needs a clean one.\n\(changes)")
         }
-        return try gitOutput(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return try head()
     }
 
     /// The commit to release under `tag`. If the tag is already published, it has to
@@ -78,7 +83,8 @@ public extension Repository {
 ///
 /// Only this pushes an update. Making one checks that nothing else can go out with it:
 /// the checkout is clean and has no commits the published branch doesn't, and the
-/// release's tag and notes are new.
+/// release's tag and notes are new. Someone can still work in the checkout while the
+/// update is made and tested, so releasing takes only the update's own files.
 public struct ReleaseCheckout {
     private let releaseNotes: URL
     private let repository: Repository
@@ -86,6 +92,8 @@ public struct ReleaseCheckout {
     private let remote: String
     private let branch: String
     private let isDryRun: Bool
+    /// The commit the update is made from.
+    private let start: String
 
     /// A dry run pushes nothing, so it can start from any commit.
     public init(
@@ -95,11 +103,11 @@ public struct ReleaseCheckout {
         branch: String,
         isDryRun: Bool = false
     ) throws {
-        let commit = try repository.cleanCommit()
+        start = try repository.cleanCommit()
         if !isDryRun {
             let published = try Repository.commit(of: "refs/heads/\(branch)", at: remote, in: repository.root)
-            if published != commit {
-                throw ScriptFailure("ERROR: An update has to start from \(branch) as published: \(published ?? "missing"). \(commit) is checked out.")
+            if published != start {
+                throw ScriptFailure("ERROR: An update has to start from \(branch) as published: \(published ?? "missing"). \(start) is checked out.")
             }
         }
 
@@ -131,8 +139,10 @@ public struct ReleaseCheckout {
         try releaseNotes.writeText(text)
     }
 
-    /// Commits the notes and an update's other files, pushes them, then pushes the
-    /// release tag that starts the release workflow. A dry run does none of it.
+    /// Commits the notes and an update's other files, pushes that commit, then pushes
+    /// the release tag that starts the release workflow. A dry run does none of it.
+    ///
+    /// Other changes in the checkout, staged or not, stay there as they are.
     public func release(files: [URL], message: String, author: String) throws {
         if isDryRun {
             say("Dry run complete; no commit or release tag was created.")
@@ -144,12 +154,25 @@ public struct ReleaseCheckout {
             "-c", "user.name=\(author)",
             "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"
         ]
-        try repository.git(["add", "--"] + (files + [releaseNotes]).map(\.path))
-        try repository.git(identity + ["commit", "-m", message])
-        try push("HEAD:refs/heads/\(branch)")
-        try repository.git(identity + ["tag", "-a", release.tag, "-m", "SwiftRip \(release.version)"])
+        let paths = (files + [releaseNotes]).map(\.path)
+        guard try repository.head() == start else { throw checkoutMoved }
+        // Named files are committed without what else is staged. Git has to know new ones.
+        try repository.git(["add", "--"] + paths)
+        try repository.git(identity + ["commit", "-m", message, "--"] + paths)
+
+        // What's checked out can change again, so only this commit is used from here.
+        let update = try repository.head()
+        guard Tool.outputIfSuccessful("git", ["rev-parse", "\(update)^@"], in: repository.root) == "\(start)\n" else {
+            throw checkoutMoved
+        }
+        try push("\(update):refs/heads/\(branch)")
+        try repository.git(identity + ["tag", "-a", release.tag, "-m", "SwiftRip \(release.version)", update])
         try push("refs/tags/\(release.tag)")
         say("Update committed and release tag pushed: \(release.tag)")
+    }
+
+    private var checkoutMoved: ScriptFailure {
+        ScriptFailure("ERROR: Another commit was checked out while the update was made from \(start). Nothing was pushed.")
     }
 
     /// Pushes one reference and nothing else. Git can be set to add the checkout's

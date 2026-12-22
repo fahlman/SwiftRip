@@ -104,6 +104,11 @@ struct ReleaseSparkle {
             let zip = try ReleaseZip(options: zipOptions, repository: repository)
                 .run(in: workDirectory, expectedVersion: version)
 
+            // The app was built from the checkout, which someone can have changed meanwhile.
+            guard try repository.releaseCommit(tag: tag, remote: ReleaseRepository.remote) == commit else {
+                throw ScriptFailure("ERROR: Another commit was checked out while \(commit) was built. Nothing was published.")
+            }
+
             // Publication is blocked unless the final ZIP carries the reviewed notices.
             try LicenseNotices.verify(zip: zip, appName: ReleaseZip.appName, repository: repository)
 
@@ -129,11 +134,8 @@ struct ReleaseSparkle {
             throw ScriptFailure("ERROR: Missing executable: \(generateAppcast?.path ?? "Sparkle generate_appcast")")
         }
 
-        // It lists every ZIP in the folder, so this one gets a folder of its own.
-        let releases = workDirectory.appending(path: "appcast-releases")
-        try FileManager.default.createDirectory(at: releases, withIntermediateDirectories: false)
-        try FileManager.default.copyItem(at: zip, to: releases.appending(path: zip.lastPathComponent))
-
+        // It lists every ZIP in a folder. This one is alone in its own.
+        let releases = zip.deletingLastPathComponent()
         let appcast = workDirectory.appending(path: "appcast.xml")
         let arguments = [
             "--download-url-prefix", "https://github.com/\(ownerRepository)/releases/download/\(tag)/",
