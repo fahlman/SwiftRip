@@ -35,7 +35,8 @@ struct StringCatalogTests {
             let translation = try #require(entry.localizations[language], "\(text)").stringUnit
             #expect(translation.state == "translated", "\(text)")
             #expect(!translation.value.isEmpty, "\(text)")
-            #expect(!translation.value.contains("â") && !translation.value.contains("\u{FFFD}"), "\(text)")
+            // Punctuation saved in the wrong encoding starts like this. A plain "â" is a letter in French.
+            #expect(!translation.value.contains("â€") && !translation.value.contains("\u{FFFD}"), "\(text)")
 
             // A translation can number its placeholders to use them in another order.
             #expect(try placeholders(in: translation.value) == placeholders(in: text), "\(text)")
@@ -56,17 +57,24 @@ struct StringCatalogTests {
         #expect(String(format: format, "HandBrakeCLI", "/Tools") == message)
     }
 
+    @Test(arguments: zip(["zh-Hans", "zh-Hant"], ["未在 /Presets 找到 SwiftRip 预设。", "在 /Presets 找不到 SwiftRip 預設集。"]))
+    func aMissingPresetIsNamedBeforeItsPlaceIs(_ language: String, _ message: String) throws {
+        let format = try translation(of: "%@ preset was not found at %@.", into: language)
+        #expect(String(format: format, "SwiftRip", "/Presets") == message)
+    }
+
     @Test(arguments: zip(["ru", "zh-Hans", "zh-Hant"], ["42\u{A0}%", "42%", "42%"]))
     func progressKeepsItsPercentSign(_ language: String, _ progress: String) throws {
         #expect(String(format: try translation(of: "%d percent", into: language), 42) == progress)
     }
 
-    @Test(arguments: languages)
-    func filenameFormatsLookDifferent(in language: String) throws {
-        let choices = try ["Movie Name.m4v", "MOVIE_NAME.m4v", "Movie Name - YYYY-MM-DD.m4v"].map {
-            try translation(of: $0, into: language)
-        }
-        #expect(Set(choices).count == choices.count)
+    @Test(arguments: languages, [
+        ["Movie Name.m4v", "MOVIE_NAME.m4v", "Movie Name - YYYY-MM-DD.m4v"],
+        ["Glass", "Ping", "Hero", "None"]
+    ])
+    func choicesInOneMenuLookDifferent(in language: String, _ choices: [String]) throws {
+        let translations = try choices.map { try translation(of: $0, into: language) }
+        #expect(Set(translations).count == choices.count)
     }
 
     private nonisolated struct Catalog: Decodable {
