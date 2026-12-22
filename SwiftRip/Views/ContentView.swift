@@ -24,7 +24,7 @@ struct ContentView: View {
             hasSelectedDVD: viewModel.hasSelectedDVD,
             isEncoding: viewModel.isEncoding,
             progress: viewModel.progress,
-            progressCaption: progressCaption,
+            progressCaption: viewModel.progressCaption,
             displayName: viewModel.dvdDisplayName,
             spokenStatus: viewModel.spokenStatus
         )
@@ -105,13 +105,6 @@ struct ContentView: View {
         guard viewModel.commandAvailability.canChooseDVD else { return }
 
         chooseDVD(at: url)
-    }
-
-    private var progressCaption: String? {
-        guard !viewModel.isStopping else { return AppStrings.ripStopping }
-        guard viewModel.isEncoding, let remainingTime = viewModel.progress.remainingTime else { return nil }
-
-        return AppStrings.remainingTime(remainingTime)
     }
 
     private func startRip() {

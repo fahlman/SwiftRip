@@ -73,13 +73,18 @@ struct RipLifecycleStateTests {
         #expect(state.spokenStatus == "Ready to rip")
         state.beginPreflight()
         #expect(state.spokenStatus == "Starting")
+        #expect(state.progressCaption == nil)
         state.beginEncoding()
+        #expect(state.progressCaption == nil)
         state.updateProgress(RipProgress(value: 0.5, remainingTime: 60))
         #expect(state.spokenStatus == "Ripping")
+        #expect(state.progressCaption == AppStrings.remainingTime(60))
 
         var stopped = state
         stopped.beginStopping()
         #expect(stopped.spokenStatus == "Stopping…")
+        // The window leaves a caption that repeats the status out of what VoiceOver reads.
+        #expect(stopped.progressCaption == stopped.spokenStatus)
         stopped.markCanceled()
         #expect(stopped.spokenStatus == "Rip stopped.")
         var failed = state

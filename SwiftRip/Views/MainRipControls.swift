@@ -48,7 +48,8 @@ struct DVDStatusView: View {
                 if isEncoding {
                     RipProgressSection(
                         progress: progress,
-                        progressCaption: progressCaption
+                        progressCaption: progressCaption,
+                        isCaptionSpokenElsewhere: progressCaption == spokenStatus
                     )
                 }
             }
@@ -87,6 +88,8 @@ struct DVDStatusView: View {
 struct RipProgressSection: View {
     let progress: RipProgress
     let progressCaption: String?
+    /// VoiceOver would otherwise read the same words twice.
+    let isCaptionSpokenElsewhere: Bool
 
     var body: some View {
         VStack {
@@ -101,6 +104,7 @@ struct RipProgressSection: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("ripProgressCaption")
+                    .accessibilityHidden(isCaptionSpokenElsewhere)
             }
         }
     }
