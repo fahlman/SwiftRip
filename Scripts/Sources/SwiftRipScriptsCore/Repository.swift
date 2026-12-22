@@ -76,14 +76,16 @@ public extension URL {
 /// Creates an empty work directory, replacing what an earlier run left there.
 /// Refuses unsafe places, and fails if the old contents can't be removed, so a
 /// release never picks up stale files.
-public func createEmptyWorkDirectory(_ url: URL, label: String, outsideOf protectedRoot: URL) throws {
-    try refuseUnsafePath(url, label: label, insideOf: protectedRoot)
-    try removeIfPresent(url)
+public func createEmptyWorkDirectory(_ url: URL, label: String, apartFrom protected: [URL]) throws {
+    try refuseUnsafePath(url, label: label, apartFrom: protected)
+    try removeTreeIfPresent(url)
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
 }
 
-/// Removes a file or folder, failing only if it's there and can't be removed.
-public func removeIfPresent(_ url: URL) throws {
+/// Removes a file or folder with everything in it, failing only if it's there and
+/// can't be removed. Only for work directories the scripts own and what's in them.
+/// Anywhere else, use `removeFileIfPresent`.
+public func removeTreeIfPresent(_ url: URL) throws {
     do {
         try FileManager.default.removeItem(at: url)
     } catch CocoaError.fileNoSuchFile {
@@ -93,19 +95,55 @@ public func removeIfPresent(_ url: URL) throws {
     }
 }
 
-/// Refuses work directories that would be dangerous to empty: `/`, the home
-/// folder, or anything inside the checkout.
-public func refuseUnsafePath(_ url: URL, label: String, insideOf protectedRoot: URL? = nil) throws {
-    let path = canonicalPath(url)
-    let home = canonicalPath(FileManager.default.homeDirectoryForCurrentUser)
-    if path == "/" || path == home {
-        throw ScriptFailure("ERROR: Refusing to use unsafe \(label): \(path)")
+/// Removes a file so a new one can take its name, like `rm -f`. A folder with that
+/// name is someone else's, so this fails and leaves it alone.
+public func removeFileIfPresent(_ url: URL) throws {
+    guard unlink(url.path) != 0 else { return }
+    let code = errno
+    guard code != ENOENT else { return }
+    throw ScriptFailure("ERROR: Could not remove \(url.path): \(String(cString: strerror(code)))")
+}
+
+/// Refuses a work directory that would be dangerous to empty: one that is or holds
+/// the home folder, or that is, holds or is inside any of the `protected` folders.
+public func refuseUnsafePath(_ url: URL, label: String, apartFrom protected: [URL]) throws {
+    let home = FileManager.default.homeDirectoryForCurrentUser
+    if holds(url, home) || protected.contains(where: { holds(url, $0) || holds($0, url) }) {
+        throw ScriptFailure("ERROR: Refusing to use unsafe \(label): \(canonicalPath(url))")
     }
-    if let protectedRoot {
-        let root = canonicalPath(protectedRoot)
-        if path == root || path.hasPrefix(root + "/") {
-            throw ScriptFailure("ERROR: Refusing to use unsafe \(label): \(path)")
+}
+
+/// Whether `inner` is `outer` or is inside it. Comparing paths covers folders that
+/// don't exist yet. Comparing the folders themselves covers other spellings of the
+/// same one, such as in another case.
+private func holds(_ outer: URL, _ inner: URL) -> Bool {
+    let outerPath = canonicalPath(outer)
+    let innerPath = canonicalPath(inner)
+    if outerPath == "/" || innerPath == outerPath || innerPath.hasPrefix(outerPath + "/") {
+        return true
+    }
+    guard let outerIdentity = FileIdentity(path: outerPath) else { return false }
+
+    var folder = URL(fileURLWithPath: innerPath)
+    while folder.path != "/" {
+        if FileIdentity(path: folder.path) == outerIdentity {
+            return true
         }
+        folder.deleteLastPathComponent()
+    }
+    return false
+}
+
+/// What makes a file or folder the same one, whatever path led to it.
+private struct FileIdentity: Equatable {
+    let device: dev_t
+    let number: ino_t
+
+    init?(path: String) {
+        var info = stat()
+        guard stat(path, &info) == 0 else { return nil }
+        device = info.st_dev
+        number = info.st_ino
     }
 }
 

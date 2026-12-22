@@ -70,16 +70,23 @@ struct ReleaseZip {
     let options: Options
     let repository: Repository
 
+    var outputDirectory: URL { options.outputDirectory ?? repository.path("dist") }
+
+    /// What emptying a work directory must never touch: the checkout, finished ZIPs,
+    /// and the app being packaged.
+    var protectedPaths: [URL] {
+        [repository.root, outputDirectory] + (options.sourceAppPath.map { [URL(fileURLWithPath: $0)] } ?? [])
+    }
+
     /// Builds the ZIP and returns its path. With `expectedVersion`, stops
     /// before signing or notarizing an app of any other version.
     func run(expectedVersion: String? = nil) throws -> URL {
         let teamID = try require(options.teamID, named: "TEAM_ID")
         let notaryArguments = try notarizationArguments(teamID: teamID)
-        let outputDirectory = options.outputDirectory ?? repository.path("dist")
         let workDirectory = environmentValue("SWIFTRIP_RELEASE_WORK_DIR").map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory.appending(path: "swiftrip-release-\(environmentValue("USER") ?? "user")-zip")
 
-        try createEmptyWorkDirectory(workDirectory, label: "release work directory", outsideOf: repository.root)
+        try createEmptyWorkDirectory(workDirectory, label: "release work directory", apartFrom: protectedPaths)
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
 
         say("SwiftRip ZIP release")
@@ -123,8 +130,8 @@ struct ReleaseZip {
         }
         try verify(app, bundleIdentifier: info.bundleIdentifier)
 
-        try removeIfPresent(zip)
-        try removeIfPresent(notaryZip)
+        try removeFileIfPresent(zip)
+        try removeFileIfPresent(notaryZip)
 
         say()
         say("Creating notarization ZIP...")
@@ -298,7 +305,7 @@ struct ReleaseZip {
             let current = sparkle.appending(path: "Versions/Current")
             // SwiftRip has the network client entitlement, so it doesn't ship
             // Sparkle's downloader service, which is for sandboxed apps without it.
-            try removeIfPresent(current.appending(path: "XPCServices/Downloader.xpc"))
+            try removeTreeIfPresent(current.appending(path: "XPCServices/Downloader.xpc"))
             let installer = current.appending(path: "XPCServices/Installer.xpc")
             if installer.isDirectory { try codesign(installer) }
             let autoupdate = current.appending(path: "Autoupdate")
