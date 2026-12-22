@@ -24,21 +24,6 @@ enum RipStartResult: Equatable {
 @Observable
 @dynamicMemberLookup
 final class RipViewModel {
-    private enum RipFinishOutcome {
-        case completed(revealOutput: @MainActor @Sendable (URL) -> Void)
-        case failed(RipPlacement)
-        case outputValidationFailed(message: String)
-
-        var logOutcome: String {
-            switch self {
-            case .completed:
-                return AppStrings.ripLogOutcomeCompleted
-            case .failed, .outputValidationFailed:
-                return AppStrings.ripLogOutcomeFailed
-            }
-        }
-    }
-
     private var state = RipLifecycleState()
 
     private let environment: RipEnvironment
@@ -53,7 +38,7 @@ final class RipViewModel {
     @ObservationIgnored
     private var isClosingOrQuitting = false
     @ObservationIgnored
-    private var selectedDVDInputAccess: (any DVDInputAccess)?
+    private var selectedDVDInputAccess: (any SecurityScopedResourceAccess)?
     @ObservationIgnored
     private var activeLog: RipLog?
     @ObservationIgnored
@@ -94,7 +79,7 @@ final class RipViewModel {
     func chooseDVD(at url: URL) -> Bool {
         guard !state.isEncoding else { return false }
 
-        let access = environment.dvdInputAccessProvider.startAccessingDVD(at: url)
+        let access = environment.dvdInputAccessProvider.startAccessing(url)
 
         guard isValidDVD(at: url) else {
             access.stopAccessing()
@@ -196,7 +181,7 @@ final class RipViewModel {
         state.clearDVDSelection(statusMessage: statusMessage)
     }
 
-    private func replaceDVDInputAccess(with access: any DVDInputAccess) {
+    private func replaceDVDInputAccess(with access: any SecurityScopedResourceAccess) {
         clearDVDInputAccess()
         selectedDVDInputAccess = access
     }
@@ -229,7 +214,7 @@ final class RipViewModel {
 
         var result = RipStartResult.ended
         for await event in ripEngine.events(for: request, stopRequest: stopRequest) {
-            await handleRipEngineEvent(event, revealOutput: revealOutput)
+            await handleRipEngineEvent(event, of: request, revealOutput: revealOutput)
 
             // Read as the rip ends, before the user can choose another disc.
             if case .finished = event, let failureMessage = state.failureMessage {
@@ -241,6 +226,7 @@ final class RipViewModel {
 
     private func handleRipEngineEvent(
         _ event: RipEngineEvent,
+        of request: RipRequest,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch event {
@@ -251,7 +237,7 @@ final class RipViewModel {
         case .movieStarted(let movieURL):
             state.movieURL = movieURL
         case .toolOutput(let output):
-            await activeLog?.append(output.text)
+            await activeLog?.append(output)
         case .progressUpdated(let progress):
             state.updateProgress(
                 progress.value,
@@ -260,7 +246,7 @@ final class RipViewModel {
         case .workingFolderKept(let message):
             await activeLog?.appendParagraph(message)
         case .finished(let result):
-            await finishRip(result, revealOutput: revealOutput)
+            await finishRip(result, of: request, revealOutput: revealOutput)
         }
     }
 
@@ -298,106 +284,75 @@ final class RipViewModel {
 
     private func finishRip(
         _ result: RipResult,
+        of request: RipRequest,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch result {
         case let .completed(exitCode, movieURL):
-            await finishRipWithOutputPreserved(
-                movieURL: movieURL,
-                exitCode: exitCode,
-                outcome: .completed(revealOutput: revealOutput)
-            )
+            await finishCompletedRip(exitCode: exitCode, movieURL: movieURL, revealOutput: revealOutput)
         case let .failed(exitCode, placement):
-            await finishRipWithOutputPreserved(
-                movieURL: placement.movieURL,
-                exitCode: exitCode,
-                outcome: .failed(placement)
-            )
+            await finishFailedRip(exitCode: exitCode, placement: placement, requestedURL: request.outputURL)
         case let .outputValidationFailed(exitCode, movieURL, message):
-            await finishRipWithOutputPreserved(
-                movieURL: movieURL,
-                exitCode: exitCode,
-                outcome: .outputValidationFailed(message: message)
-            )
+            state.movieURL = movieURL
+            await activeLog?.appendParagraph(AppStrings.ripLogOutputValidationFailed())
+            await activeLog?.appendLine(message)
+            await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
+            await activeLog?.appendExitCode(exitCode)
+            notifyRipFailed(outputURL: movieURL ?? request.outputURL, message: message)
+            await markFailed(message)
         case let .canceled(exitCode, cleanup):
             await finishCanceledRip(exitCode: exitCode, cleanup: cleanup)
         case .preflightFailed(let message):
-            await savePreflightFailure(message)
+            await activeLog?.appendLine(message)
+            await activeLog?.appendOutcome(AppStrings.ripLogOutcomePreflightFailed)
+            await markFailed(message)
         }
     }
 
-    private func finishRipWithOutputPreserved(
-        movieURL: URL?,
+    private func finishCompletedRip(
         exitCode: Int32,
-        outcome: RipFinishOutcome
+        movieURL: URL,
+        revealOutput: @MainActor @Sendable (URL) -> Void
     ) async {
-        // Without a file, all there is to name is the one that was asked for.
-        guard let outputURL = movieURL ?? state.outputURL else { return }
-
         state.movieURL = movieURL
-        await appendOutputPreservationLog(outputURL: outputURL, outcome: outcome)
-
-        if case .completed = outcome {
-            notifyRipCompleted(outputURL: outputURL)
-        }
-
-        await activeLog?.appendOutcome(outcome.logOutcome)
+        await activeLog?.appendParagraph(AppStrings.ripLogRipCompletedSuccessfully())
+        await activeLog?.appendLine(AppStrings.ripLogCompletedOutputProtected(movieURL.path))
+        notifyRipCompleted(outputURL: movieURL)
+        await activeLog?.appendOutcome(AppStrings.ripLogOutcomeCompleted)
         await activeLog?.appendExitCode(exitCode)
-        finishRipState(
-            outputURL: outputURL,
-            exitCode: exitCode,
-            outcome: outcome,
-            logStatus: await logStatus()
-        )
+
+        let logStatus = await activeLog?.status ?? ""
+        state.markCompleted(statusMessage: "\(AppStrings.done(outputPath: movieURL.path)) \(logStatus)")
+        clearDVDInputAccess()
+        if environment.appSettings.shouldRevealCompletedFile {
+            revealOutput(movieURL)
+        }
+        if environment.appSettings.shouldAutoEjectAfterSuccessfulRip {
+            ejectCompletedDVD()
+        }
     }
 
-    private func appendOutputPreservationLog(outputURL: URL, outcome: RipFinishOutcome) async {
-        switch outcome {
-        case .completed:
-            await activeLog?.appendParagraph(AppStrings.ripLogRipCompletedSuccessfully())
-            await activeLog?.appendLine(AppStrings.ripLogCompletedOutputProtected(outputURL.path))
-        case .failed(.noMovie):
+    private func finishFailedRip(exitCode: Int32, placement: RipPlacement, requestedURL: URL) async {
+        // Without a file, all there is to name is the one that was asked for.
+        let outputURL = placement.movieURL ?? requestedURL
+        var reason = AppStrings.handBrakeFailed(exitCode: exitCode)
+
+        state.movieURL = placement.movieURL
+        if placement == .noMovie {
             await activeLog?.appendParagraph(AppStrings.outputFileMissing(outputURL.path))
-        case .failed(let placement):
+        } else {
             await activeLog?.appendParagraph(AppStrings.ripLogRipFailedOutputPreserved())
             await activeLog?.appendLine(AppStrings.ripLogOutputPreserved(outputURL.path))
-            if case let .notMoved(_, message) = placement {
-                await activeLog?.appendLine(message)
-            }
-        case .outputValidationFailed(let message):
-            await activeLog?.appendParagraph(AppStrings.ripLogOutputValidationFailed())
+        }
+        if case .notMoved(_, let message) = placement {
             await activeLog?.appendLine(message)
+            reason += " \(message)"
         }
-    }
+        await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
+        await activeLog?.appendExitCode(exitCode)
 
-    private func finishRipState(
-        outputURL: URL,
-        exitCode: Int32,
-        outcome: RipFinishOutcome,
-        logStatus: String
-    ) {
-        switch outcome {
-        case .completed(let revealOutput):
-            let statusMessage = "\(AppStrings.done(outputPath: outputURL.path)) \(logStatus)"
-            state.markCompleted(statusMessage: statusMessage)
-            clearDVDInputAccess()
-            if environment.appSettings.shouldRevealCompletedFile {
-                revealOutput(outputURL)
-            }
-            if environment.appSettings.shouldAutoEjectAfterSuccessfulRip {
-                ejectCompletedDVD()
-            }
-        case .failed(let placement):
-            notifyRipFailed(outputURL: outputURL, exitCode: exitCode)
-            var statusMessage = AppStrings.handBrakeFailed(exitCode: exitCode)
-            if case let .notMoved(_, message) = placement {
-                statusMessage += " \(message)"
-            }
-            markFailed(statusMessage, logStatus: logStatus)
-        case .outputValidationFailed(let message):
-            notifyRipFailed(outputURL: outputURL, message: message)
-            markFailed(message, logStatus: logStatus)
-        }
+        notifyRipFailed(outputURL: outputURL, exitCode: exitCode)
+        await markFailed(reason)
     }
 
     private func notifyRipCompleted(outputURL: URL) {
@@ -468,23 +423,14 @@ final class RipViewModel {
         if let cleanupFailure {
             // Stopping normally says nothing, but here a file is left that the user
             // should know about.
-            markFailed("\(AppStrings.ripStopped) \(cleanupFailure)", logStatus: await logStatus())
+            await markFailed("\(AppStrings.ripStopped) \(cleanupFailure)")
         } else {
             state.markCanceled(statusMessage: AppStrings.ripStopped)
         }
     }
 
-    private func logStatus() async -> String {
-        await activeLog?.status ?? ""
-    }
-
-    private func markFailed(_ reason: String, logStatus: String) {
+    private func markFailed(_ reason: String) async {
+        let logStatus = await activeLog?.status ?? ""
         state.markFailed(statusMessage: "\(reason) \(logStatus)")
-    }
-
-    private func savePreflightFailure(_ message: String) async {
-        await activeLog?.appendLine(message)
-        await activeLog?.appendOutcome(AppStrings.ripLogOutcomePreflightFailed)
-        markFailed(message, logStatus: await logStatus())
     }
 }

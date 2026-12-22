@@ -11,7 +11,7 @@ struct RipEnvironment {
     let configuration: RipConfiguration
     let fileManager: FileManager
     let handBrakeRunner: HandBrakeRunning
-    let dvdInputAccessProvider: any DVDInputAccessProviding
+    let dvdInputAccessProvider: any SecurityScopedResourceAccessProviding
     let appSettings: AppSettings
     let ripNotifier: RipNotifying
     let dvdDeviceEjector: DVDDeviceEjecting
@@ -23,7 +23,7 @@ struct RipEnvironment {
             configuration: .production,
             fileManager: .default,
             handBrakeRunner: ProcessHandBrakeRunner(),
-            dvdInputAccessProvider: SecurityScopedDVDInputAccessProvider(),
+            dvdInputAccessProvider: DefaultSecurityScopedResourceAccessProvider(),
             appSettings: .shared,
             ripNotifier: SystemRipNotifier(),
             dvdDeviceEjector: WorkspaceDVDDeviceEjector(),

@@ -52,7 +52,7 @@ struct RipViewModelSuccessTests {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
-        let inputAccessProvider = RipTestSupport.RecordingDVDInputAccessProvider()
+        let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
         let viewModel = RipTestSupport.makeViewModel(
             configuration: testEnvironment.configuration,
             handBrakeRunner: RipTestSupport.StubHandBrakeRunner(

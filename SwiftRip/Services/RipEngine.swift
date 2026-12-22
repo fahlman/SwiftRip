@@ -27,22 +27,13 @@ enum RipResult: Sendable {
     case preflightFailed(message: String)
 }
 
-enum RipToolOutputChannel: Equatable, Sendable {
-    case standardOutput
-    case standardError
-}
-
-struct RipToolOutput: Sendable {
-    let channel: RipToolOutputChannel
-    let text: String
-}
-
 enum RipEngineEvent: Sendable {
     case sessionPrepared(RipPlan)
     case encodingStarted(DVDVolume)
     /// HandBrake has scanned the disc and is writing the movie here.
     case movieStarted(URL)
-    case toolOutput(RipToolOutput)
+    /// Text HandBrake printed.
+    case toolOutput(String)
     case progressUpdated(HandBrakeProgressUpdate)
     case workingFolderKept(message: String)
     case finished(RipResult)
@@ -94,8 +85,7 @@ struct RipEngine: Sendable {
                 ) {
                     switch event {
                     case .output(let output):
-                        let toolOutput = RipToolOutput(handBrakeOutput: output)
-                        continuation.yield(.toolOutput(toolOutput))
+                        continuation.yield(.toolOutput(output.text))
                         if let progress = HandBrakeProgressParser.progressUpdate(from: output.text) {
                             if !hasStartedMovie {
                                 hasStartedMovie = true
@@ -184,24 +174,6 @@ struct RipEngine: Sendable {
                 movieURL: nil,
                 message: AppStrings.outputFileMissing(requestedURL.path)
             )
-        }
-    }
-}
-
-private extension RipToolOutput {
-    init(handBrakeOutput: HandBrakeOutput) {
-        self.channel = RipToolOutputChannel(handBrakeOutput.channel)
-        self.text = handBrakeOutput.text
-    }
-}
-
-private extension RipToolOutputChannel {
-    init(_ handBrakeOutputChannel: HandBrakeOutputChannel) {
-        switch handBrakeOutputChannel {
-        case .standardOutput:
-            self = .standardOutput
-        case .standardError:
-            self = .standardError
         }
     }
 }

@@ -68,7 +68,7 @@ struct RipViewModelSelectionTests {
             fileManager: .default
         )
         let viewModel = RipTestSupport.makeViewModel(
-            dvdInputAccessProvider: RipTestSupport.RecordingDVDInputAccessProvider(),
+            dvdInputAccessProvider: RipTestSupport.RecordingAccessProvider(),
             appSettings: appSettings
         )
         let didChooseDVD = viewModel.chooseDVD(at: dvdURL)
@@ -90,14 +90,14 @@ struct RipViewModelSelectionTests {
             try? FileManager.default.removeItem(at: folderURL)
         }
 
-        let inputAccessProvider = RipTestSupport.RecordingDVDInputAccessProvider()
+        let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
         let viewModel = RipTestSupport.makeViewModel(
             dvdInputAccessProvider: inputAccessProvider
         )
         let didChooseDVD = viewModel.chooseDVD(at: folderURL)
 
         #expect(!didChooseDVD)
-        #expect(inputAccessProvider.startedURLs == [folderURL])
+        #expect(inputAccessProvider.accesses.map(\.url) == [folderURL])
         #expect(inputAccessProvider.accesses.first?.stopCount == 1)
         #expect(viewModel.selectedDVD == nil)
         #expect(viewModel.outputURL == nil)
@@ -133,7 +133,7 @@ struct RipViewModelSelectionTests {
             try? FileManager.default.removeItem(at: secondDVDURL.deletingLastPathComponent())
         }
 
-        let inputAccessProvider = RipTestSupport.RecordingDVDInputAccessProvider()
+        let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
         let viewModel = RipTestSupport.makeViewModel(
             dvdInputAccessProvider: inputAccessProvider
         )
@@ -141,7 +141,7 @@ struct RipViewModelSelectionTests {
         #expect(viewModel.chooseDVD(at: firstDVDURL))
         #expect(viewModel.chooseDVD(at: secondDVDURL))
 
-        #expect(inputAccessProvider.startedURLs == [firstDVDURL, secondDVDURL])
+        #expect(inputAccessProvider.accesses.map(\.url) == [firstDVDURL, secondDVDURL])
         #expect(inputAccessProvider.accesses[0].stopCount == 1)
         #expect(inputAccessProvider.accesses[1].stopCount == 0)
         #expect(viewModel.selectedDVD?.name == "SECOND")

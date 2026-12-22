@@ -31,7 +31,7 @@ extension RipTestSupport {
         configuration: RipConfiguration = .production,
         fileManager: FileManager = .default,
         handBrakeRunner: HandBrakeRunning = StubHandBrakeRunner(exitCode: 0, writesOutput: false),
-        dvdInputAccessProvider: any DVDInputAccessProviding = NoOpDVDInputAccessProvider(),
+        dvdInputAccessProvider: any SecurityScopedResourceAccessProviding = RecordingAccessProvider(),
         appSettings: AppSettings? = nil,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
         dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector(),
@@ -65,7 +65,7 @@ extension RipTestSupport {
             configuration: environment.configuration,
             fileManager: fileManager,
             handBrakeRunner: runner,
-            dvdInputAccessProvider: NoOpDVDInputAccessProvider(),
+            dvdInputAccessProvider: RecordingAccessProvider(),
             appSettings: environment.appSettings,
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector,
@@ -86,7 +86,7 @@ extension RipTestSupport {
             userDefaults: userDefaults,
             fileManager: .default,
             bookmarks: PathBookmarks(),
-            accessProvider: RecordingOutputDirectoryAccessProvider()
+            accessProvider: RecordingAccessProvider()
         )
     }
 

@@ -161,7 +161,7 @@ struct RipViewModelCancellationTests {
         defer { testEnvironment.cleanup() }
 
         let runner = RipTestSupport.SlowToExitHandBrakeRunner()
-        let inputAccessProvider = RipTestSupport.RecordingDVDInputAccessProvider()
+        let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
         let viewModel = RipTestSupport.makeViewModel(
             configuration: testEnvironment.configuration,
             handBrakeRunner: runner,

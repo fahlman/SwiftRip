@@ -10,7 +10,7 @@ import Testing
 @MainActor
 struct OutputDirectoryTests {
     private let suiteName = "OutputDirectoryTests-\(UUID().uuidString)"
-    private let accessProvider = RipTestSupport.RecordingOutputDirectoryAccessProvider()
+    private let accessProvider = RipTestSupport.RecordingAccessProvider()
 
     private func makeSettings(
         bookmarks: RipTestSupport.PathBookmarks = RipTestSupport.PathBookmarks()
