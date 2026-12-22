@@ -9,8 +9,8 @@ struct RipPreflightCheck {
     let configuration: RipConfiguration
     let fileManager: FileManager
 
-    func failureMessage(outputURL: URL? = nil) -> String? {
-        if let outputURL, let outputDirectoryFailure = outputDirectoryFailureMessage(for: outputURL) {
+    func failureMessage(outputURL: URL) -> String? {
+        if let outputDirectoryFailure = outputDirectoryFailureMessage(for: outputURL) {
             return outputDirectoryFailure
         }
 

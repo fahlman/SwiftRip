@@ -24,18 +24,12 @@ enum AppStrings {
     nonisolated static let dvdStatusAccessibilityLabel = localized("DVD status")
     nonisolated static let progressAccessibilityLabel = localized("Rip progress")
     nonisolated static let initialStatusMessage = localized("Choose a DVD and output file to begin.")
-    nonisolated static let fallbackMovieName = localized("Movie")
-    nonisolated static let aboutDescription = localized("A small macOS DVD ripping tool built around bundled ripping tools.")
-    nonisolated static let bundledToolsTitle = localized("Bundled Tools")
-    nonisolated static let licensesTitle = localized("Licenses")
     nonisolated static let showLicensesTitle = localized("Show Licenses")
-    nonisolated static let noLicensesFound = localized("No bundled license files were found.")
     nonisolated static let versionUnknown = localized("Version unknown")
     nonisolated static let settingsFilesTitle = localized("Files")
     nonisolated static let settingsOutputLocationTitle = localized("Output Location:")
     nonisolated static let settingsChangeTitle = localized("Change…")
     nonisolated static let settingsResetTitle = localized("Reset")
-    nonisolated static let settingsCancelTitle = localized("Cancel")
     nonisolated static let settingsOKTitle = localized("OK")
     nonisolated static let settingsChangePrompt = localized("Change")
     nonisolated static let chooseOutputFolderPrompt = localized("Choose Output Folder")
@@ -70,25 +64,6 @@ enum AppStrings {
     nonisolated static let ripNotificationCompletionErrorPrefix = localized("Could not show completion notification")
     nonisolated static let ripNotificationFailureErrorPrefix = localized("Could not show failure notification")
 
-    nonisolated static func aboutTitle(appName: String) -> String {
-        String(format: localized("About %@"), appName)
-    }
-
-    nonisolated static func licenseDescription(appName: String) -> String {
-        String(
-            format: localized("%@ includes bundled third-party tools. Their license files are included in the app bundle resources."),
-            appName
-        )
-    }
-
-    nonisolated static func version(_ version: String) -> String {
-        String(format: localized("Version %@"), version)
-    }
-
-    nonisolated static func version(_ version: String, build: String) -> String {
-        String(format: localized("Version %@ (%@)"), version, build)
-    }
-
     nonisolated static func build(_ build: String) -> String {
         String(format: localized("Build %@"), build)
     }
@@ -107,10 +82,6 @@ enum AppStrings {
 
     nonisolated static func percentComplete(_ percent: Int) -> String {
         String(format: localized("%d percent"), percent)
-    }
-
-    nonisolated static func percentDisplay(_ percent: Int) -> String {
-        String(format: localized("%d%%"), percent)
     }
 
     nonisolated static func ripCompleteNotificationBody(fileName: String) -> String {
