@@ -36,7 +36,8 @@ extension RipTestSupport {
         appSettings: AppSettings? = nil,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
         dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector(),
-        logDirectoryOverride: URL? = nil
+        logDirectoryOverride: URL? = nil,
+        dateProvider: @escaping @Sendable () -> Date = Date.init
     ) -> RipViewModel {
         RipViewModel(environment: RipEnvironment(
             configuration: configuration,
@@ -47,7 +48,8 @@ extension RipTestSupport {
             appSettings: appSettings ?? makeTestAppSettings(),
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector,
-            logDirectoryOverride: logDirectoryOverride
+            logDirectoryOverride: logDirectoryOverride,
+            dateProvider: dateProvider
         ))
     }
 

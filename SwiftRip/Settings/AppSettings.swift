@@ -69,7 +69,7 @@ struct OutputFilenameFormatter: Sendable {
 
     private let dateProvider: @Sendable () -> Date
 
-    init(dateProvider: @escaping @Sendable () -> Date = Date.init) {
+    init(dateProvider: @escaping @Sendable () -> Date) {
         self.dateProvider = dateProvider
     }
 

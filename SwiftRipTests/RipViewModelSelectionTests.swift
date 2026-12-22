@@ -28,16 +28,14 @@ struct RipViewModelSelectionTests {
         #expect(viewModel.suggestedOutputName == "MY_MOVIE.m4v")
     }
 
-    @Test func suggestedOutputNameCanIncludeDate() {
+    @Test func outputNameCanIncludeTheDate() {
         let appSettings = RipTestSupport.makeTestAppSettings()
         appSettings.outputFilenameFormat = .datedTitleCase
-        let viewModel = RipTestSupport.makeViewModel(
-            appSettings: appSettings
-        )
+        let date = Date(timeIntervalSince1970: 1_767_323_045)
+        let viewModel = RipTestSupport.makeViewModel(appSettings: appSettings, dateProvider: { date })
         viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
 
-        #expect(viewModel.suggestedOutputName.hasPrefix("My Movie - "))
-        #expect(viewModel.suggestedOutputName.hasSuffix(".m4v"))
+        #expect(viewModel.outputURL?.lastPathComponent == "My Movie - \(FileNameDate.day(date)).m4v")
     }
 
     @Test func setOutputURLNormalizesExtensionToM4V() {

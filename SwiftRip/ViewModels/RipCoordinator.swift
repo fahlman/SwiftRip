@@ -92,7 +92,7 @@ final class RipCoordinator {
     var onStateChange: (@MainActor (RipLifecycleState) -> Void)?
 
     private var state = RipLifecycleState()
-    private let outputFilenameFormatter = OutputFilenameFormatter()
+    private let outputFilenameFormatter: OutputFilenameFormatter
     private let outputURLResolver: OutputURLResolver
     private let ripEngine: RipEngine
     private let environment: RipEnvironment
@@ -110,6 +110,7 @@ final class RipCoordinator {
 
     init(environment: RipEnvironment = .production) {
         self.environment = environment
+        self.outputFilenameFormatter = OutputFilenameFormatter(dateProvider: environment.dateProvider)
         self.outputURLResolver = OutputURLResolver(fileManager: environment.fileManager)
         self.ripEngine = RipEngine(
             configuration: environment.configuration,
