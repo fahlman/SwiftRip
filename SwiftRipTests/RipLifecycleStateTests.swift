@@ -120,11 +120,7 @@ struct RipLifecycleStateTests {
         RipSession(
             input: dvd,
             outputURL: outputURL,
-            arguments: [],
-            logDirectoryURL: FileManager.default.temporaryDirectory,
-            executablePath: "/tmp/HandBrakeCLI",
-            libdvdcssPath: "/tmp/libdvdcss.2.dylib",
-            presetURL: URL(fileURLWithPath: "/tmp/SwiftRip.json")
+            logFileURL: URL(fileURLWithPath: "/tmp/Movie.log")
         )
     }
 }

@@ -5,7 +5,7 @@
 
 import Foundation
 
-struct OutputURLResolver {
+nonisolated struct OutputURLResolver {
     private static let movieFileExtension = "m4v"
     private static let maximumNumberedCandidate = 10_000
 
