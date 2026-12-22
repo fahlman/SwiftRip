@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Synchronization
 import Testing
 @testable import SwiftRip
 
@@ -142,6 +143,45 @@ extension RipTestSupport {
                 hasFailed = true
                 throw CocoaError(.fileReadUnknown)
             }
+            return try super.attributesOfItem(atPath: path)
+        }
+    }
+
+    /// Counts the calls a rip makes, and those that hold up the main thread.
+    nonisolated final class MainThreadWatchingFileManager: FileManager, @unchecked Sendable {
+        private let counts = Mutex((all: 0, onMainThread: 0))
+
+        var callCount: Int { counts.withLock { $0.all } }
+        var mainThreadCallCount: Int { counts.withLock { $0.onMainThread } }
+
+        private func recordCall() {
+            counts.withLock {
+                $0.all += 1
+                $0.onMainThread += Thread.isMainThread ? 1 : 0
+            }
+        }
+
+        override func fileExists(atPath path: String) -> Bool {
+            recordCall()
+            return super.fileExists(atPath: path)
+        }
+
+        override func fileExists(atPath path: String, isDirectory: UnsafeMutablePointer<ObjCBool>?) -> Bool {
+            recordCall()
+            return super.fileExists(atPath: path, isDirectory: isDirectory)
+        }
+
+        override func createDirectory(
+            at url: URL,
+            withIntermediateDirectories createIntermediates: Bool,
+            attributes: [FileAttributeKey: Any]? = nil
+        ) throws {
+            recordCall()
+            try super.createDirectory(at: url, withIntermediateDirectories: createIntermediates, attributes: attributes)
+        }
+
+        override func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+            recordCall()
             return try super.attributesOfItem(atPath: path)
         }
     }

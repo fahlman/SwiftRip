@@ -48,7 +48,6 @@ struct OutputDirectoryTests {
             logDirectoryURL: testEnvironment.logDirectory
         )
         viewModel.selectDVD(DVDVolume(name: "MY_MOVIE", url: testEnvironment.dvd.url))
-        #expect(viewModel.outputURL?.path == oldDirectory.appendingPathComponent("My Movie.m4v").path)
 
         try settings.setOutputDirectory(newDirectory)
         settings.outputFilenameFormat = .originalName
@@ -162,12 +161,10 @@ struct OutputDirectoryTests {
             environment: testEnvironment,
             runner: RipTestSupport.ArgumentOutputCreatingHandBrakeRunner()
         )
-        let expectedPath = folder.appendingPathComponent("Movie 2.m4v").path
 
         try viewModel.setOutputDirectory(folder)
-        #expect(viewModel.outputURL?.path == expectedPath)
         await viewModel.startRip { _ in }
-        #expect(viewModel.movieURL?.path == expectedPath)
+        #expect(viewModel.movieURL?.path == folder.appendingPathComponent("Movie 2.m4v").path)
     }
 
     @Test func resettingForgetsTheChosenFolder() throws {

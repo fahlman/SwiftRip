@@ -84,7 +84,6 @@ struct RipViewModelSuccessTests {
         let expectedOutputURL = testEnvironment.rootURL.appendingPathComponent("Movie 2.m4v")
         let originalOutputText = try String(contentsOf: testEnvironment.outputURL, encoding: .utf8)
 
-        #expect(viewModel.outputURL == expectedOutputURL)
         #expect(originalOutputText == "existing output")
         #expect(try String(contentsOf: expectedOutputURL, encoding: .utf8) == "complete output")
 

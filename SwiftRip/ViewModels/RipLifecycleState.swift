@@ -46,9 +46,6 @@ struct RipLifecycleState: Sendable {
     private(set) var phase = Phase.idle
     /// Nil only while idle.
     private(set) var selectedDVD: DVDVolume?
-    /// The name the next or current rip asks for. Another app's file can be there by
-    /// the time the rip ends.
-    private(set) var outputURL: URL?
     /// The current or last rip's own file: where HandBrake is writing it, then where it
     /// ended up. Nil until HandBrake has scanned the disc, and if the rip left no file.
     var movieURL: URL?
@@ -117,11 +114,10 @@ struct RipLifecycleState: Sendable {
         )
     }
 
-    mutating func selectDVD(_ dvd: DVDVolume, outputURL: URL, statusMessage: String) {
+    mutating func selectDVD(_ dvd: DVDVolume) {
         selectedDVD = dvd
-        self.outputURL = outputURL
         movieURL = nil
-        self.statusMessage = statusMessage
+        statusMessage = AppStrings.readyToRip(dvd.name)
         phase = .ready
     }
 
@@ -132,10 +128,10 @@ struct RipLifecycleState: Sendable {
 
     /// Counts the rip as under way before anything is created or launched for it,
     /// so quitting asks first and the disc can't be changed.
-    mutating func beginPreflight(outputURL: URL) {
-        guard hasSelectedDVD else { return }
-        self.outputURL = outputURL
+    mutating func beginPreflight() {
+        guard let selectedDVD else { return }
         movieURL = nil
+        statusMessage = AppStrings.readyToRip(selectedDVD.name)
         phase = .preflighting
     }
 

@@ -66,7 +66,8 @@ struct RipLogTests {
         defer { testEnvironment.cleanup() }
         let log = await RipLog(
             plan: RipPlan(
-                request: RipRequest(input: testEnvironment.dvd, outputURL: testEnvironment.outputURL),
+                input: testEnvironment.dvd,
+                outputURL: testEnvironment.outputURL,
                 movieURL: testEnvironment.outputURL,
                 arguments: []
             ),

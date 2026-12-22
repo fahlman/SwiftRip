@@ -7,7 +7,7 @@ import Darwin
 import Foundation
 
 /// Where a rip's movie is once HandBrake has ended by itself.
-enum RipPlacement: Equatable, Sendable {
+nonisolated enum RipPlacement: Equatable, Sendable {
     case moved(URL)
     /// It should still be in the working folder. The message says so to the user.
     case notMoved(URL, message: String)
@@ -24,7 +24,7 @@ enum RipPlacement: Equatable, Sendable {
 }
 
 /// What became of the incomplete movie when a rip was stopped.
-enum RipCleanup: Equatable, Sendable {
+nonisolated enum RipCleanup: Equatable, Sendable {
     case noMovie
     case deletedMovie(URL)
     /// It should still be in the working folder. The message says so to the user.
@@ -41,7 +41,7 @@ enum RipCleanup: Equatable, Sendable {
 /// folder and put other files in it, so it only ever touches the movie, and the
 /// folder goes only if it's empty. Anything it can't be sure of stays where it is
 /// and is reported.
-struct RipWorkingFolder {
+nonisolated struct RipWorkingFolder {
     let movieURL: URL
     private let folderURL: URL
     private let fileManager: FileManager

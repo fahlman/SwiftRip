@@ -27,7 +27,7 @@ actor RipLog {
         let startedAt = now()
         self.startedAt = startedAt
         self.now = now
-        url = Self.availableURL(for: plan.request.input, startedAt: startedAt, in: directoryURL)
+        url = Self.availableURL(for: plan.input, startedAt: startedAt, in: directoryURL)
 
         do {
             try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
@@ -107,7 +107,7 @@ actor RipLog {
     }
 
     private static func header(plan: RipPlan, configuration: RipConfiguration, startedAt: Date) -> String {
-        let input = plan.request.input
+        let input = plan.input
         let executablePath = configuration.handBrakeCLIPath
 
         return """
@@ -116,7 +116,7 @@ actor RipLog {
         \(AppStrings.ripLogStarted(timestamp(startedAt)))
         \(AppStrings.ripLogDVD(input.name))
         \(AppStrings.ripLogInput(input.path))
-        \(AppStrings.ripLogOutput(plan.request.outputURL.path))
+        \(AppStrings.ripLogOutput(plan.outputURL.path))
         \(AppStrings.ripLogHandBrakeCLI(executablePath))
         \(AppStrings.ripLogLibdvdcss(configuration.libdvdcssPath))
         \(AppStrings.ripLogPreset(configuration.presetURL.path))

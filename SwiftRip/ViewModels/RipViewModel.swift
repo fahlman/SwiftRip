@@ -28,7 +28,6 @@ final class RipViewModel {
 
     private let environment: RipEnvironment
     private let outputFilenameFormatter: OutputFilenameFormatter
-    private let outputURLResolver: OutputURLResolver
     private let ripEngine: RipEngine
 
     @ObservationIgnored
@@ -47,7 +46,6 @@ final class RipViewModel {
     init(environment: RipEnvironment = .production) {
         self.environment = environment
         self.outputFilenameFormatter = OutputFilenameFormatter(dateProvider: environment.dateProvider)
-        self.outputURLResolver = OutputURLResolver(fileManager: environment.fileManager)
         self.ripEngine = RipEngine(
             configuration: environment.configuration,
             fileManager: environment.fileManager,
@@ -94,10 +92,6 @@ final class RipViewModel {
 
     func setOutputDirectory(_ url: URL) throws {
         try environment.appSettings.setOutputDirectory(url)
-
-        if let selectedDVD = state.selectedDVD {
-            selectDVD(selectedDVD)
-        }
     }
 
     func acknowledgeCurrentUsageNotice() {
@@ -107,11 +101,7 @@ final class RipViewModel {
     func selectDVD(_ dvd: DVDVolume) {
         guard !state.isEncoding else { return }
 
-        state.selectDVD(
-            dvd,
-            outputURL: availableOutputURL(for: dvd, in: defaultOutputDirectory),
-            statusMessage: AppStrings.readyToRip(dvd.name)
-        )
+        state.selectDVD(dvd)
     }
 
     /// Runs a rip to its end. Only the caller whose request started it hears how
@@ -167,15 +157,6 @@ final class RipViewModel {
         clearDVDSelection()
     }
 
-    /// The output file a rip of `dvd` would create now, numbered if that name is taken.
-    private func availableOutputURL(for dvd: DVDVolume, in directory: URL) -> URL {
-        let outputName = outputFilenameFormatter.outputName(
-            for: dvd.name,
-            format: environment.appSettings.outputFilenameFormat
-        )
-        return outputURLResolver.availableURL(for: directory.appendingPathComponent(outputName))
-    }
-
     private func clearDVDSelection(statusMessage: String = AppStrings.initialStatusMessage) {
         clearDVDInputAccess()
         state.clearDVDSelection(statusMessage: statusMessage)
@@ -207,14 +188,20 @@ final class RipViewModel {
             activeLog = nil
         }
 
-        let outputURL = availableOutputURL(for: selectedDVD, in: directoryAccess.url)
-        state.beginPreflight(outputURL: outputURL)
-
-        let request = RipRequest(input: selectedDVD, outputURL: outputURL)
+        state.beginPreflight()
+        let outputName = outputFilenameFormatter.outputName(
+            for: selectedDVD.name,
+            format: environment.appSettings.outputFilenameFormat
+        )
+        let plan = await ripEngine.makePlan(
+            for: selectedDVD,
+            outputURL: directoryAccess.url.appendingPathComponent(outputName)
+        )
+        await beginLog(for: plan)
 
         var result = RipStartResult.ended
-        for await event in ripEngine.events(for: request, stopRequest: stopRequest) {
-            await handleRipEngineEvent(event, of: request, revealOutput: revealOutput)
+        for await event in ripEngine.events(for: plan, stopRequest: stopRequest) {
+            await handleRipEngineEvent(event, of: plan, revealOutput: revealOutput)
 
             // Read as the rip ends, before the user can choose another disc.
             if case .finished = event, let failureMessage = state.failureMessage {
@@ -226,14 +213,12 @@ final class RipViewModel {
 
     private func handleRipEngineEvent(
         _ event: RipEngineEvent,
-        of request: RipRequest,
+        of plan: RipPlan,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch event {
-        case .sessionPrepared(let plan):
-            await beginRipSession(plan)
-        case .encodingStarted(let dvd):
-            await beginEncoding(dvd)
+        case .encodingStarted:
+            await beginEncoding(plan.input)
         case .movieStarted(let movieURL):
             state.movieURL = movieURL
         case .toolOutput(let output):
@@ -246,11 +231,11 @@ final class RipViewModel {
         case .workingFolderKept(let message):
             await activeLog?.appendParagraph(message)
         case .finished(let result):
-            await finishRip(result, of: request, revealOutput: revealOutput)
+            await finishRip(result, of: plan, revealOutput: revealOutput)
         }
     }
 
-    private func beginRipSession(_ plan: RipPlan) async {
+    private func beginLog(for plan: RipPlan) async {
         let log = await RipLog(
             plan: plan,
             configuration: environment.configuration,
@@ -259,12 +244,10 @@ final class RipViewModel {
         )
         activeLog = log
 
-        let request = plan.request
         state.logFileURL = log.url
-        state.statusMessage = AppStrings.readyToRip(request.input.name)
 
-        await log.appendParagraph(AppStrings.ripLogSelectedDVD(request.input.name))
-        await log.appendLine(AppStrings.ripLogOutputFile(request.outputURL.path))
+        await log.appendParagraph(AppStrings.ripLogSelectedDVD(plan.input.name))
+        await log.appendLine(AppStrings.ripLogOutputFile(plan.outputURL.path))
     }
 
     private func beginEncoding(_ selectedDVD: DVDVolume) async {
@@ -284,21 +267,21 @@ final class RipViewModel {
 
     private func finishRip(
         _ result: RipResult,
-        of request: RipRequest,
+        of plan: RipPlan,
         revealOutput: @escaping @MainActor @Sendable (URL) -> Void
     ) async {
         switch result {
         case let .completed(exitCode, movieURL):
             await finishCompletedRip(exitCode: exitCode, movieURL: movieURL, revealOutput: revealOutput)
         case let .failed(exitCode, placement):
-            await finishFailedRip(exitCode: exitCode, placement: placement, requestedURL: request.outputURL)
+            await finishFailedRip(exitCode: exitCode, placement: placement, requestedURL: plan.outputURL)
         case let .outputValidationFailed(exitCode, movieURL, message):
             state.movieURL = movieURL
             await activeLog?.appendParagraph(AppStrings.ripLogOutputValidationFailed())
             await activeLog?.appendLine(message)
             await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
             await activeLog?.appendExitCode(exitCode)
-            notifyRipFailed(outputURL: movieURL ?? request.outputURL, message: message)
+            notifyRipFailed(outputURL: movieURL ?? plan.outputURL, message: message)
             await markFailed(message)
         case let .canceled(exitCode, cleanup):
             await finishCanceledRip(exitCode: exitCode, cleanup: cleanup)
