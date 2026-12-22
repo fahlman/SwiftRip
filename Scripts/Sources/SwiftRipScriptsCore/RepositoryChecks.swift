@@ -96,7 +96,7 @@ public enum FastCheck {
             Step(
                 arguments: ["test"] + common + ["-only-testing:SwiftRipTests"]
                     + (hasTools ? [] : ["-skip-testing:SwiftRipTests/BundleIntegrityTests"]),
-                environment: environment.merging(["SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "1"]) { _, new in new }
+                environment: environment
             )
         ]
     }
