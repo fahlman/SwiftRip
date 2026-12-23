@@ -164,7 +164,9 @@ struct RipViewModelSuccessTests {
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
             runner: runner,
-            dvdDeviceEjector: RipTestSupport.ThrowingDVDDeviceEjector(errorDescription: "Could not eject disc")
+            dvdDeviceEjector: RipTestSupport.ThrowingDVDDeviceEjector(
+                error: CocoaError(.fileManagerUnmountUnknown, userInfo: [NSLocalizedDescriptionKey: "Could not eject disc"])
+            )
         )
 
         #expect(await viewModel.startRip { _ in } == .notEjected(message: "Could not eject disc"))
@@ -172,6 +174,23 @@ struct RipViewModelSuccessTests {
         #expect(FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
         #expect(viewModel.commandAvailability.canEject)
         #expect(viewModel.ejectFailureMessage == "Could not eject disc")
+    }
+
+    /// macOS says only that the disk couldn't be ejected, so SwiftRip has to say why.
+    @Test func aDiscInUseIsNamedAsTheReason() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let busy = CocoaError(.fileManagerUnmountBusy, userInfo: [NSLocalizedDescriptionKey: "Could not eject disc"])
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: true),
+            dvdDeviceEjector: RipTestSupport.ThrowingDVDDeviceEjector(error: busy)
+        )
+        await viewModel.startRip { _ in }
+        await viewModel.ejectCompletedDVD()
+
+        #expect(viewModel.ejectFailureMessage == AppStrings.ejectFailedDVDInUse)
     }
 
     /// The window keeps working while a drive ejects, but nothing may use the disc.

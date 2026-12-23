@@ -20,6 +20,7 @@ enum AppStrings {
     nonisolated static let ripCompleteNotificationTitle = String(localized: "Rip Complete")
     nonisolated static let ripFailedTitle = String(localized: "Rip Failed")
     nonisolated static let ejectFailedTitle = String(localized: "Could Not Eject DVD")
+    nonisolated static let ejectFailedDVDInUse = String(localized: "The DVD is in use. Close any app that is using it, then eject it again.")
     nonisolated static let stopRipConfirmationTitle = String(localized: "Stop Rip?")
     nonisolated static let stopRipConfirmationMessage = String(localized: "Stopping now will terminate HandBrakeCLI and delete the incomplete output file.")
     nonisolated static let keepRippingTitle = String(localized: "Keep Ripping")
