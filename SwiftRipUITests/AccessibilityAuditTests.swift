@@ -25,12 +25,12 @@ final class AccessibilityAuditTests: XCTestCase {
     func testSettings() throws {
         let app = try XCUIApplication.launchSwiftRip()
         app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["Output Location:"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.element("Output Location:").waitForExistence(timeout: 5))
 
         try app.performAccessibilityAudit()
 
         app.staticTexts["Completion"].firstMatch.click()
-        XCTAssertTrue(app.staticTexts["Sound:"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.element("Sound:").waitForExistence(timeout: 5))
 
         try app.performAccessibilityAudit()
     }

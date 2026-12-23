@@ -24,15 +24,15 @@ final class SwiftRipUITests: XCTestCase {
         app.typeKey(",", modifierFlags: .command)
 
         XCTAssertTrue(app.element("settingsWindow").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Output Location:"].exists)
-        XCTAssertTrue(app.staticTexts["Filename Format:"].exists)
+        XCTAssertTrue(app.element("Output Location:").exists)
+        XCTAssertTrue(app.element("Filename Format:").exists)
         XCTAssertTrue(app.buttons["Change…"].exists)
 
         app.staticTexts["Completion"].firstMatch.click()
-        XCTAssertTrue(app.staticTexts["Sound:"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.checkBoxes["Show notification when finished"].exists)
-        XCTAssertTrue(app.checkBoxes["Reveal completed file in Finder"].exists)
-        XCTAssertTrue(app.checkBoxes["Eject DVD after successful rip"].exists)
+        XCTAssertTrue(app.element("Sound:").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.element("Show notification when finished").exists)
+        XCTAssertTrue(app.element("Reveal completed file in Finder").exists)
+        XCTAssertTrue(app.element("Eject DVD after successful rip").exists)
 
         app.typeKey("w", modifierFlags: .command)
 
@@ -58,7 +58,7 @@ final class SwiftRipUITests: XCTestCase {
             "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"
         ])
 
-        let openPanel = app.dialogs["open-panel"]
+        let openPanel = app.element("open-panel")
         XCTAssertTrue(openPanel.buttons["Cancel"].waitForExistence(timeout: 5))
 
         openPanel.buttons["Cancel"].click()
@@ -102,11 +102,11 @@ final class SwiftRipUITests: XCTestCase {
         let app = try XCUIApplication.launchSwiftRip()
 
         app.element("chooseDVDToolbarButton").click()
-        chooseFolder(invalidDVDURL, confirmationButtons: ["Choose DVD…", "Choose DVD", "Open"], in: app)
+        chooseFolder(invalidDVDURL, confirmationButton: "Choose DVD", in: app)
 
         XCTAssertTrue(app.staticTexts["Not a Video DVD"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Choose a folder that contains a VIDEO_TS directory."].exists)
-        app.dialogs.firstMatch.buttons["OK"].click()
+        app.buttons["OK"].click()
     }
 
     /// The sandbox lets SwiftRip use a chosen folder again only through the bookmark it saved.
@@ -124,15 +124,19 @@ final class SwiftRipUITests: XCTestCase {
             environment: settings.merging(["SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"]) { $1 }
         )
         XCTAssertTrue(app.sheets["open-panel"].waitForExistence(timeout: 5))
-        chooseFolder(moviesFolder, confirmationButtons: ["Choose Output Folder"], in: app)
+        chooseFolder(moviesFolder, confirmationButton: "Choose Output Folder", in: app)
         XCTAssertTrue(app.sheets["open-panel"].waitForNonExistence(timeout: 5))
-        turnOffWhatFollowsARip(in: app)
-        app.terminate()
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
 
-        app = try XCUIApplication.launchSwiftRip(environment: settings)
+        // Otherwise a finished rip opens Finder and can ask to send notifications.
+        app = try XCUIApplication.launchSwiftRip(
+            environment: settings,
+            arguments: ["-completionNotificationEnabled", "<false/>", "-revealCompletedFile", "<false/>"]
+        )
         app.element("chooseDVDToolbarButton").click()
         XCTAssertTrue(app.sheets["open-panel"].waitForExistence(timeout: 5))
-        chooseFolder(dvdFolder, confirmationButtons: ["Choose DVD…"], in: app)
+        chooseFolder(dvdFolder, confirmationButton: "Choose DVD", in: app)
         XCTAssertTrue(app.sheets["open-panel"].waitForNonExistence(timeout: 5))
         app.element("ripToolbarButton").click()
 
@@ -164,22 +168,8 @@ final class SwiftRipUITests: XCTestCase {
         return dvdFolder
     }
 
-    /// Without this, a finished rip opens Finder and can ask to send notifications.
     @MainActor
-    private func turnOffWhatFollowsARip(in app: XCUIApplication) {
-        app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["Completion"].firstMatch.waitForExistence(timeout: 5))
-        app.staticTexts["Completion"].firstMatch.click()
-
-        for title in ["Show notification when finished", "Reveal completed file in Finder"] {
-            let checkBox = app.checkBoxes[title]
-            XCTAssertTrue(checkBox.waitForExistence(timeout: 5))
-            checkBox.click()
-        }
-    }
-
-    @MainActor
-    private func chooseFolder(_ url: URL, confirmationButtons: [String], in app: XCUIApplication) {
+    private func chooseFolder(_ url: URL, confirmationButton: String, in app: XCUIApplication) {
         app.typeKey("g", modifierFlags: [.command, .shift])
 
         let goToFolderSheet = app.sheets.firstMatch
@@ -193,21 +183,8 @@ final class SwiftRipUITests: XCTestCase {
         let openPanel = app.sheets["open-panel"]
         XCTAssertTrue(openPanel.waitForExistence(timeout: 5))
 
-        let confirmationButton = firstExistingButton(named: confirmationButtons, in: openPanel)
-        XCTAssertTrue(confirmationButton.waitForExistence(timeout: 5))
-        confirmationButton.click()
-    }
-
-    @MainActor
-    private func firstExistingButton(named names: [String], in element: XCUIElement) -> XCUIElement {
-        for name in names {
-            let button = element.buttons[name]
-            if button.exists || button.waitForExistence(timeout: 1) {
-                return button
-            }
-        }
-
-        return element.buttons[names[0]]
+        XCTAssertTrue(openPanel.buttons[confirmationButton].waitForExistence(timeout: 5))
+        openPanel.buttons[confirmationButton].click()
     }
 
     @MainActor
