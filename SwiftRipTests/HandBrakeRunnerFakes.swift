@@ -45,14 +45,18 @@ extension RipTestSupport {
         }
     }
 
+    @MainActor
     final class WaitingHandBrakeRunner: HandBrakeRunning {
+        private(set) var runCount = 0
+
         nonisolated func events(
             executablePath: String,
             arguments: [String],
             stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
-                Task {
+                Task { @MainActor in
+                    runCount += 1
                     continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
                     if let outputURL = RipTestSupport.outputURL(from: arguments) {
                         try? "incomplete output".write(to: outputURL, atomically: true, encoding: .utf8)
@@ -65,6 +69,31 @@ extension RipTestSupport {
                     continuation.finish()
                 }
             }
+        }
+    }
+
+    /// Prints what a test tells it to, and exits when it's told to.
+    final class ScriptedHandBrakeRunner: HandBrakeRunning {
+        private let script = AsyncStream<HandBrakeEvent>.makeStream()
+
+        func print(_ text: String) {
+            script.continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: text)))
+        }
+
+        func exit(code: Int32) {
+            script.continuation.yield(.ended(.exited(code: code)))
+            script.continuation.finish()
+        }
+
+        func events(
+            executablePath: String,
+            arguments: [String],
+            stopRequest: RipStopRequest
+        ) -> AsyncStream<HandBrakeEvent> {
+            if let outputURL = RipTestSupport.outputURL(from: arguments) {
+                try? "output".write(to: outputURL, atomically: true, encoding: .utf8)
+            }
+            return script.stream
         }
     }
 
@@ -87,9 +116,18 @@ extension RipTestSupport {
         }
     }
 
+    /// Prints what a test gives it, when the test gives it.
     @MainActor
-    final class CountingWaitingHandBrakeRunner: HandBrakeRunning {
-        private(set) var runCount = 0
+    final class PromptedHandBrakeRunner: HandBrakeRunning {
+        private let output = AsyncStream<String>.makeStream()
+
+        func say(_ text: String) {
+            output.continuation.yield(text)
+        }
+
+        func exit() {
+            output.continuation.finish()
+        }
 
         nonisolated func events(
             executablePath: String,
@@ -98,15 +136,10 @@ extension RipTestSupport {
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
                 Task { @MainActor in
-                    runCount += 1
-                    continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
-                    if let outputURL = RipTestSupport.outputURL(from: arguments) {
-                        try? "incomplete output".write(to: outputURL, atomically: true, encoding: .utf8)
+                    for await text in output.stream {
+                        continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: text)))
                     }
-
-                    await stopRequest.waitForRequest()
-
-                    continuation.yield(.ended(.stopped(exitCode: 15)))
+                    continuation.yield(.ended(.exited(code: 0)))
                     continuation.finish()
                 }
             }

@@ -14,23 +14,6 @@ struct RipCommandAvailability: Equatable, Sendable {
     let canRevealLog: Bool
 }
 
-struct RipProgress: Equatable, Sendable {
-    static let zero = RipProgress(value: 0)
-
-    let value: Double
-    let remainingTime: TimeInterval?
-
-    init(value: Double, remainingTime: TimeInterval? = nil) {
-        self.value = min(max(value, 0), 1)
-
-        if let remainingTime, remainingTime.isFinite, remainingTime >= 0 {
-            self.remainingTime = remainingTime
-        } else {
-            self.remainingTime = nil
-        }
-    }
-}
-
 /// What the main window shows. Each fact is here once, whatever the phase.
 struct RipLifecycleState: Sendable {
     enum Phase: Sendable {
@@ -39,6 +22,7 @@ struct RipLifecycleState: Sendable {
         case preflighting
         case ripping(RipProgress)
         case completed
+        case ejecting
         case failed
         case canceled
     }
@@ -67,34 +51,52 @@ struct RipLifecycleState: Sendable {
         return statusMessage
     }
 
+    /// What VoiceOver says for the disc's picture. The disc's name, the progress and
+    /// the remaining time are read from their own places in the window.
+    var spokenStatus: String {
+        switch phase {
+        case .idle:
+            return AppStrings.dvdStatusNoDVD
+        case .ready:
+            return AppStrings.dvdStatusReady
+        case .preflighting:
+            return AppStrings.dvdStatusStarting
+        case .ripping:
+            return AppStrings.dvdStatusRipping
+        case .completed:
+            return AppStrings.ripCompleteNotificationTitle
+        case .ejecting:
+            return AppStrings.dvdStatusEjecting
+        case .failed:
+            return AppStrings.ripFailedTitle
+        case .canceled:
+            return AppStrings.ripStopped
+        }
+    }
+
     var isEncoding: Bool {
         switch phase {
         case .preflighting, .ripping:
             return true
-        case .idle, .ready, .completed, .failed, .canceled:
+        case .idle, .ready, .completed, .ejecting, .failed, .canceled:
             return false
         }
     }
 
-    var progress: Double {
-        switch phase {
-        case .idle, .ready, .preflighting, .failed, .canceled:
-            return 0
-        case .ripping(let progress):
-            return progress.value
-        case .completed:
-            return 1
-        }
+    /// Whether the disc is in use, so nothing else can start with it or replace it.
+    var isUsingDVD: Bool {
+        if case .ejecting = phase { return true }
+        return isEncoding
     }
 
-    var estimatedRemainingTime: TimeInterval? {
+    var progress: RipProgress {
         switch phase {
-        case .ripping(let progress):
-            return progress.remainingTime
-        case .completed:
-            return 0
         case .idle, .ready, .preflighting, .failed, .canceled:
-            return nil
+            return .zero
+        case .ripping(let progress):
+            return progress
+        case .completed, .ejecting:
+            return RipProgress(value: 1, remainingTime: 0)
         }
     }
 
@@ -105,8 +107,8 @@ struct RipLifecycleState: Sendable {
 
     var commandAvailability: RipCommandAvailability {
         RipCommandAvailability(
-            canChooseDVD: !isEncoding,
-            canRip: hasSelectedDVD && !isEncoding && !canEjectCompletedDVD,
+            canChooseDVD: !isUsingDVD,
+            canRip: hasSelectedDVD && !isUsingDVD && !canEjectCompletedDVD,
             canStop: isEncoding,
             canEject: canEjectCompletedDVD,
             canRevealOutput: movieURL != nil,
@@ -141,9 +143,21 @@ struct RipLifecycleState: Sendable {
         phase = .ripping(.zero)
     }
 
-    mutating func updateProgress(_ value: Double, remainingTime: TimeInterval?) {
+    mutating func updateProgress(_ progress: RipProgress) {
         guard case .ripping = phase else { return }
-        phase = .ripping(RipProgress(value: value, remainingTime: remainingTime))
+        phase = .ripping(progress)
+    }
+
+    mutating func beginEjecting() {
+        guard canEjectCompletedDVD else { return }
+        phase = .ejecting
+    }
+
+    /// The disc is still in, so it can be ejected again.
+    mutating func markEjectFailed(statusMessage: String) {
+        guard case .ejecting = phase else { return }
+        self.statusMessage = statusMessage
+        phase = .completed
     }
 
     mutating func markCompleted(statusMessage: String) {

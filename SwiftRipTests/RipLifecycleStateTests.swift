@@ -32,6 +32,32 @@ struct RipLifecycleStateTests {
         #expect(state.commandAvailability.canEject)
     }
 
+    /// VoiceOver reads the name and the progress from their own places.
+    @Test func spokenStatusSaysOnlyWhatTheDiscIsDoing() {
+        var state = RipLifecycleState()
+        #expect(state.spokenStatus == "No DVD selected")
+
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        #expect(state.spokenStatus == "Ready to rip")
+        state.beginPreflight()
+        #expect(state.spokenStatus == "Starting")
+        state.beginEncoding(statusMessage: "Ripping")
+        state.updateProgress(RipProgress(value: 0.5, remainingTime: 60))
+        #expect(state.spokenStatus == "Ripping")
+
+        var stopped = state
+        stopped.markCanceled(statusMessage: "Stopped")
+        #expect(stopped.spokenStatus == "Rip stopped.")
+        var failed = state
+        failed.markFailed(statusMessage: "Failed")
+        #expect(failed.spokenStatus == "Rip Failed")
+
+        state.markCompleted(statusMessage: "Done")
+        #expect(state.spokenStatus == "Rip Complete")
+        state.beginEjecting()
+        #expect(state.spokenStatus == "Ejecting")
+    }
+
     @Test func onlyAFailedRipHasAFailureMessage() {
         let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
         var state = RipLifecycleState()
