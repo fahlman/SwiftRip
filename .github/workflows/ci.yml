@@ -31,6 +31,8 @@ jobs:
         run: xcrun swift test --package-path Scripts
 
       - name: Fast check
+        # It takes a few minutes. Without a limit, a test that never ends would run for hours.
+        timeout-minutes: 15
         run: Scripts/swiftrip-script fast-check
 
       - name: Show why it failed
