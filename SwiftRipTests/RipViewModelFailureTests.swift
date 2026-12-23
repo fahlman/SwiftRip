@@ -21,7 +21,8 @@ struct RipViewModelFailureTests {
             runner: RipTestSupport.StubHandBrakeRunner(exitCode: 4, writesOutput: false)
         )
         let firstResult = await viewModel.startRip { _ in }
-        #expect(firstResult == .failed(message: viewModel.statusMessage))
+        let firstMessage = try #require(viewModel.failureMessage)
+        #expect(firstResult == .failed(message: firstMessage))
 
         let retry = Task { await viewModel.startRip { _ in } }
         let ignoredRequest = Task {
@@ -31,7 +32,52 @@ struct RipViewModelFailureTests {
         }
 
         #expect(await ignoredRequest.value == .ignored)
-        #expect(await retry.value == .failed(message: viewModel.statusMessage))
+        let retryResult = await retry.value
+        let retryMessage = try #require(viewModel.failureMessage)
+        #expect(retryResult == .failed(message: retryMessage))
+    }
+
+    /// People can act on a reason, but not on HandBrake's exit code. That's in the log.
+    /// One code can have several reasons, so a reason needs HandBrake's own message.
+    @Test(arguments: [
+        (2, "No title found.\n", AppStrings.noMovieFound),
+        (2, "No main feature title found.\n", AppStrings.noMovieFound),
+        (2, "ERROR: Invalid video decoder: codec 3, param 0\n", AppStrings.ripNotCompleted),
+        (5, "", AppStrings.unreadableDVD),
+        (4, writeError("No space left on device"), AppStrings.outputDriveFull),
+        (4, writeError("Input/output error"), AppStrings.ripNotCompleted),
+        (4, "[11:35:06]   + /Volumes/\(writeError("No space left on device"))", AppStrings.ripNotCompleted),
+        (3, "", AppStrings.ripNotCompleted),
+        // A crash.
+        (139, "", AppStrings.ripNotCompleted)
+    ] as [(Int32, String, String)])
+    func aFailureGivesItsReason(exitCode: Int32, line: String, reason: String) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.ScriptedHandBrakeRunner()
+        if !line.isEmpty {
+            runner.print(line, to: .standardError)
+        }
+        runner.exit(code: exitCode)
+        let ripNotifier = RipTestSupport.RecordingRipNotifier()
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: runner,
+            ripNotifier: ripNotifier
+        )
+        await viewModel.startRip { _ in }
+
+        let message = try #require(viewModel.failureMessage)
+        #expect(message.hasPrefix(reason))
+        #expect(!message.contains("exit code"))
+        #expect(ripNotifier.failureMessages == [reason])
+        let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
+        #expect(logText.contains("Exit code: \(exitCode)"))
+    }
+
+    private nonisolated static func writeError(_ error: String) -> String {
+        "ERROR: avformatMux: track 0, av_interleaved_write_frame failed with error '\(error)'\n"
     }
 
     @Test func failureSaysTheLogCouldNotBeWritten() async throws {
@@ -48,33 +94,8 @@ struct RipViewModelFailureTests {
             return
         }
 
-        #expect(message.hasPrefix("\(AppStrings.handBrakeFailed(exitCode: 4)) \(AppStrings.couldNotWriteLog(""))"))
+        #expect(message.hasPrefix("\(AppStrings.ripNotCompleted) \(AppStrings.couldNotWriteLog(""))"))
         #expect(!message.contains("Log saved"))
-    }
-
-    /// Writing can fail partway through, such as on a full disk, and then work.
-    @Test func logWriterKeepsReportingItsFirstFailure() async throws {
-        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
-        defer { testEnvironment.cleanup() }
-        let log = RipSession(
-            input: testEnvironment.dvd,
-            outputURL: testEnvironment.outputURL,
-            arguments: [],
-            logDirectoryURL: testEnvironment.logDirectory,
-            executablePath: "",
-            libdvdcssPath: "",
-            presetURL: testEnvironment.configuration.presetURL
-        ).log
-        let writer = FileRipLogWriter()
-        #expect(await writer.start(log: log) == nil)
-        #expect(await writer.append("one") == nil)
-
-        try FileManager.default.removeItem(at: log.url)
-        #expect(await writer.append("two") != nil)
-
-        try "".write(to: log.url, atomically: true, encoding: .utf8)
-        #expect(await writer.append("three") != nil)
-        #expect(try String(contentsOf: log.url, encoding: .utf8) == "three")
     }
 
     @Test func successfulExitWithoutOutputFileFailsRip() async throws {
@@ -94,9 +115,8 @@ struct RipViewModelFailureTests {
         let logText = try String(contentsOf: logURL, encoding: .utf8)
         let expectedMessage = AppStrings.outputFileMissing(testEnvironment.outputURL.path)
 
-        #expect(viewModel.primaryAction == .rip)
+        #expect(viewModel.commandAvailability.canRip)
         #expect(viewModel.failureMessage?.contains(expectedMessage) == true)
-        #expect(ripNotifier.failedOutputURLs == [testEnvironment.outputURL])
         #expect(ripNotifier.failureMessages == [expectedMessage])
         #expect(logText.contains("SwiftRip: Output validation failed"))
         #expect(logText.contains(expectedMessage))
@@ -121,7 +141,7 @@ struct RipViewModelFailureTests {
         viewModel.cancelRip()
         await ripTask.value
 
-        #expect(viewModel.primaryAction == .rip)
+        #expect(viewModel.commandAvailability.canRip)
         #expect(viewModel.movieURL == nil)
         #expect(!viewModel.commandAvailability.canRevealOutput)
         #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "another app's file")
@@ -157,7 +177,7 @@ struct RipViewModelFailureTests {
         } else {
             #expect(testEnvironment.outputPaths.isEmpty)
         }
-        #expect(viewModel.primaryAction == .rip)
+        #expect(viewModel.commandAvailability.canRip)
         #expect(!viewModel.commandAvailability.canRevealOutput)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains("Outcome: Failed"))
@@ -183,7 +203,7 @@ struct RipViewModelFailureTests {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
-        let appSettings = RipTestSupport.makeTestAppSettings()
+        let appSettings = testEnvironment.appSettings
         appSettings.shouldAutoEjectAfterSuccessfulRip = true
         let dvdDeviceEjector = RipTestSupport.RecordingDVDDeviceEjector()
         let ripNotifier = RipTestSupport.RecordingRipNotifier()
@@ -192,7 +212,6 @@ struct RipViewModelFailureTests {
             environment: testEnvironment,
             runner: runner,
             fileManager: problem == .unreadableMovie ? RipTestSupport.UnreadableOnceFileManager() : .default,
-            appSettings: appSettings,
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector
         )
@@ -211,9 +230,7 @@ struct RipViewModelFailureTests {
         case .lockedOutputFolder:
             // In these tests the log's folder is in here too, and it can still be
             // missing when HandBrake exits.
-            await RipTestSupport.waitUntil {
-                viewModel.logFileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-            }
+            await RipTestSupport.waitUntil { viewModel.logFileURL != nil }
             try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: rootPath)
         case .missingWorkingFolder:
             try FileManager.default.moveItem(at: workingFolderURL, to: movedFolderURL)
@@ -229,12 +246,17 @@ struct RipViewModelFailureTests {
         #expect(!FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
         #expect(viewModel.movieURL?.path == workingMovieURL.path)
         #expect(viewModel.commandAvailability.canRevealOutput)
-        #expect(viewModel.primaryAction == .rip)
+        #expect(viewModel.commandAvailability.canRip)
         #expect(dvdDeviceEjector.ejectedURLs.isEmpty)
-        #expect(ripNotifier.failedOutputURLs.map(\.path) == [workingMovieURL.path])
 
         let message = AppStrings.movieNotMoved(path: workingMovieURL.path, errorDescription: "")
-        #expect(viewModel.statusMessage.contains(message))
+        #expect(viewModel.failureMessage?.contains(message) == true)
+        #expect(ripNotifier.failureMessages.count == 1)
+        #expect(ripNotifier.failureMessages.first?.contains(
+            exitCode == 0
+                ? message
+                : AppStrings.ripNotCompleted
+        ) == true)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains(message))
         #expect(logText.contains("Outcome: Failed"))
@@ -258,7 +280,36 @@ struct RipViewModelFailureTests {
 
         #expect(viewModel.logFileURL != firstLogURL)
         #expect(try String(contentsOf: firstLogURL, encoding: .utf8) == firstLogText)
-        #expect(testEnvironment.outputPaths == ["Movie 2.m4v", "Movie.m4v"])
+        #expect(testEnvironment.outputPaths == ["Movie (incomplete) 2.m4v", "Movie (incomplete).m4v"])
+    }
+
+    /// macOS can wait for the user before it says a notification can't be shown.
+    @Test func aLateNotificationErrorGoesToItsOwnRipsLog() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let ripNotifier = RipTestSupport.RecordingRipNotifier()
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 4, writesOutput: true),
+            ripNotifier: ripNotifier
+        )
+        await viewModel.startRip { _ in }
+        let firstLogURL = try #require(viewModel.logFileURL)
+        await viewModel.startRip { _ in }
+        let secondLogURL = try #require(viewModel.logFileURL)
+
+        await ripNotifier.failureErrorLoggers[0]("Notifications are off.")
+
+        #expect(try String(contentsOf: firstLogURL, encoding: .utf8).contains("Notifications are off."))
+        #expect(try !String(contentsOf: secondLogURL, encoding: .utf8).contains("Notifications are off."))
+
+        // By then, another file can have the log's name.
+        try FileManager.default.removeItem(at: firstLogURL)
+        try "another file".write(to: firstLogURL, atomically: true, encoding: .utf8)
+        await ripNotifier.failureErrorLoggers[0]("Notifications are still off.")
+
+        #expect(try String(contentsOf: firstLogURL, encoding: .utf8) == "another file")
     }
 
     @Test func failedRipKeepsOutputFileForInspection() async throws {
@@ -276,20 +327,53 @@ struct RipViewModelFailureTests {
             ripNotifier: ripNotifier
         )
         await viewModel.startRip { _ in }
-        await RipTestSupport.waitUntil { viewModel.statusMessage.contains("HandBrakeCLI failed with exit code 4") }
 
         let logURL = try #require(viewModel.logFileURL)
         let logText = try String(contentsOf: logURL, encoding: .utf8)
 
-        #expect(FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
-        #expect(ripNotifier.failedOutputURLs == [testEnvironment.outputURL])
-        #expect(ripNotifier.failureExitCodes == [4])
+        #expect(testEnvironment.outputPaths == ["Movie (incomplete).m4v"])
+        #expect(viewModel.failureMessage?.contains("The incomplete movie was saved as Movie (incomplete).m4v.") == true)
+        #expect(ripNotifier.failureMessages == [AppStrings.ripNotCompleted])
         #expect(ripNotifier.failureNotificationEnabledValues == [true])
-        #expect(viewModel.statusMessage.contains("HandBrakeCLI failed with exit code 4"))
+        #expect(viewModel.failureMessage?.contains(AppStrings.ripNotCompleted) == true)
         #expect(logText.contains("Outcome: Failed"))
         #expect(logText.contains("SwiftRip: Rip failed; output preserved for inspection"))
         #expect(logText.contains("Output preserved for inspection"))
         #expect(!viewModel.isEncoding)
+    }
+
+    /// The next try gets the movie's own name, as if the first had never been.
+    @Test func aRetryAfterAFailureGetsTheFinishedName() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let failing = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 5, writesOutput: true)
+        )
+        await failing.startRip { _ in }
+        let retry = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: true)
+        )
+        #expect(await retry.startRip { _ in } == .ended)
+
+        #expect(retry.movieURL == testEnvironment.outputURL)
+        #expect(testEnvironment.outputPaths == ["Movie (incomplete).m4v", "Movie.m4v"])
+    }
+
+    @Test func anEmptyMovieIsNotAFinishedOne() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let runner = RipTestSupport.ScriptedHandBrakeRunner(movie: "")
+        runner.exit(code: 0)
+        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
+        await viewModel.startRip { _ in }
+
+        let incompleteURL = OutputURLResolver.incompleteURL(for: testEnvironment.outputURL)
+        #expect(viewModel.failureMessage?.contains(AppStrings.outputFileEmpty(incompleteURL.path)) == true)
+        #expect(testEnvironment.outputPaths == ["Movie (incomplete).m4v"])
     }
 
     @Test func failedRipLeavesOutputAndLogRevealableForRecovery() async throws {
@@ -303,21 +387,22 @@ struct RipViewModelFailureTests {
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
         await viewModel.startRip { _ in }
 
-        #expect(FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
-        #expect(viewModel.movieURL == testEnvironment.outputURL)
+        let incompleteURL = OutputURLResolver.incompleteURL(for: testEnvironment.outputURL)
+        #expect(FileManager.default.fileExists(atPath: incompleteURL.path))
+        #expect(viewModel.movieURL == incompleteURL)
         #expect(viewModel.logFileURL != nil)
         #expect(viewModel.commandAvailability.canRevealOutput)
         #expect(viewModel.commandAvailability.canRevealLog)
-        #expect(viewModel.statusMessage.contains("HandBrakeCLI failed with exit code 4"))
-        #expect(viewModel.statusMessage.contains("Log saved to"))
-        #expect(viewModel.primaryAction == .rip)
+        #expect(viewModel.failureMessage?.contains(AppStrings.ripNotCompleted) == true)
+        #expect(viewModel.failureMessage?.contains("Log saved to") == true)
+        #expect(viewModel.commandAvailability.canRip)
     }
 
     @Test func failedRipDoesNotAutoEjectDVD() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
-        let appSettings = RipTestSupport.makeTestAppSettings()
+        let appSettings = testEnvironment.appSettings
         appSettings.shouldAutoEjectAfterSuccessfulRip = true
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 4,
@@ -327,21 +412,20 @@ struct RipViewModelFailureTests {
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
             runner: runner,
-            appSettings: appSettings,
             dvdDeviceEjector: dvdDeviceEjector
         )
 
         await viewModel.startRip { _ in }
 
         #expect(dvdDeviceEjector.ejectedURLs.isEmpty)
-        #expect(viewModel.primaryAction == .rip)
+        #expect(viewModel.commandAvailability.canRip)
     }
 
     @Test func failedRipUsesDisabledNotificationPreference() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
-        let appSettings = RipTestSupport.makeTestAppSettings()
+        let appSettings = testEnvironment.appSettings
         appSettings.isCompletionNotificationEnabled = false
         let runner = RipTestSupport.StubHandBrakeRunner(
             exitCode: 4,
@@ -351,14 +435,12 @@ struct RipViewModelFailureTests {
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
             runner: runner,
-            appSettings: appSettings,
             ripNotifier: ripNotifier
         )
 
         await viewModel.startRip { _ in }
 
-        #expect(ripNotifier.failedOutputURLs == [testEnvironment.outputURL])
-        #expect(ripNotifier.failureExitCodes == [4])
+        #expect(ripNotifier.failureMessages == [AppStrings.ripNotCompleted])
         #expect(ripNotifier.failureNotificationEnabledValues == [false])
     }
 }

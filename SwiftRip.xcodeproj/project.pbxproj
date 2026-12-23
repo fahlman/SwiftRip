@@ -53,6 +53,13 @@
 			);
 			target = 9412AF032FB9503F004E17B6 /* SwiftRip */;
 		};
+		941A80512FC15B6200DA6426 /* Exceptions for "SwiftRipUITests" folder in "SwiftRipTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				TestedApp.swift,
+			);
+			target = 9412AF102FB95040004E17B6 /* SwiftRipTests */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -71,6 +78,9 @@
 		};
 		9412AF1E2FB95040004E17B6 /* SwiftRipUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				941A80512FC15B6200DA6426 /* Exceptions for "SwiftRipUITests" folder in "SwiftRipTests" target */,
+			);
 			path = SwiftRipUITests;
 			sourceTree = "<group>";
 		};
@@ -263,6 +273,8 @@
 				nl,
 				"zh-Hans",
 				ko,
+				ru,
+				"zh-Hant",
 				Base,
 			);
 			mainGroup = 9412AEFB2FB9503F004E17B6;
@@ -508,7 +520,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.8;
-				PRODUCT_BUNDLE_IDENTIFIER = fahlsing.com.SwiftRip;
+				PRODUCT_BUNDLE_IDENTIFIER = fahlsing.com.SwiftRip.debug;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;

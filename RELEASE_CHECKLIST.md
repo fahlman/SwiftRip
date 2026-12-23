@@ -39,6 +39,7 @@ Scripts/swiftrip-script fast-check
 Run this against a signed release build whenever changes touch ripping, bundled tools, sandbox access, signing, Sparkle, or app lifecycle behavior.
 
 - Launch SwiftRip from a clean install with no saved output folder bookmark.
+- Confirm "Use SwiftRip Responsibly" appears first, and that **I Understand** goes on to the output folder.
 - Choose an output folder when prompted and confirm Settings shows the same folder.
 - Relaunch SwiftRip and confirm the output folder bookmark is reused without a new prompt.
 - With a disc selected, change the output folder in Settings and confirm the next rip saves there.
@@ -53,6 +54,7 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 - Force a rip failure. Confirm an alert says why, and that the failed output and log are preserved for inspection.
 - Confirm Reveal Output and Reveal Log work after success and failure.
 - Confirm auto-eject runs after a successful rip when enabled, and does not run after failure.
+- Eject a disc that another app has a file open on, and confirm SwiftRip says why it couldn't.
 - Confirm the app does not require Homebrew, MacPorts, `/usr/local`, or `/opt/local` runtime libraries.
 
 ## 5. Version the Release
