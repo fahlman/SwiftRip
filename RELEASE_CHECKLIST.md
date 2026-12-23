@@ -44,6 +44,7 @@ SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xc
 Run this against a signed release build whenever changes touch ripping, bundled tools, sandbox access, signing, Sparkle, or app lifecycle behavior.
 
 - Launch SwiftRip from a clean install with no saved output folder bookmark.
+- Confirm "Use SwiftRip Responsibly" appears first, and that **I Understand** goes on to the output folder.
 - Choose an output folder when prompted and confirm Settings shows the same folder.
 - Relaunch SwiftRip and confirm the output folder bookmark is reused without a new prompt.
 - Select a mounted DVD and confirm macOS asks for removable volume access when expected.
@@ -54,6 +55,8 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 - Force a rip failure and confirm the failed output and log are preserved for inspection.
 - Confirm Reveal Output and Reveal Log work after success and failure.
 - Confirm auto-eject runs after a successful rip when enabled, and does not run after failure.
+- Eject a disc that another app has a file open on, and confirm SwiftRip says why it couldn't.
+- Rip a DVD folder on an external drive with auto-eject on, and confirm Eject stays dimmed and the drive stays connected.
 - Confirm the app does not require Homebrew, MacPorts, `/usr/local`, or `/opt/local` runtime libraries.
 
 ## 5. Version the Release

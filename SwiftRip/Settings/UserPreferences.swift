@@ -46,8 +46,12 @@ struct UserPreferencesStore {
         userDefaults.set(preferences.usageNoticeAcknowledgedVersion, forKey: Self.usageNoticeAcknowledgedVersionKey)
     }
 
-    private func load<Value>(_ key: String, into value: inout Value) {
-        value = userDefaults.object(forKey: key) as? Value ?? value
+    private func load(_ key: String, into value: inout Bool) {
+        value = userDefaults.object(forKey: key) as? Bool ?? value
+    }
+
+    private func load(_ key: String, into value: inout Int) {
+        value = userDefaults.object(forKey: key) as? Int ?? value
     }
 
     private func load<Value: RawRepresentable>(_ key: String, into value: inout Value) where Value.RawValue == String {
