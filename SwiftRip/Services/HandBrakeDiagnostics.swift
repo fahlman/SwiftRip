@@ -14,6 +14,7 @@ import Foundation
 nonisolated struct HandBrakeDiagnostics {
     private(set) var hasMissingParts = false
     private var isEncoding = false
+    private var lastErrorBeforeEncoding: String?
     private var foundNoTitle = false
     private var ranOutOfSpace = false
 
@@ -26,12 +27,29 @@ nonisolated struct HandBrakeDiagnostics {
         // about the movie.
         if line.text.prefixMatch(of: #/\[\d\d:\d\d:\d\d\] Starting work at: /#) != nil {
             isEncoding = true
-        } else if isEncoding, line.text.hasPrefix("ERROR: dvdnav: Read Error") {
-            hasMissingParts = true
+        } else if line.text.hasPrefix("ERROR: ") {
+            readError(line.text)
         } else if line.text.hasPrefix("No title found.") || line.text.hasPrefix("No main feature title found.") {
             foundNoTitle = true
-        } else if line.text.prefixMatch(of: Self.fullDriveMessage) != nil {
+        }
+    }
+
+    private mutating func readError(_ text: String) {
+        if text.prefixMatch(of: Self.fullDriveMessage) != nil {
             ranOutOfSpace = true
+        }
+        guard isEncoding else {
+            lastErrorBeforeEncoding = text
+            return
+        }
+
+        // HandBrake holds back an error that repeats, and prints it once more right before
+        // the next one, even if that comes while encoding. If the next one is the same
+        // error again, it's printed too, so skipping one copy misses nothing.
+        let wasHeldBack = text == lastErrorBeforeEncoding
+        lastErrorBeforeEncoding = nil
+        if !wasHeldBack, text.hasPrefix("ERROR: dvdnav: Read Error") {
+            hasMissingParts = true
         }
     }
 
