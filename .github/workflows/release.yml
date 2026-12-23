@@ -66,17 +66,13 @@ jobs:
           /usr/bin/security find-identity -v -p codesigning "$keychain_path"
 
       - name: Validate repository
-        run: Scripts/ci-validate-repo.zsh
+        run: Scripts/swiftrip-script validate-repo
 
       - name: Build, notarize, and publish release
-        env:
-          SWIFTRIP_RELEASE_WORK_DIR: ${{ runner.temp }}/swiftrip-release
-          SWIFTRIP_APPCAST_WORK_DIR: ${{ runner.temp }}/swiftrip-appcasts
-          SWIFTRIP_PAGES_WORKTREE: ${{ runner.temp }}/swiftrip-gh-pages
         run: |
           set -euo pipefail
           release_version="${GITHUB_REF_NAME#v}"
-          Scripts/release-sparkle.zsh \
+          Scripts/swiftrip-script release-sparkle \
             --version "$release_version" \
             --release-tag "$GITHUB_REF_NAME" \
             --title "SwiftRip $release_version" \
