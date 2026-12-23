@@ -119,6 +119,16 @@ extension RipTestSupport {
         )
     }
 
+    /// A folder with a movie to read, in a folder of its own that stands in for a drive.
+    static func makeDVDDirectory(named name: String) throws -> URL {
+        let dvdURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
+        let videoTSURL = dvdURL.appendingPathComponent(DVDVolume.videoTSDirectoryName, isDirectory: true)
+        try FileManager.default.createDirectory(at: videoTSURL, withIntermediateDirectories: true)
+        return dvdURL
+    }
+
     /// Can't read a file's attributes the first time it's asked.
     final class UnreadableOnceFileManager: FileManager, @unchecked Sendable {
         private var hasFailed = false
@@ -129,39 +139,6 @@ extension RipTestSupport {
                 throw CocoaError(.fileReadUnknown)
             }
             return try super.attributesOfItem(atPath: path)
-        }
-    }
-
-    /// Takes until it's told to finish to say whether anything on one drive exists.
-    nonisolated final class SlowDriveFileManager: FileManager, @unchecked Sendable {
-        private let slowDrive: URL
-        private let isWaiting = Mutex(false)
-        private let gate = DispatchSemaphore(value: 0)
-
-        var isWaitingForDrive: Bool { isWaiting.withLock { $0 } }
-
-        init(slowDrive: URL) {
-            self.slowDrive = slowDrive
-        }
-
-        func finishWaitingForDrive() {
-            gate.signal()
-        }
-
-        /// It has answered before, but the next answer takes as long again.
-        func fallAsleep() {
-            gate.wait()
-            isWaiting.withLock { $0 = false }
-        }
-
-        override func fileExists(atPath path: String, isDirectory: UnsafeMutablePointer<ObjCBool>?) -> Bool {
-            if path == slowDrive.path || path.hasPrefix(slowDrive.path + "/") {
-                isWaiting.withLock { $0 = true }
-                gate.wait()
-                // Once the drive has answered, it's awake.
-                gate.signal()
-            }
-            return super.fileExists(atPath: path, isDirectory: isDirectory)
         }
     }
 
