@@ -28,7 +28,9 @@ extension XCUIApplication {
             "SWIFTRIP_SUPPRESS_USAGE_NOTICE": "1",
             "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "1"
         ].merging(environment) { _, newValue in newValue }
-        app.launchArguments = arguments
+        // From its second launch on, Sparkle would ask in a window of its own whether it may
+        // look for updates.
+        app.launchArguments = ["-SUEnableAutomaticChecks", "NO"] + arguments
         app.launch()
         return app
     }
