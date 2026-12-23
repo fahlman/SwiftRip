@@ -25,11 +25,37 @@ struct RipLifecycleStateTests {
         state.beginPreflight()
         #expect(state.commandAvailability.canStop)
 
-        state.beginEncoding(statusMessage: "Ripping")
+        state.beginEncoding()
         #expect(state.commandAvailability.canStop)
 
-        state.markCompleted(statusMessage: "Done")
+        state.markCompleted()
         #expect(state.commandAvailability.canEject)
+    }
+
+    /// VoiceOver reads the name and the progress from their own places.
+    @Test func spokenStatusSaysOnlyWhatTheDiscIsDoing() {
+        var state = RipLifecycleState()
+        #expect(state.spokenStatus == "No DVD selected")
+
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        #expect(state.spokenStatus == "Ready to rip")
+        state.beginPreflight()
+        #expect(state.spokenStatus == "Starting")
+        state.beginEncoding()
+        state.updateProgress(RipProgress(value: 0.5, remainingTime: 60))
+        #expect(state.spokenStatus == "Ripping")
+
+        var stopped = state
+        stopped.markCanceled()
+        #expect(stopped.spokenStatus == "Rip stopped.")
+        var failed = state
+        failed.markFailed(message: "Failed")
+        #expect(failed.spokenStatus == "Rip Failed")
+
+        state.markCompleted()
+        #expect(state.spokenStatus == "Rip Complete")
+        state.beginEjecting()
+        #expect(state.spokenStatus == "Ejecting")
     }
 
     @Test func onlyAFailedRipHasAFailureMessage() {
@@ -40,17 +66,34 @@ struct RipLifecycleStateTests {
         state.selectDVD(dvd)
         state.beginPreflight()
         #expect(state.failureMessage == nil)
-        state.markFailed(statusMessage: "The output folder does not exist.")
+        state.markFailed(message: "The output folder does not exist.")
         #expect(state.failureMessage == "The output folder does not exist.")
 
         // Trying again clears it, and stopping or finishing isn't a failure.
         state.beginPreflight()
         #expect(state.failureMessage == nil)
-        state.markCanceled(statusMessage: "Stopped")
+        state.markCanceled()
         #expect(state.failureMessage == nil)
         state.beginPreflight()
-        state.markCompleted(statusMessage: "Done")
+        state.markCompleted()
         #expect(state.failureMessage == nil)
+    }
+
+    @Test func onlyADiscThatStayedInHasAnEjectFailureMessage() {
+        var state = RipLifecycleState()
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        state.beginPreflight()
+        state.markCompleted()
+        #expect(state.ejectFailureMessage == nil)
+
+        state.beginEjecting()
+        state.markEjectFailed(message: "The disc is in use.")
+        #expect(state.ejectFailureMessage == "The disc is in use.")
+        #expect(state.failureMessage == nil)
+        #expect(state.commandAvailability.canEject)
+
+        state.beginEjecting()
+        #expect(state.ejectFailureMessage == nil)
     }
 
     @Test func commandAvailabilityFollowsPhaseAndURLs() {
@@ -91,12 +134,12 @@ struct RipLifecycleStateTests {
         state.movieURL = URL(fileURLWithPath: "/tmp/Movie.m4v")
         #expect(state.commandAvailability.canRevealOutput)
 
-        state.beginEncoding(statusMessage: "Ripping")
+        state.beginEncoding()
         #expect(state.commandAvailability.canRip == false)
         #expect(state.commandAvailability.canStop == true)
         #expect(state.commandAvailability.canEject == false)
 
-        state.markCompleted(statusMessage: "Done")
+        state.markCompleted()
         #expect(state.commandAvailability.canRip == false)
         #expect(state.commandAvailability.canStop == false)
         #expect(state.commandAvailability.canEject == true)

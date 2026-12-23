@@ -167,10 +167,45 @@ struct RipViewModelSuccessTests {
             dvdDeviceEjector: RipTestSupport.ThrowingDVDDeviceEjector(errorDescription: "Could not eject disc")
         )
 
-        await viewModel.startRip { _ in }
+        #expect(await viewModel.startRip { _ in } == .notEjected(message: "Could not eject disc"))
 
         #expect(FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
         #expect(viewModel.commandAvailability.canEject)
-        #expect(viewModel.statusMessage == "Could not eject disc")
+        #expect(viewModel.ejectFailureMessage == "Could not eject disc")
+    }
+
+    /// The window keeps working while a drive ejects, but nothing may use the disc.
+    @Test func nothingElseUsesADiscThatIsBeingEjected() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let ejector = RipTestSupport.SlowDVDDeviceEjector()
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: true),
+            dvdDeviceEjector: ejector
+        )
+        await viewModel.startRip { _ in }
+        let ejectTask = Task { await viewModel.ejectCompletedDVD() }
+        await RipTestSupport.waitUntil { ejector.ejectCount == 1 }
+
+        #expect(!viewModel.commandAvailability.canChooseDVD)
+        #expect(!viewModel.commandAvailability.canRip)
+        #expect(!viewModel.commandAvailability.canEject)
+        #expect(!viewModel.chooseDVD(at: testEnvironment.dvd.url))
+        #expect(await viewModel.startRip { _ in } == .ignored)
+        await viewModel.ejectCompletedDVD()
+        #expect(ejector.ejectCount == 1)
+        #expect(viewModel.selectedDVD == testEnvironment.dvd)
+
+        // It fails, so the disc is still in and can be ejected again.
+        ejector.finishEjecting()
+        await ejectTask.value
+        #expect(viewModel.commandAvailability.canEject)
+        #expect(viewModel.ejectFailureMessage != nil)
+        await viewModel.ejectCompletedDVD()
+        #expect(ejector.ejectCount == 2)
+        #expect(!viewModel.hasSelectedDVD)
+        #expect(viewModel.commandAvailability.canChooseDVD)
     }
 }

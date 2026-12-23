@@ -12,7 +12,7 @@ struct DVDStatusView: View {
     let progress: RipProgress
     let remainingTimeText: String?
     let displayName: String
-    let accessibilityValue: String
+    let spokenStatus: String
 
     var body: some View {
         VStack {
@@ -30,7 +30,7 @@ struct DVDStatusView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(AppStrings.dvdStatusAccessibilityLabel)
-                .accessibilityValue(accessibilityValue)
+                .accessibilityValue(spokenStatus)
                 .accessibilityIdentifier("dvdStatus")
             }
             .layoutPriority(1)
@@ -170,37 +170,5 @@ struct RipToolbar: ToolbarContent {
         .help(title)
         .accessibilityLabel(title)
         .accessibilityIdentifier(accessibilityIdentifier)
-    }
-}
-
-enum FirstRunOutputPermissionPrompter {
-    static func isForced(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT",
-            environment: environment,
-            arguments: arguments
-        )
-    }
-
-    static func isSuppressed(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        if isForced(environment: environment, arguments: arguments) {
-            return false
-        }
-
-        if AppLaunchConfiguration.isRunningUnderXCTest(environment: environment, arguments: arguments) {
-            return true
-        }
-
-        return AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT",
-            environment: environment,
-            arguments: arguments
-        )
     }
 }
