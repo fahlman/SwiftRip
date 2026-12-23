@@ -1,0 +1,14 @@
+#!/bin/zsh
+# Launcher for SwiftRip's Swift scripts package (Scripts/Package.swift).
+# This stays shell because it bootstraps Swift: it builds and runs the package
+# with the selected Xcode toolchain (xcrun follows DEVELOPER_DIR and
+# xcode-select) before any Swift code can run.
+set -euo pipefail
+
+scripts_dir="${0:A:h}"
+export SWIFTRIP_ROOT="${scripts_dir:h}"
+# Build output goes to standard error so commands' own output stays clean,
+# while compiler errors stay visible.
+/usr/bin/xcrun swift build --package-path "$scripts_dir" --product swiftrip-script >&2
+bin_dir="$(/usr/bin/xcrun swift build --package-path "$scripts_dir" --show-bin-path)"
+exec "$bin_dir/swiftrip-script" "$@"

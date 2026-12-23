@@ -21,7 +21,7 @@ Use this checklist for every public SwiftRip release, including hotfixes. Stop t
 - Run repository validation:
 
 ```sh
-Scripts/ci-validate-repo.zsh
+Scripts/swiftrip-script validate-repo
 ```
 
 ## 3. Run Local Tests
@@ -70,7 +70,7 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 Before publishing, and before any tag that triggers publishing:
 
 - If Sparkle changed, confirm `Package.resolved` points to the exact official Sparkle release tag commit and that `SwiftRip/Resources/Licenses/Sparkle_LICENSE` matches that commit's `LICENSE`.
-- The publisher (`Scripts/release-sparkle.zsh`) expands the final ZIP after notarization and stops before uploading unless `SwiftRip.app/Contents/Resources` holds `LICENSE` (SwiftRip's MIT notice), `Sparkle_LICENSE`, `HandBrake_COPYING`, and `libdvdcss_COPYING`, each byte-for-byte identical to the copy at the release commit. Publication stays blocked whenever that check cannot run or fails; never publish a ZIP by another route around it.
+- The publisher (`Scripts/swiftrip-script release-sparkle`) expands the final ZIP after notarization and stops before uploading unless `SwiftRip.app/Contents/Resources` holds `LICENSE` (SwiftRip's MIT notice), `Sparkle_LICENSE`, `HandBrake_COPYING`, and `libdvdcss_COPYING`, each byte-for-byte identical to the copy at the release commit. Publication stays blocked whenever that check cannot run or fails; never publish a ZIP by another route around it.
 
 Prerequisites:
 
@@ -79,10 +79,10 @@ Prerequisites:
 - Sparkle `generate_appcast` available from Xcode's resolved package artifacts.
 - The Apple silicon SwiftRip-Tools package available from the pinned manifest.
 
-GitHub Actions release publishing is documented in [`Docs/GitHubActionsRelease.md`](Docs/GitHubActionsRelease.md). Official releases should use the dedicated GitHub Actions tag workflow. If publishing locally as a fallback, package, notarize, staple, upload the Apple silicon ZIP, generate the Sparkle appcast, and publish it to GitHub Pages:
+GitHub Actions release publishing is documented in [`Docs/GitHubActionsRelease.md`](Docs/GitHubActionsRelease.md). Official releases should use the dedicated GitHub Actions tag workflow. Publishing locally is only a fallback for a release Ryan has approved. No workflow switch stops it, and it publishes even with `--skip-notarization`; for a packaging check that publishes nothing, use `Scripts/swiftrip-script release-zip --skip-notarization`. The fallback command does it all: package, notarize, staple, upload the Apple silicon ZIP, generate the Sparkle appcast, and publish it to GitHub Pages:
 
 ```sh
-Scripts/release-sparkle.zsh --notary-profile "SwiftRip Notary"
+Scripts/swiftrip-script release-sparkle --notary-profile "SwiftRip Notary"
 ```
 
 The expected public artifacts are:
