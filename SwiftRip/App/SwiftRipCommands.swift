@@ -32,7 +32,7 @@ struct SwiftRipCommands: Commands {
                 ripCommandActions?.chooseDVD()
             }
             .keyboardShortcut("o", modifiers: .command)
-            .disabled(ripCommandActions?.canChooseDVD != true)
+            .disabled(ripCommandActions?.availability.canChooseDVD != true)
         }
 
         CommandMenu(AppStrings.ripMenuTitle) {
@@ -40,31 +40,31 @@ struct SwiftRipCommands: Commands {
                 ripCommandActions?.rip()
             }
             .keyboardShortcut("r", modifiers: .command)
-            .disabled(ripCommandActions?.canRip != true)
+            .disabled(ripCommandActions?.availability.canRip != true)
 
             Button(AppStrings.stopTitle) {
                 ripCommandActions?.stop()
             }
             .keyboardShortcut(".", modifiers: .command)
-            .disabled(ripCommandActions?.canStop != true)
+            .disabled(ripCommandActions?.availability.canStop != true)
 
             Button(AppStrings.ejectTitle) {
                 ripCommandActions?.eject()
             }
             .keyboardShortcut("e", modifiers: .command)
-            .disabled(ripCommandActions?.canEject != true)
+            .disabled(ripCommandActions?.availability.canEject != true)
 
             Divider()
 
             Button(AppStrings.revealOutputTitle) {
                 ripCommandActions?.revealOutput()
             }
-            .disabled(ripCommandActions?.canRevealOutput != true)
+            .disabled(ripCommandActions?.availability.canRevealOutput != true)
 
             Button(AppStrings.revealLogTitle) {
                 ripCommandActions?.revealLog()
             }
-            .disabled(ripCommandActions?.canRevealLog != true)
+            .disabled(ripCommandActions?.availability.canRevealLog != true)
         }
     }
 
