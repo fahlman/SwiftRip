@@ -158,12 +158,10 @@ final class RipViewModel {
         state.beginEjecting()
         do {
             try await environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
-        } catch CocoaError.fileManagerUnmountBusy {
-            // macOS's own text for this says only that the disk couldn't be ejected.
-            state.markEjectFailed(message: AppStrings.ejectFailedDVDInUse)
-            return
         } catch {
-            state.markEjectFailed(message: error.localizedDescription)
+            // For a disc in use, macOS's own text says only that it couldn't be ejected.
+            let isInUse = (error as? CocoaError)?.code == .fileManagerUnmountBusy
+            state.markEjectFailed(message: isInUse ? AppStrings.ejectFailedDVDInUse : error.localizedDescription)
             return
         }
 
