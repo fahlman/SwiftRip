@@ -25,4 +25,17 @@ struct DVDVolume: Identifiable, Hashable, Sendable {
         self.id = id ?? url.path
         self.name = name ?? url.lastPathComponent
     }
+
+    /// Whether there's a movie to read. A sleeping drive can take seconds to answer.
+    nonisolated func isAvailable(using fileManager: FileManager) -> Bool {
+        let videoTSURL = url.appendingPathComponent(Self.videoTSDirectoryName, isDirectory: true)
+        var isDirectory: ObjCBool = false
+
+        return fileManager.fileExists(atPath: videoTSURL.path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
+
+    /// A DVD can be a whole disc, or a folder on a drive.
+    nonisolated func isOnVolume(at volumeURL: URL) -> Bool {
+        url.pathComponents.starts(with: volumeURL.pathComponents)
+    }
 }

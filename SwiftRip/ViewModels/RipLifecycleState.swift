@@ -14,69 +14,34 @@ struct RipCommandAvailability: Equatable, Sendable {
     let canRevealLog: Bool
 }
 
-struct RipProgress: Equatable, Sendable {
-    static let zero = RipProgress(value: 0)
-
-    let value: Double
-    let remainingTime: TimeInterval?
-
-    init(value: Double, remainingTime: TimeInterval? = nil) {
-        self.value = min(max(value, 0), 1)
-
-        if let remainingTime, remainingTime.isFinite, remainingTime >= 0 {
-            self.remainingTime = remainingTime
-        } else {
-            self.remainingTime = nil
-        }
-    }
-}
-
-enum RipLifecycleCommand: Sendable {
-    case selectDVD(dvd: DVDVolume, outputURL: URL, statusMessage: String)
-    case setOutputURL(URL)
-    case clearDVDSelection(statusMessage: String)
-    case setStatusMessage(String)
-    case beginPreflight(outputURL: URL)
-    case prepareRipSession(RipSession, statusMessage: String)
-    case beginEncoding(statusMessage: String)
-    case updateProgress(value: Double, remainingTime: TimeInterval?)
-    case markCompleted(statusMessage: String)
-    case markFailed(statusMessage: String)
-    case markCanceled(statusMessage: String)
-    case resetAfterEject
-}
-
+/// What the main window shows. Each fact is here once, whatever the phase.
 struct RipLifecycleState: Sendable {
     enum Phase: Sendable {
-        case idle(statusMessage: String)
-        case ready(dvd: DVDVolume, outputURL: URL, statusMessage: String)
-        case preflighting(dvd: DVDVolume, outputURL: URL, statusMessage: String)
-        case ripping(dvd: DVDVolume, outputURL: URL, progress: RipProgress, statusMessage: String)
-        case completed(dvd: DVDVolume, outputURL: URL, logFileURL: URL?, statusMessage: String)
-        case failed(dvd: DVDVolume, outputURL: URL, logFileURL: URL?, statusMessage: String)
-        case canceled(dvd: DVDVolume, outputURL: URL, logFileURL: URL?, statusMessage: String)
+        case idle
+        case ready
+        case preflighting
+        case ripping(RipProgress)
+        /// The user chose to stop, but HandBrake hasn't ended yet.
+        case stopping(RipProgress)
+        /// With why its disc is still in the drive, if ejecting it failed.
+        case completed(ejectFailureMessage: String?)
+        case ejecting
+        case failed(message: String)
+        case canceled
     }
 
-    private(set) var logFileURL: URL?
-    /// The file the current or last rip made, if there is one. `outputURL` is only
-    /// the name a rip asks for, where another app's file can be.
-    private(set) var movieURL: URL?
-    private(set) var activeRip: RipSession?
-    private(set) var phase: Phase = .idle(statusMessage: AppStrings.initialStatusMessage)
-
-    var selectedDVD: DVDVolume? {
-        switch phase {
-        case .idle:
-            return nil
-        case let .ready(dvd, _, _),
-             let .preflighting(dvd, _, _),
-             let .ripping(dvd, _, _, _),
-             let .completed(dvd, _, _, _),
-             let .failed(dvd, _, _, _),
-             let .canceled(dvd, _, _, _):
-            return dvd
-        }
-    }
+    private(set) var phase = Phase.idle
+    /// Nil while idle, and once the last rip's disc is gone.
+    private(set) var selectedDVD: DVDVolume?
+    /// The disc went away while it was in use. It's let go when that ends.
+    private var isDVDGone = false
+    /// The current or last rip's own file: where HandBrake is writing it, then where it
+    /// ended up. Nil until HandBrake has scanned the disc, and if the rip left no file.
+    var movieURL: URL?
+    /// Whether the last rip's movie isn't whole, because the disc couldn't be read all
+    /// the way. It's still true once the disc is gone.
+    private(set) var movieHasMissingParts = false
+    var logFileURL: URL?
 
     var hasSelectedDVD: Bool {
         selectedDVD != nil
@@ -86,258 +51,201 @@ struct RipLifecycleState: Sendable {
         selectedDVD?.name
     }
 
-    var outputURL: URL? {
-        switch phase {
-        case .idle:
-            return nil
-        case let .ready(_, outputURL, _),
-             let .preflighting(_, outputURL, _),
-             let .ripping(_, outputURL, _, _),
-             let .completed(_, outputURL, _, _),
-             let .failed(_, outputURL, _, _),
-             let .canceled(_, outputURL, _, _):
-            return outputURL
-        }
-    }
-
-    var statusMessage: String {
-        switch phase {
-        case let .idle(statusMessage),
-             let .ready(_, _, statusMessage),
-             let .preflighting(_, _, statusMessage),
-             let .ripping(_, _, _, statusMessage),
-             let .completed(_, _, _, statusMessage),
-             let .failed(_, _, _, statusMessage),
-             let .canceled(_, _, _, statusMessage):
-            return statusMessage
-        }
-    }
-
     /// Why the last rip couldn't start or failed. A rip the user stopped isn't
     /// a failure.
     var failureMessage: String? {
-        guard case let .failed(_, _, _, statusMessage) = phase else { return nil }
-        return statusMessage
+        guard case .failed(let message) = phase else { return nil }
+        return message
+    }
+
+    /// Why the last try to eject the disc failed. Trying again clears it.
+    var ejectFailureMessage: String? {
+        guard case .completed(let ejectFailureMessage) = phase else { return nil }
+        return ejectFailureMessage
+    }
+
+    /// What VoiceOver says for the disc's picture. The disc's name, the progress and
+    /// the remaining time are read from their own places in the window.
+    var spokenStatus: String {
+        guard hasSelectedDVD else { return AppStrings.dvdStatusNoDVD }
+
+        switch phase {
+        case .idle:
+            return AppStrings.dvdStatusNoDVD
+        case .ready:
+            return AppStrings.dvdStatusReady
+        case .preflighting:
+            return AppStrings.dvdStatusStarting
+        case .ripping:
+            return AppStrings.dvdStatusRipping
+        case .stopping:
+            return AppStrings.ripStopping
+        case .completed:
+            return movieHasMissingParts ? AppStrings.missingPartsTitle : AppStrings.ripCompleteNotificationTitle
+        case .ejecting:
+            return AppStrings.dvdStatusEjecting
+        case .failed:
+            return AppStrings.ripFailedTitle
+        case .canceled:
+            return AppStrings.ripStopped
+        }
+    }
+
+    /// The words under the progress bar.
+    var progressCaption: String? {
+        switch phase {
+        case .ripping(let progress):
+            guard let remainingTime = progress.remainingTime else { return nil }
+            return AppStrings.remainingTime(remainingTime)
+        case .stopping:
+            return AppStrings.ripStopping
+        case .idle, .ready, .preflighting, .completed, .ejecting, .failed, .canceled:
+            return nil
+        }
     }
 
     var isEncoding: Bool {
-        if case .preflighting = phase {
-            return true
-        }
-
-        if case .ripping = phase {
-            return true
-        }
-
-        return false
-    }
-
-    var progress: Double {
         switch phase {
-        case .idle, .ready, .preflighting, .failed, .canceled:
-            return 0
-        case let .ripping(_, _, progress, _):
-            return progress.value
-        case .completed:
-            return 1
+        case .preflighting, .ripping, .stopping:
+            return true
+        case .idle, .ready, .completed, .ejecting, .failed, .canceled:
+            return false
         }
     }
 
-    var estimatedRemainingTime: TimeInterval? {
+    var isStopping: Bool {
+        guard case .stopping = phase else { return false }
+        return true
+    }
+
+    /// Whether the disc is in use, so nothing else can start with it or replace it.
+    var isUsingDVD: Bool {
+        if case .ejecting = phase { return true }
+        return isEncoding
+    }
+
+    var progress: RipProgress {
         switch phase {
-        case let .ripping(_, _, progress, _):
-            return progress.remainingTime
-        case .completed:
-            return 0
         case .idle, .ready, .preflighting, .failed, .canceled:
-            return nil
+            return .zero
+        case .ripping(let progress), .stopping(let progress):
+            return progress
+        case .completed, .ejecting:
+            return RipProgress(value: 1, remainingTime: 0)
         }
     }
 
     var canEjectCompletedDVD: Bool {
-        if case .completed = phase {
-            return true
-        }
-
-        return false
-    }
-
-    var primaryAction: RipPrimaryAction {
-        switch phase {
-        case .idle:
-            return .chooseDVD
-        case .ready, .failed, .canceled:
-            return .rip
-        case .preflighting, .ripping:
-            return .stop
-        case .completed:
-            return .eject
-        }
+        guard hasSelectedDVD, case .completed = phase else { return false }
+        return true
     }
 
     var commandAvailability: RipCommandAvailability {
         RipCommandAvailability(
-            canChooseDVD: !isEncoding,
-            canRip: primaryAction == .rip,
-            canStop: primaryAction == .stop,
-            canEject: primaryAction == .eject,
+            canChooseDVD: !isUsingDVD,
+            canRip: hasSelectedDVD && !isUsingDVD && !canEjectCompletedDVD,
+            canStop: isEncoding && !isStopping,
+            canEject: canEjectCompletedDVD,
             canRevealOutput: movieURL != nil,
             canRevealLog: logFileURL != nil
         )
     }
 
-    mutating func apply(_ command: RipLifecycleCommand) {
-        switch command {
-        case let .selectDVD(dvd, outputURL, statusMessage):
-            selectDVD(dvd, outputURL: outputURL, statusMessage: statusMessage)
-        case .setOutputURL(let outputURL):
-            setOutputURL(outputURL)
-        case .clearDVDSelection(let statusMessage):
-            clearDVDSelection(statusMessage: statusMessage)
-        case .setStatusMessage(let statusMessage):
-            setStatusMessage(statusMessage)
-        case .beginPreflight(let outputURL):
-            beginPreflight(outputURL: outputURL)
-        case let .prepareRipSession(session, statusMessage):
-            prepareRipSession(session, statusMessage: statusMessage)
-        case .beginEncoding(let statusMessage):
-            beginEncoding(statusMessage: statusMessage)
-        case let .updateProgress(value, remainingTime):
-            updateProgress(value, remainingTime: remainingTime)
-        case .markCompleted(let statusMessage):
-            markCompleted(statusMessage: statusMessage)
-        case .markFailed(let statusMessage):
-            markFailed(statusMessage: statusMessage)
-        case .markCanceled(let statusMessage):
-            markCanceled(statusMessage: statusMessage)
-        case .resetAfterEject:
-            resetAfterEject()
-        }
-    }
-
-    mutating func selectDVD(_ dvd: DVDVolume, outputURL: URL, statusMessage: String) {
+    mutating func selectDVD(_ dvd: DVDVolume) {
+        selectedDVD = dvd
         movieURL = nil
-        phase = .ready(dvd: dvd, outputURL: outputURL, statusMessage: statusMessage)
+        movieHasMissingParts = false
+        phase = .ready
     }
 
-    mutating func setOutputURL(_ outputURL: URL) {
-        switch phase {
-        case .idle, .preflighting, .ripping:
+    /// The disc is gone, but the last rip's movie and log can still be shown, and so can
+    /// what went wrong with it.
+    mutating func removeDVD() {
+        guard hasSelectedDVD else { return }
+        guard !isUsingDVD else {
+            isDVDGone = true
             return
-        case let .ready(dvd, _, statusMessage),
-             let .completed(dvd, _, _, statusMessage),
-             let .failed(dvd, _, _, statusMessage),
-             let .canceled(dvd, _, _, statusMessage):
-            phase = .ready(dvd: dvd, outputURL: outputURL, statusMessage: statusMessage)
+        }
+
+        selectedDVD = nil
+        isDVDGone = false
+        if case .ready = phase {
+            phase = .idle
         }
     }
 
-    mutating func clearDVDSelection(statusMessage: String = AppStrings.initialStatusMessage) {
-        activeRip = nil
-        logFileURL = nil
-        movieURL = nil
-        phase = .idle(statusMessage: statusMessage)
-    }
-
-    mutating func setStatusMessage(_ statusMessage: String) {
-        switch phase {
-        case .idle:
-            phase = .idle(statusMessage: statusMessage)
-        case let .ready(dvd, outputURL, _):
-            phase = .ready(dvd: dvd, outputURL: outputURL, statusMessage: statusMessage)
-        case let .preflighting(dvd, outputURL, _):
-            phase = .preflighting(dvd: dvd, outputURL: outputURL, statusMessage: statusMessage)
-        case let .ripping(dvd, outputURL, progress, _):
-            phase = .ripping(dvd: dvd, outputURL: outputURL, progress: progress, statusMessage: statusMessage)
-        case let .completed(dvd, outputURL, logFileURL, _):
-            phase = .completed(dvd: dvd, outputURL: outputURL, logFileURL: logFileURL, statusMessage: statusMessage)
-        case let .failed(dvd, outputURL, logFileURL, _):
-            phase = .failed(dvd: dvd, outputURL: outputURL, logFileURL: logFileURL, statusMessage: statusMessage)
-        case let .canceled(dvd, outputURL, logFileURL, _):
-            phase = .canceled(dvd: dvd, outputURL: outputURL, logFileURL: logFileURL, statusMessage: statusMessage)
-        }
+    mutating func clearDVDSelection() {
+        self = RipLifecycleState()
     }
 
     /// Counts the rip as under way before anything is created or launched for it,
     /// so quitting asks first and the disc can't be changed.
-    mutating func beginPreflight(outputURL: URL) {
-        guard let selectedDVD else { return }
+    mutating func beginPreflight() {
+        guard hasSelectedDVD else { return }
         movieURL = nil
-        phase = .preflighting(dvd: selectedDVD, outputURL: outputURL, statusMessage: statusMessage)
+        movieHasMissingParts = false
+        phase = .preflighting
     }
 
-    mutating func prepareRipSession(_ session: RipSession, statusMessage: String) {
-        activeRip = session
-        logFileURL = session.log.url
-        movieURL = session.movieURL
-        phase = .preflighting(dvd: session.input, outputURL: session.outputURL, statusMessage: statusMessage)
+    /// Nothing started after all, so the window shows again what it did before.
+    mutating func undoPreflight(restoring earlier: RipLifecycleState) {
+        let wentAway = isDVDGone
+        self = earlier
+        if wentAway {
+            removeDVD()
+        }
     }
 
-    mutating func beginEncoding(statusMessage: String) {
-        guard let activeRip else { return }
-        phase = .ripping(
-            dvd: activeRip.input,
-            outputURL: activeRip.outputURL,
-            progress: .zero,
-            statusMessage: statusMessage
-        )
+    mutating func beginEncoding() {
+        guard case .preflighting = phase else { return }
+        phase = .ripping(.zero)
     }
 
-    mutating func updateProgress(_ value: Double, remainingTime: TimeInterval?) {
-        guard case let .ripping(dvd, outputURL, _, statusMessage) = phase else { return }
-        phase = .ripping(
-            dvd: dvd,
-            outputURL: outputURL,
-            progress: RipProgress(value: value, remainingTime: remainingTime),
-            statusMessage: statusMessage
-        )
+    mutating func updateProgress(_ progress: RipProgress) {
+        guard case .ripping = phase else { return }
+        phase = .ripping(progress)
     }
 
-    mutating func markCompleted(statusMessage: String) {
-        guard let activeRip else { return }
-        phase = .completed(
-            dvd: activeRip.input,
-            outputURL: activeRip.outputURL,
-            logFileURL: activeRip.log.url,
-            statusMessage: statusMessage
-        )
-        self.activeRip = nil
+    /// The rip is still under way until HandBrake has ended.
+    mutating func beginStopping() {
+        guard isEncoding else { return }
+        phase = .stopping(progress)
     }
 
-    mutating func markFailed(statusMessage: String) {
-        guard let activeRip else { return }
-        phase = .failed(
-            dvd: activeRip.input,
-            outputURL: activeRip.outputURL,
-            logFileURL: activeRip.log.url,
-            statusMessage: statusMessage
-        )
-        self.activeRip = nil
+    mutating func beginEjecting() {
+        guard canEjectCompletedDVD else { return }
+        phase = .ejecting
     }
 
-    mutating func markCanceled(statusMessage: String) {
-        guard let activeRip else { return }
-        phase = .canceled(
-            dvd: activeRip.input,
-            outputURL: activeRip.outputURL,
-            logFileURL: activeRip.log.url,
-            statusMessage: statusMessage
-        )
-        self.activeRip = nil
+    /// The disc can be ejected again, if it's still there.
+    mutating func markEjectFailed(message: String) {
+        guard case .ejecting = phase else { return }
+        stopUsingDVD(as: .completed(ejectFailureMessage: message))
     }
 
-    mutating func resetAfterEject() {
-        activeRip = nil
-        logFileURL = nil
-        movieURL = nil
-        phase = .idle(statusMessage: AppStrings.initialStatusMessage)
+    mutating func markCompleted(hasMissingParts: Bool) {
+        guard isEncoding else { return }
+        movieHasMissingParts = hasMissingParts
+        stopUsingDVD(as: .completed(ejectFailureMessage: nil))
     }
 
-    mutating func mutateActiveRip(_ update: (inout RipSession) -> Void) {
-        guard var session = activeRip else { return }
-        update(&session)
-        activeRip = session
-        logFileURL = session.log.url
-        movieURL = session.movieURL
+    mutating func markFailed(message: String) {
+        endRip(as: .failed(message: message))
+    }
+
+    mutating func markCanceled() {
+        endRip(as: .canceled)
+    }
+
+    private mutating func endRip(as phase: Phase) {
+        guard isEncoding else { return }
+        stopUsingDVD(as: phase)
+    }
+
+    private mutating func stopUsingDVD(as phase: Phase) {
+        self.phase = phase
+        if isDVDGone {
+            removeDVD()
+        }
     }
 }

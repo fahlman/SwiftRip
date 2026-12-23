@@ -17,16 +17,14 @@ struct ContentView: View {
     @State private var hasPresentedUsageNotice = false
     @State private var hasPresentedInitialOutputDirectoryPrompt = false
 
-    private static let chooseDVDTitle = AppStrings.chooseDVDTitle
-
     var body: some View {
         DVDStatusView(
             hasSelectedDVD: viewModel.hasSelectedDVD,
             isEncoding: viewModel.isEncoding,
             progress: viewModel.progress,
-            remainingTimeText: remainingTimeText,
+            progressCaption: viewModel.progressCaption,
             displayName: viewModel.dvdDisplayName,
-            accessibilityValue: dvdStatusAccessibilityValue
+            spokenStatus: viewModel.spokenStatus
         )
         .padding()
         .frame(
@@ -41,7 +39,7 @@ struct ContentView: View {
             handleDVDPickerResult(result)
         }
         .fileDialogDefaultDirectory(URL(fileURLWithPath: "/Volumes", isDirectory: true))
-        .fileDialogConfirmationLabel(Self.chooseDVDTitle)
+        .fileDialogConfirmationLabel(AppStrings.chooseDVDPrompt)
         .fileImporter(
             isPresented: $isOutputDirectoryPickerPresented,
             allowedContentTypes: [.folder],
@@ -63,8 +61,12 @@ struct ContentView: View {
             }
             Task { @MainActor in
                 await Task.yield()
-                presentFirstRunPromptsIfNeeded()
+                await presentFirstRunPromptsIfNeeded()
             }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { notification in
+            guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
+            viewModel.volumeDidUnmount(at: volumeURL)
         }
         .onChange(of: viewModel.isEncoding) { _, isEncoding in
             if !isEncoding {
@@ -107,36 +109,6 @@ struct ContentView: View {
         chooseDVD(at: url)
     }
 
-    private var dvdStatusAccessibilityValue: String {
-        if viewModel.isEncoding, let selectedDVDName = viewModel.selectedDVDName {
-            return ([
-                AppStrings.ripping(selectedDVDName),
-                AppStrings.percentComplete(progressPercent),
-                remainingTimeText
-            ] as [String?])
-                .compactMap(\.self)
-                .joined(separator: " ")
-        }
-
-        return viewModel.dvdDisplayName
-    }
-
-    private var progressPercent: Int {
-        Int(min(max(viewModel.progress, 0), 1) * 100)
-    }
-
-    private var remainingTimeText: String? {
-        guard viewModel.isEncoding, let estimatedRemainingTime = viewModel.estimatedRemainingTime else { return nil }
-
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        let now = Date()
-        return formatter.localizedString(
-            for: Date(timeInterval: max(estimatedRemainingTime, 0), since: now),
-            relativeTo: now
-        )
-    }
-
     private func startRip() {
         guard viewModel.commandAvailability.canRip else { return }
 
@@ -149,24 +121,42 @@ struct ContentView: View {
             case .ignored, .ended:
                 break
             case .needsOutputDirectory:
+                // This asks for the folder, so the look from when the window opened mustn't ask too.
+                hasPresentedInitialOutputDirectoryPrompt = true
+                await alerts.ripDidEnd()
+                guard viewModel.commandAvailability.canRip else { return }
                 presentOutputDirectoryPicker(
                     purpose: .startRip,
                     message: AppStrings.outputFolderPermissionMessage
                 )
+            case .endedWithMissingParts(let message):
+                await alerts.showFailure(title: AppStrings.missingPartsTitle, message: message) {
+                    viewModel.movieHasMissingParts
+                }
             case .failed(let message):
-                await alerts.showRipFailure(message) { viewModel.failureMessage == message }
+                await alerts.showFailure(title: AppStrings.ripFailedTitle, message: message) {
+                    viewModel.failureMessage == message
+                }
+            case .notEjected(let message):
+                await showEjectFailure(message)
             }
         }
     }
 
-    private func presentFirstRunPromptsIfNeeded() {
+    private func showEjectFailure(_ message: String) async {
+        await alerts.showFailure(title: AppStrings.ejectFailedTitle, message: message) {
+            viewModel.ejectFailureMessage == message
+        }
+    }
+
+    private func presentFirstRunPromptsIfNeeded() async {
         guard presentUsageNoticeIfNeeded() else { return }
-        presentInitialOutputDirectoryPromptIfNeeded()
+        await presentInitialOutputDirectoryPromptIfNeeded()
     }
 
     private func presentUsageNoticeIfNeeded() -> Bool {
         guard !hasPresentedUsageNotice else { return true }
-        guard !FirstRunUsageNoticePrompter.isSuppressed() else { return true }
+        guard !LaunchSwitches.current.hidesUsageNotice else { return true }
         guard !viewModel.hasAcknowledgedCurrentUsageNotice else { return true }
 
         hasPresentedUsageNotice = true
@@ -176,13 +166,22 @@ struct ContentView: View {
 
     private func acknowledgeUsageNotice() {
         viewModel.acknowledgeCurrentUsageNotice()
-        presentFirstRunPromptsIfNeeded()
+        Task {
+            await presentFirstRunPromptsIfNeeded()
+        }
     }
 
-    private func presentInitialOutputDirectoryPromptIfNeeded() {
+    private func presentInitialOutputDirectoryPromptIfNeeded() async {
+        await viewModel.findOutputDirectory()
+
+        // The user may have gone on while a slow drive was looked for. A rip asks for
+        // a folder if it needs one.
+        guard !viewModel.isEncoding else { return }
+        guard !isDVDPickerPresented, !isOutputDirectoryPickerPresented, alerts.current?.kind != .warning else { return }
         guard !hasPresentedInitialOutputDirectoryPrompt else { return }
-        guard !FirstRunOutputPermissionPrompter.isSuppressed() else { return }
-        guard FirstRunOutputPermissionPrompter.isForced() || viewModel.needsOutputDirectoryPermission else { return }
+        let switches = LaunchSwitches.current
+        guard !switches.hidesOutputFolderPrompt else { return }
+        guard switches.forcesOutputFolderPrompt || viewModel.needsOutputDirectoryPermission else { return }
 
         hasPresentedInitialOutputDirectoryPrompt = true
         presentOutputDirectoryPicker(
@@ -192,7 +191,8 @@ struct ContentView: View {
     }
 
     private func chooseDVD(at url: URL) {
-        if !viewModel.chooseDVD(at: url) {
+        Task {
+            guard await viewModel.chooseDVD(at: url) == .notADVD else { return }
             alerts.current = .warning(
                 title: AppStrings.invalidDVDSelectionTitle,
                 message: AppStrings.chooseVideoTSFolder(directoryName: DVDVolume.videoTSDirectoryName)
@@ -244,7 +244,12 @@ struct ContentView: View {
     private func ejectDVD() {
         guard viewModel.commandAvailability.canEject else { return }
 
-        viewModel.ejectCompletedDVD()
+        Task {
+            await viewModel.ejectCompletedDVD()
+            if let message = viewModel.ejectFailureMessage {
+                await showEjectFailure(message)
+            }
+        }
     }
 
     private func revealOutput() {
@@ -257,23 +262,6 @@ struct ContentView: View {
         NSWorkspace.shared.activateFileViewerSelecting([logFileURL])
     }
 
-}
-
-private enum FirstRunUsageNoticePrompter {
-    static func isSuppressed(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        if AppLaunchConfiguration.isRunningUnderXCTest(environment: environment, arguments: arguments) {
-            return true
-        }
-
-        return AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_SUPPRESS_USAGE_NOTICE",
-            environment: environment,
-            arguments: arguments
-        )
-    }
 }
 
 #Preview {
