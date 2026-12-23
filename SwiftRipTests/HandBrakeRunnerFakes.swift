@@ -45,14 +45,18 @@ extension RipTestSupport {
         }
     }
 
+    @MainActor
     final class WaitingHandBrakeRunner: HandBrakeRunning {
+        private(set) var runCount = 0
+
         nonisolated func events(
             executablePath: String,
             arguments: [String],
             stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
-                Task {
+                Task { @MainActor in
+                    runCount += 1
                     continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
                     if let outputURL = RipTestSupport.outputURL(from: arguments) {
                         try? "incomplete output".write(to: outputURL, atomically: true, encoding: .utf8)
@@ -87,32 +91,6 @@ extension RipTestSupport {
         }
     }
 
-    @MainActor
-    final class CountingWaitingHandBrakeRunner: HandBrakeRunning {
-        private(set) var runCount = 0
-
-        nonisolated func events(
-            executablePath: String,
-            arguments: [String],
-            stopRequest: RipStopRequest
-        ) -> AsyncStream<HandBrakeEvent> {
-            AsyncStream { continuation in
-                Task { @MainActor in
-                    runCount += 1
-                    continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
-                    if let outputURL = RipTestSupport.outputURL(from: arguments) {
-                        try? "incomplete output".write(to: outputURL, atomically: true, encoding: .utf8)
-                    }
-
-                    await stopRequest.waitForRequest()
-
-                    continuation.yield(.ended(.stopped(exitCode: 15)))
-                    continuation.finish()
-                }
-            }
-        }
-    }
-
     /// Stands in for a HandBrake that is slow to end. Asked to stop, it waits for
     /// `finishExiting()`, and only then writes its output file and exits. Without
     /// `writesOutput`, it was still scanning the disc and never wrote one.
@@ -121,7 +99,7 @@ extension RipTestSupport {
         private(set) var runCount = 0
         private(set) var isStopping = false
         private(set) var hasExited = false
-        /// Called as HandBrake launches, before anything else can run.
+        /// Called as HandBrake launches, before it prints anything.
         var onLaunch: @MainActor () -> Void = {}
         private let writesOutput: Bool
         private let exitGate = AsyncStream<Void>.makeStream()
@@ -139,9 +117,9 @@ extension RipTestSupport {
             arguments: [String],
             stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
-            MainActor.assumeIsolated { onLaunch() }
-            return AsyncStream { continuation in
+            AsyncStream { continuation in
                 Task { @MainActor in
+                    onLaunch()
                     runCount += 1
                     continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
                     await stopRequest.waitForRequest()

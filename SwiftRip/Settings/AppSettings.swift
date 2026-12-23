@@ -66,11 +66,10 @@ enum OutputFilenameFormat: String, CaseIterable, Identifiable, Sendable {
 
 struct OutputFilenameFormatter: Sendable {
     private static let movieFileExtension = "m4v"
-    private static let datedFilenameDateFormat = "yyyy-MM-dd"
 
     private let dateProvider: @Sendable () -> Date
 
-    init(dateProvider: @escaping @Sendable () -> Date = Date.init) {
+    init(dateProvider: @escaping @Sendable () -> Date) {
         self.dateProvider = dateProvider
     }
 
@@ -82,7 +81,7 @@ struct OutputFilenameFormatter: Sendable {
         case .originalName:
             baseName = dvdName
         case .datedTitleCase:
-            baseName = "\(titleCasedDVDName(dvdName)) - \(Self.filenameDateFormatter.string(from: dateProvider()))"
+            baseName = "\(titleCasedDVDName(dvdName)) - \(FileNameDate.day(dateProvider()))"
         }
 
         return "\(baseName).\(Self.movieFileExtension)"
@@ -92,12 +91,6 @@ struct OutputFilenameFormatter: Sendable {
         name
             .replacingOccurrences(of: "_", with: " ")
             .capitalized
-    }
-
-    private static var filenameDateFormatter: DateFormatter {
-        let formatter = DateFormatter()
-        formatter.dateFormat = datedFilenameDateFormat
-        return formatter
     }
 }
 
@@ -141,7 +134,7 @@ final class AppSettings {
     }
 
     @ObservationIgnored
-    private let preferencesStore: UserPreferencesStoring
+    private let preferencesStore: UserPreferencesStore
     @ObservationIgnored
     private let outputDirectoryBookmarkStore: OutputDirectoryBookmarkStore
     @ObservationIgnored
@@ -166,7 +159,7 @@ final class AppSettings {
         bookmarks: any DirectoryBookmarking = SecurityScopedBookmarks(),
         accessProvider: any SecurityScopedResourceAccessProviding = DefaultSecurityScopedResourceAccessProvider()
     ) {
-        self.preferencesStore = UserDefaultsUserPreferencesStore(userDefaults: userDefaults)
+        self.preferencesStore = UserPreferencesStore(userDefaults: userDefaults)
         self.outputDirectoryBookmarkStore = OutputDirectoryBookmarkStore(
             userDefaults: userDefaults,
             bookmarks: bookmarks,

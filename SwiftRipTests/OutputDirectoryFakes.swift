@@ -27,19 +27,6 @@ extension RipTestSupport {
         }
     }
 
-    @MainActor
-    final class RecordingOutputDirectoryAccessProvider: SecurityScopedResourceAccessProviding {
-        private(set) var accesses: [RecordingDVDInputAccess] = []
-        /// Folders can be found but not opened, as when the sandbox refuses.
-        var deniesAccess = false
-
-        func startAccessing(_ url: URL) -> any SecurityScopedResourceAccess {
-            let access = RecordingDVDInputAccess(url: url, isAccessing: !deniesAccess)
-            accesses.append(access)
-            return access
-        }
-    }
-
     /// A folder that stands in for a drive, which tests can disconnect.
     static func makeOutputDirectory(named name: String, in parentURL: URL) throws -> URL {
         let url = parentURL.appendingPathComponent(name, isDirectory: true)

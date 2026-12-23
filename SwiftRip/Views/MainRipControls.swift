@@ -9,7 +9,7 @@ import SwiftUI
 struct DVDStatusView: View {
     let hasSelectedDVD: Bool
     let isEncoding: Bool
-    let progress: Double
+    let progress: RipProgress
     let remainingTimeText: String?
     let displayName: String
     let accessibilityValue: String
@@ -47,7 +47,7 @@ struct DVDStatusView: View {
 
                 if isEncoding {
                     RipProgressSection(
-                        progress: clampedProgress,
+                        progress: progress,
                         remainingTimeText: remainingTimeText
                     )
                 }
@@ -61,11 +61,7 @@ struct DVDStatusView: View {
             .resizable()
             .scaledToFit()
             .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(hasSelectedDVD ? SwiftRipColors.selectedDiscIcon : SwiftRipColors.discIcon)
-    }
-
-    private var clampedProgress: Double {
-        min(max(progress, 0), 1)
+            .foregroundStyle(SwiftRipColors.discIcon)
     }
 
     private func discBadge(discLength: CGFloat) -> some View {
@@ -89,14 +85,14 @@ struct DVDStatusView: View {
 }
 
 struct RipProgressSection: View {
-    let progress: Double
+    let progress: RipProgress
     let remainingTimeText: String?
 
     var body: some View {
         VStack {
-            ProgressView(value: progress)
+            ProgressView(value: progress.value)
                 .accessibilityLabel(AppStrings.progressAccessibilityLabel)
-                .accessibilityValue(AppStrings.percentComplete(progressPercent))
+                .accessibilityValue(AppStrings.percentComplete(progress.percent))
                 .accessibilityIdentifier("ripProgress")
 
             if let remainingTimeText {
@@ -108,10 +104,6 @@ struct RipProgressSection: View {
             }
         }
     }
-
-    private var progressPercent: Int {
-        Int(progress * 100)
-    }
 }
 
 struct RipToolbar: ToolbarContent {
@@ -122,10 +114,10 @@ struct RipToolbar: ToolbarContent {
             ControlGroup {
                 toolbarButton(
                     title: AppStrings.chooseDVDTitle,
-                    label: AppStrings.ripLogFallbackDVDName,
+                    label: AppStrings.chooseDVDToolbarLabel,
                     systemImage: SwiftRipSymbols.chooseDVD,
                     accessibilityIdentifier: "chooseDVDToolbarButton",
-                    isEnabled: actions.canChooseDVD,
+                    isEnabled: actions.availability.canChooseDVD,
                     action: actions.chooseDVD
                 )
 
@@ -134,7 +126,7 @@ struct RipToolbar: ToolbarContent {
                     label: AppStrings.ejectTitle,
                     systemImage: SwiftRipSymbols.eject,
                     accessibilityIdentifier: "ejectToolbarButton",
-                    isEnabled: actions.canEject,
+                    isEnabled: actions.availability.canEject,
                     action: actions.eject
                 )
             }
@@ -147,7 +139,7 @@ struct RipToolbar: ToolbarContent {
                     label: AppStrings.ripTitle,
                     systemImage: SwiftRipSymbols.rip,
                     accessibilityIdentifier: "ripToolbarButton",
-                    isEnabled: actions.canRip,
+                    isEnabled: actions.availability.canRip,
                     action: actions.rip
                 )
 
@@ -156,7 +148,7 @@ struct RipToolbar: ToolbarContent {
                     label: AppStrings.stopTitle,
                     systemImage: SwiftRipSymbols.stop,
                     accessibilityIdentifier: "stopToolbarButton",
-                    isEnabled: actions.canStop,
+                    isEnabled: actions.availability.canStop,
                     action: actions.stop
                 )
             }
