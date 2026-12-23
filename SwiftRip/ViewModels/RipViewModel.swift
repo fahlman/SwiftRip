@@ -6,130 +6,414 @@
 import Foundation
 import Observation
 
+/// What came of asking for a rip, for whoever asked.
+enum RipStartResult: Equatable {
+    /// Nothing started: no disc is selected, or another rip is under way.
+    case ignored
+    /// Nothing started, because there's no output folder that can be opened.
+    case needsOutputDirectory
+    /// The rip finished, or ended as the user asked.
+    case ended
+    /// The rip couldn't start or failed, and the user should be told why.
+    case failed(message: String)
+}
+
+/// Runs rips and holds what the main window shows. The window reads `state`'s
+/// properties from here directly.
 @MainActor
 @Observable
+@dynamicMemberLookup
 final class RipViewModel {
-    @ObservationIgnored
-    private let coordinator: RipCoordinator
+    private var state = RipLifecycleState()
 
-    private var state: RipLifecycleState
+    private let environment: RipEnvironment
+    private let outputFilenameFormatter: OutputFilenameFormatter
+    private let ripEngine: RipEngine
+
+    @ObservationIgnored
+    private var ripTask: Task<RipStartResult, Never>?
+    @ObservationIgnored
+    private var activeStopRequest: RipStopRequest?
+    @ObservationIgnored
+    private var isClosingOrQuitting = false
+    @ObservationIgnored
+    private var selectedDVDInputAccess: (any SecurityScopedResourceAccess)?
+    @ObservationIgnored
+    private var activeLog: RipLog?
+    @ObservationIgnored
+    private var encodingStartedAt: Date?
 
     init(environment: RipEnvironment = .production) {
-        let coordinator = RipCoordinator(environment: environment)
-        self.coordinator = coordinator
-        self.state = coordinator.stateSnapshot
-        coordinator.onStateChange = { [weak self] state in
-            self?.state = state
-        }
+        self.environment = environment
+        self.outputFilenameFormatter = OutputFilenameFormatter(dateProvider: environment.dateProvider)
+        self.ripEngine = RipEngine(
+            configuration: environment.configuration,
+            fileManager: environment.fileManager,
+            handBrakeRunner: environment.handBrakeRunner
+        )
     }
 
-    var selectedDVD: DVDVolume? {
-        state.selectedDVD
-    }
-
-    var hasSelectedDVD: Bool {
-        state.hasSelectedDVD
-    }
-
-    var selectedDVDName: String? {
-        state.selectedDVDName
+    subscript<Value>(dynamicMember keyPath: KeyPath<RipLifecycleState, Value>) -> Value {
+        state[keyPath: keyPath]
     }
 
     var dvdDisplayName: String {
-        selectedDVDName ?? AppStrings.noValidDVDTitle
-    }
-
-    var outputURL: URL? {
-        state.outputURL
-    }
-
-    var movieURL: URL? {
-        state.movieURL
-    }
-
-    var statusMessage: String {
-        state.statusMessage
-    }
-
-    var failureMessage: String? {
-        state.failureMessage
-    }
-
-    var logFileURL: URL? {
-        state.logFileURL
-    }
-
-    var isEncoding: Bool {
-        state.isEncoding
-    }
-
-    var progress: Double {
-        state.progress
-    }
-
-    var estimatedRemainingTime: TimeInterval? {
-        state.estimatedRemainingTime
-    }
-
-    var primaryAction: RipPrimaryAction {
-        state.primaryAction
-    }
-
-    var commandAvailability: RipCommandAvailability {
-        state.commandAvailability
+        state.selectedDVDName ?? AppStrings.noValidDVDTitle
     }
 
     var defaultOutputDirectory: URL {
-        coordinator.defaultOutputDirectory
+        environment.appSettings.outputDirectoryURL
     }
 
     var needsOutputDirectoryPermission: Bool {
-        coordinator.needsOutputDirectoryPermission
+        environment.appSettings.needsOutputDirectoryPermission
     }
 
     var hasAcknowledgedCurrentUsageNotice: Bool {
-        coordinator.hasAcknowledgedCurrentUsageNotice
-    }
-
-    var defaultLogDirectory: URL {
-        coordinator.defaultLogDirectory
+        environment.appSettings.hasAcknowledgedCurrentUsageNotice
     }
 
     @discardableResult
     func chooseDVD(at url: URL) -> Bool {
-        coordinator.chooseDVD(at: url)
-    }
+        guard !state.isEncoding else { return false }
 
-    func setOutputURL(_ url: URL) {
-        coordinator.setOutputURL(url)
+        let access = environment.dvdInputAccessProvider.startAccessing(url)
+
+        guard isValidDVD(at: url) else {
+            access.stopAccessing()
+            clearDVDSelection(statusMessage: AppStrings.chooseVideoTSFolder(directoryName: DVDVolume.videoTSDirectoryName))
+            return false
+        }
+
+        replaceDVDInputAccess(with: access)
+        selectDVD(DVDVolume(url: url))
+        return true
     }
 
     func setOutputDirectory(_ url: URL) throws {
-        try coordinator.setOutputDirectory(url)
+        try environment.appSettings.setOutputDirectory(url)
     }
 
     func acknowledgeCurrentUsageNotice() {
-        coordinator.acknowledgeCurrentUsageNotice()
+        environment.appSettings.acknowledgeCurrentUsageNotice()
     }
 
-    func selectDVD(_ dvd: DVDVolume, outputURL: URL? = nil, statusMessage: String? = nil) {
-        coordinator.selectDVD(dvd, outputURL: outputURL, statusMessage: statusMessage)
+    func selectDVD(_ dvd: DVDVolume) {
+        guard !state.isEncoding else { return }
+
+        state.selectDVD(dvd)
     }
 
+    /// Runs a rip to its end. Only the caller whose request started it hears how
+    /// it went.
     @discardableResult
     func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async -> RipStartResult {
-        await coordinator.startRip(revealOutput: revealOutput)
+        guard !state.isEncoding, ripTask == nil else { return .ignored }
+
+        let stopRequest = RipStopRequest()
+        let task = Task { [weak self] in
+            guard let self else { return RipStartResult.ended }
+            return await self.performRip(stopRequest: stopRequest, revealOutput: revealOutput)
+        }
+
+        activeStopRequest = stopRequest
+        ripTask = task
+        let result = await task.value
+        // Closing or quitting goes ahead, so there's no window to show a failure in.
+        let isAnyoneLeftToTell = !isClosingOrQuitting
+        ripTask = nil
+        activeStopRequest = nil
+        isClosingOrQuitting = false
+        return isAnyoneLeftToTell ? result : .ended
     }
 
+    /// Asks the active rip to stop. It stays active, holding its disc and output
+    /// folder, until HandBrake has exited and the incomplete file is deleted.
     func cancelRip() {
-        coordinator.cancelRip()
+        activeStopRequest?.request()
     }
 
+    /// Stops the active rip, if there is one, and returns once it has ended, so
+    /// closing or quitting can't leave HandBrake running.
     func stopRipForWindowCloseOrAppQuit() async {
-        await coordinator.stopRipForWindowCloseOrAppQuit()
+        if let ripTask {
+            isClosingOrQuitting = true
+            cancelRip()
+            _ = await ripTask.value
+        }
+        clearDVDInputAccess()
     }
 
     func ejectCompletedDVD() {
-        coordinator.ejectCompletedDVD()
+        guard state.canEjectCompletedDVD, let selectedDVD = state.selectedDVD else { return }
+
+        do {
+            try environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
+        } catch {
+            state.statusMessage = error.localizedDescription
+            return
+        }
+
+        clearDVDSelection()
+    }
+
+    private func clearDVDSelection(statusMessage: String = AppStrings.initialStatusMessage) {
+        clearDVDInputAccess()
+        state.clearDVDSelection(statusMessage: statusMessage)
+    }
+
+    private func replaceDVDInputAccess(with access: any SecurityScopedResourceAccess) {
+        clearDVDInputAccess()
+        selectedDVDInputAccess = access
+    }
+
+    private func clearDVDInputAccess() {
+        selectedDVDInputAccess?.stopAccessing()
+        selectedDVDInputAccess = nil
+    }
+
+    private func performRip(
+        stopRequest: RipStopRequest,
+        revealOutput: @escaping @MainActor @Sendable (URL) -> Void
+    ) async -> RipStartResult {
+        guard let selectedDVD = state.selectedDVD else { return .ignored }
+
+        // Only a folder that actually opened will do. The one shown, or Movies,
+        // could be somewhere the user didn't choose.
+        guard let directoryAccess = environment.appSettings.startAccessingOutputDirectory() else {
+            return .needsOutputDirectory
+        }
+        defer {
+            directoryAccess.stopAccessing()
+            activeLog = nil
+        }
+
+        state.beginPreflight()
+        let outputName = outputFilenameFormatter.outputName(
+            for: selectedDVD.name,
+            format: environment.appSettings.outputFilenameFormat
+        )
+        let plan = await ripEngine.makePlan(
+            for: selectedDVD,
+            outputURL: directoryAccess.url.appendingPathComponent(outputName)
+        )
+        await beginLog(for: plan)
+
+        var result = RipStartResult.ended
+        for await event in ripEngine.events(for: plan, stopRequest: stopRequest) {
+            await handleRipEngineEvent(event, of: plan, revealOutput: revealOutput)
+
+            // Read as the rip ends, before the user can choose another disc.
+            if case .finished = event, let failureMessage = state.failureMessage {
+                result = .failed(message: failureMessage)
+            }
+        }
+        return result
+    }
+
+    private func handleRipEngineEvent(
+        _ event: RipEngineEvent,
+        of plan: RipPlan,
+        revealOutput: @escaping @MainActor @Sendable (URL) -> Void
+    ) async {
+        switch event {
+        case .encodingStarted:
+            await beginEncoding(plan.input)
+        case .movieStarted(let movieURL):
+            state.movieURL = movieURL
+        case .toolOutput(let output):
+            await activeLog?.append(output)
+        case .progressUpdated(let progress):
+            state.updateProgress(
+                progress.value,
+                remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
+            )
+        case .workingFolderKept(let message):
+            await activeLog?.appendParagraph(message)
+        case .finished(let result):
+            await finishRip(result, of: plan, revealOutput: revealOutput)
+        }
+    }
+
+    private func beginLog(for plan: RipPlan) async {
+        let log = await RipLog(
+            plan: plan,
+            configuration: environment.configuration,
+            directoryURL: environment.logDirectoryURL,
+            now: environment.dateProvider
+        )
+        activeLog = log
+
+        state.logFileURL = log.url
+
+        await log.appendParagraph(AppStrings.ripLogSelectedDVD(plan.input.name))
+        await log.appendLine(AppStrings.ripLogOutputFile(plan.outputURL.path))
+    }
+
+    private func beginEncoding(_ selectedDVD: DVDVolume) async {
+        await activeLog?.appendParagraph(AppStrings.ripLogStartedRipping(selectedDVD.name))
+        encodingStartedAt = environment.dateProvider()
+        state.beginEncoding(statusMessage: AppStrings.ripping(selectedDVD.name))
+    }
+
+    private func estimatedRemainingTime(for progress: Double) -> TimeInterval? {
+        guard progress > 0.01, progress < 1, let encodingStartedAt else { return nil }
+
+        let elapsedTime = environment.dateProvider().timeIntervalSince(encodingStartedAt)
+        guard elapsedTime >= 10 else { return nil }
+
+        return elapsedTime * ((1 - progress) / progress)
+    }
+
+    private func finishRip(
+        _ result: RipResult,
+        of plan: RipPlan,
+        revealOutput: @escaping @MainActor @Sendable (URL) -> Void
+    ) async {
+        switch result {
+        case let .completed(exitCode, movieURL):
+            await finishCompletedRip(exitCode: exitCode, movieURL: movieURL, revealOutput: revealOutput)
+        case let .failed(exitCode, placement):
+            await finishFailedRip(exitCode: exitCode, placement: placement, requestedURL: plan.outputURL)
+        case let .outputValidationFailed(exitCode, movieURL, message):
+            state.movieURL = movieURL
+            await activeLog?.appendParagraph(AppStrings.ripLogOutputValidationFailed())
+            await activeLog?.appendLine(message)
+            await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
+            await activeLog?.appendExitCode(exitCode)
+            notifyRipFailed(outputURL: movieURL ?? plan.outputURL, message: message)
+            await markFailed(message)
+        case let .canceled(exitCode, cleanup):
+            await finishCanceledRip(exitCode: exitCode, cleanup: cleanup)
+        case .preflightFailed(let message):
+            await activeLog?.appendLine(message)
+            await activeLog?.appendOutcome(AppStrings.ripLogOutcomePreflightFailed)
+            await markFailed(message)
+        }
+    }
+
+    private func finishCompletedRip(
+        exitCode: Int32,
+        movieURL: URL,
+        revealOutput: @MainActor @Sendable (URL) -> Void
+    ) async {
+        state.movieURL = movieURL
+        await activeLog?.appendParagraph(AppStrings.ripLogRipCompletedSuccessfully())
+        await activeLog?.appendLine(AppStrings.ripLogCompletedOutputProtected(movieURL.path))
+        notifyRipCompleted(outputURL: movieURL)
+        await activeLog?.appendOutcome(AppStrings.ripLogOutcomeCompleted)
+        await activeLog?.appendExitCode(exitCode)
+
+        let logStatus = await activeLog?.status ?? ""
+        state.markCompleted(statusMessage: "\(AppStrings.done(outputPath: movieURL.path)) \(logStatus)")
+        clearDVDInputAccess()
+        if environment.appSettings.shouldRevealCompletedFile {
+            revealOutput(movieURL)
+        }
+        if environment.appSettings.shouldAutoEjectAfterSuccessfulRip {
+            ejectCompletedDVD()
+        }
+    }
+
+    private func finishFailedRip(exitCode: Int32, placement: RipPlacement, requestedURL: URL) async {
+        // Without a file, all there is to name is the one that was asked for.
+        let outputURL = placement.movieURL ?? requestedURL
+        var reason = AppStrings.handBrakeFailed(exitCode: exitCode)
+
+        state.movieURL = placement.movieURL
+        if placement == .noMovie {
+            await activeLog?.appendParagraph(AppStrings.outputFileMissing(outputURL.path))
+        } else {
+            await activeLog?.appendParagraph(AppStrings.ripLogRipFailedOutputPreserved())
+            await activeLog?.appendLine(AppStrings.ripLogOutputPreserved(outputURL.path))
+        }
+        if case .notMoved(_, let message) = placement {
+            await activeLog?.appendLine(message)
+            reason += " \(message)"
+        }
+        await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
+        await activeLog?.appendExitCode(exitCode)
+
+        notifyRipFailed(outputURL: outputURL, exitCode: exitCode)
+        await markFailed(reason)
+    }
+
+    private func notifyRipCompleted(outputURL: URL) {
+        environment.ripNotifier.notifyRipCompleted(
+            outputURL: outputURL,
+            sound: environment.appSettings.completionSound,
+            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled
+        ) { [weak self] message in
+            Task { @MainActor in
+                await self?.activeLog?.appendParagraph(message)
+            }
+        }
+    }
+
+    private func notifyRipFailed(outputURL: URL, exitCode: Int32) {
+        environment.ripNotifier.notifyRipFailed(
+            outputURL: outputURL,
+            exitCode: exitCode,
+            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled
+        ) { [weak self] message in
+            Task { @MainActor in
+                await self?.activeLog?.appendParagraph(message)
+            }
+        }
+    }
+
+    private func notifyRipFailed(outputURL: URL, message: String) {
+        environment.ripNotifier.notifyRipFailed(
+            outputURL: outputURL,
+            message: message,
+            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled
+        ) { [weak self] message in
+            Task { @MainActor in
+                await self?.activeLog?.appendParagraph(message)
+            }
+        }
+    }
+
+    private func isValidDVD(at url: URL) -> Bool {
+        let videoTSURL = url.appendingPathComponent(DVDVolume.videoTSDirectoryName, isDirectory: true)
+        var isDirectory: ObjCBool = false
+
+        return environment.fileManager.fileExists(atPath: videoTSURL.path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
+
+    private func finishCanceledRip(exitCode: Int32?, cleanup: RipCleanup) async {
+        if let exitCode {
+            await activeLog?.appendExitCode(exitCode)
+        }
+
+        await activeLog?.appendParagraph(AppStrings.ripLogUserRequestedStop())
+
+        var cleanupFailure: String?
+        switch cleanup {
+        case .noMovie:
+            state.movieURL = nil
+        case .deletedMovie(let movieURL):
+            state.movieURL = nil
+            await activeLog?.appendParagraph(AppStrings.ripLogDeletedIncompleteOutputFile(movieURL.path))
+        case let .notDeleted(movieURL, message):
+            state.movieURL = movieURL
+            await activeLog?.appendParagraph(message)
+            cleanupFailure = message
+        }
+
+        await activeLog?.appendParagraph(AppStrings.ripLogRipStoppedByUser)
+        await activeLog?.appendOutcome(AppStrings.ripLogOutcomeCanceled)
+        if let cleanupFailure {
+            // Stopping normally says nothing, but here a file is left that the user
+            // should know about.
+            await markFailed("\(AppStrings.ripStopped) \(cleanupFailure)")
+        } else {
+            state.markCanceled(statusMessage: AppStrings.ripStopped)
+        }
+    }
+
+    private func markFailed(_ reason: String) async {
+        let logStatus = await activeLog?.status ?? ""
+        state.markFailed(statusMessage: "\(reason) \(logStatus)")
     }
 }

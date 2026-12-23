@@ -20,6 +20,8 @@ struct RipViewModelPreflightTests {
         }
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
 
+        let appSettings = RipTestSupport.makeTestAppSettings()
+        try appSettings.setOutputDirectory(outputDirectory)
         let viewModel = RipTestSupport.makeViewModel(
             configuration: RipConfiguration(
                 handBrakeCLIPath: "/missing/\(RipConfiguration.handBrakeCLIExecutableName)",
@@ -28,12 +30,10 @@ struct RipViewModelPreflightTests {
             ),
             fileManager: .default,
             handBrakeRunner: ProcessHandBrakeRunner(),
-            logDirectoryOverride: logDirectory
+            appSettings: appSettings,
+            logDirectoryURL: logDirectory
         )
-        viewModel.selectDVD(
-            DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"),
-            outputURL: outputDirectory.appendingPathComponent("My Movie.m4v")
-        )
+        viewModel.selectDVD(DVDVolume(id: "/Volumes/MY_MOVIE", name: "MY_MOVIE", path: "/Volumes/MY_MOVIE"))
 
         await viewModel.startRip { _ in }
 
@@ -95,28 +95,6 @@ struct RipViewModelPreflightTests {
         #expect(!viewModel.isEncoding)
     }
 
-    @Test func outputDirectoryPreflightFailsBeforeHandBrakeRuns() async throws {
-        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
-        defer { testEnvironment.cleanup() }
-
-        let missingOutputURL = testEnvironment.rootURL
-            .appendingPathComponent("Missing", isDirectory: true)
-            .appendingPathComponent("Movie.m4v")
-        let runner = RipTestSupport.RecordingHandBrakeRunner()
-        let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        viewModel.setOutputURL(missingOutputURL)
-
-        await viewModel.startRip { _ in }
-
-        let logURL = try #require(viewModel.logFileURL)
-        let logText = try String(contentsOf: logURL, encoding: .utf8)
-
-        #expect(runner.runCount == 0)
-        #expect(viewModel.statusMessage.contains(AppStrings.outputDirectoryMissing))
-        #expect(logText.contains(AppStrings.outputDirectoryMissing))
-        #expect(logText.contains("Outcome: Preflight failed"))
-    }
-
     @Test func unwritableOutputDirectoryStopsTheRip() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
@@ -130,7 +108,7 @@ struct RipViewModelPreflightTests {
         )
         let runner = RipTestSupport.RecordingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        viewModel.setOutputURL(lockedDirectory.appendingPathComponent("Movie.m4v"))
+        try viewModel.setOutputDirectory(lockedDirectory)
 
         await viewModel.startRip { _ in }
 

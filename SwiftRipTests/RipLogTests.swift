@@ -97,7 +97,8 @@ struct RipLogTests {
     private func makeLog(in testEnvironment: RipTestSupport.RunnableTestEnvironment) async -> RipLog {
         await RipLog(
             plan: RipPlan(
-                request: RipRequest(input: testEnvironment.dvd, outputURL: testEnvironment.outputURL),
+                input: testEnvironment.dvd,
+                outputURL: testEnvironment.outputURL,
                 movieURL: testEnvironment.outputURL,
                 arguments: []
             ),
