@@ -4,12 +4,14 @@
 //
 
 import Foundation
+import Synchronization
+import Testing
 @testable import SwiftRip
 
 extension RipTestSupport {
     /// Bookmarks that hold a plain path, and like real ones can't be resolved
     /// while the folder is missing.
-    struct PathBookmarks: DirectoryBookmarking {
+    nonisolated struct PathBookmarks: DirectoryBookmarking {
         var isStale = false
         var canMakeBookmarks = true
 
@@ -27,16 +29,68 @@ extension RipTestSupport {
         }
     }
 
+    /// Bookmarks to a drive that takes a while to answer. The app has to stay usable
+    /// meanwhile, so `whileLooking` runs on the main thread each time.
     @MainActor
-    final class RecordingOutputDirectoryAccessProvider: SecurityScopedResourceAccessProviding {
-        private(set) var accesses: [RecordingDVDInputAccess] = []
-        /// Folders can be found but not opened, as when the sandbox refuses.
-        var deniesAccess = false
+    final class SlowBookmarks: DirectoryBookmarking {
+        var whileLooking: () -> Void = {}
+        private let isStale: Bool
 
-        func startAccessing(_ url: URL) -> any SecurityScopedResourceAccess {
-            let access = RecordingDVDInputAccess(url: url, isAccessing: !deniesAccess)
-            accesses.append(access)
-            return access
+        init(isStale: Bool = false) {
+            self.isStale = isStale
+        }
+
+        nonisolated func bookmarkData(for url: URL) throws -> Data {
+            try PathBookmarks().bookmarkData(for: url)
+        }
+
+        nonisolated func resolve(_ bookmarkData: Data) throws -> (url: URL, isStale: Bool) {
+            if Thread.isMainThread {
+                Issue.record("Looking for the folder holds up the main thread.")
+            } else {
+                DispatchQueue.main.sync {
+                    MainActor.assumeIsolated { whileLooking() }
+                }
+            }
+            return try PathBookmarks(isStale: isStale).resolve(bookmarkData)
+        }
+    }
+
+    /// Bookmarks whose first look fails, as for a drive that's away, but only once
+    /// `failFirstLook()` says so. Later looks find the folder at once.
+    nonisolated final class LateFailureBookmarks: DirectoryBookmarking {
+        let firstLook: AsyncStream<Void>
+        private let firstLookStarted: AsyncStream<Void>.Continuation
+        private let firstLookMayFail = DispatchSemaphore(value: 0)
+        private let lookCount = Mutex(0)
+
+        init() {
+            (firstLook, firstLookStarted) = AsyncStream.makeStream()
+        }
+
+        func failFirstLook() {
+            firstLookMayFail.signal()
+        }
+
+        func bookmarkData(for url: URL) throws -> Data {
+            try PathBookmarks().bookmarkData(for: url)
+        }
+
+        func resolve(_ bookmarkData: Data) throws -> (url: URL, isStale: Bool) {
+            let look = lookCount.withLock {
+                $0 += 1
+                return $0
+            }
+            guard look == 1 else { return try PathBookmarks().resolve(bookmarkData) }
+
+            firstLookStarted.finish()
+            if Thread.isMainThread {
+                // Waiting here would keep the test from ever going on.
+                Issue.record("Looking for the folder holds up the main thread.")
+            } else {
+                firstLookMayFail.wait()
+            }
+            throw CocoaError(.fileNoSuchFile)
         }
     }
 

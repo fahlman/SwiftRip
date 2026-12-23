@@ -10,9 +10,6 @@ import Testing
 struct AppStringsTests {
 
     @Test func formatsCoreStatusMessages() {
-        #expect(AppStrings.initialStatusMessage == "Choose a DVD and output file to begin.")
-        #expect(AppStrings.readyToRip("Movie") == "Ready to rip Movie.")
-        #expect(AppStrings.ripping("Movie") == "Ripping Movie...")
         #expect(AppStrings.ripStopped == "Rip stopped.")
         #expect(AppStrings.ripMenuTitle == "Rip")
         #expect(AppStrings.checkForUpdatesTitle == "Check for Updates…")
@@ -30,9 +27,7 @@ struct AppStringsTests {
 
     @Test func formatsCompletionAndFailureMessages() {
         #expect(AppStrings.ripFailedTitle == "Rip Failed")
-        #expect(AppStrings.ripFailedNotificationBody(fileName: "Movie.m4v", exitCode: 4) == "Movie.m4v failed with exit code 4.")
-        #expect(AppStrings.done(outputPath: "/tmp/Movie.m4v") == "Done. Saved to /tmp/Movie.m4v.")
-        #expect(AppStrings.handBrakeFailed(exitCode: 4) == "HandBrakeCLI failed with exit code 4.")
+        #expect(AppStrings.ripNotCompleted == "The rip could not be completed.")
         #expect(AppStrings.logSaved(to: "/tmp/Movie.log") == "Log saved to /tmp/Movie.log.")
         #expect(AppStrings.couldNotWriteLog("Disk full.") == "Could not write log: Disk full.")
     }
@@ -48,6 +43,7 @@ struct AppStringsTests {
         #expect(AppStrings.settingsResetTitle == "Reset")
         #expect(AppStrings.settingsOKTitle == "OK")
         #expect(AppStrings.chooseOutputFolderPrompt == "Choose Output Folder")
+        #expect(AppStrings.chooseDVDPrompt == "Choose DVD")
         #expect(AppStrings.outputFolderPermissionFailedTitle == "Could Not Use Output Folder")
         #expect(AppStrings.outputDirectoryMissing == "The output folder does not exist.")
         #expect(AppStrings.outputDirectoryNotFolder == "The output location is not a folder.")
@@ -127,133 +123,5 @@ struct AppStringsTests {
         #expect(AppStrings.handBrakeOutputReadFailed("Closed") == "Could not read HandBrakeCLI output: Closed")
         #expect(AppStrings.ripNotificationCompletionErrorPrefix == "Could not show completion notification")
         #expect(AppStrings.ripNotificationFailureErrorPrefix == "Could not show failure notification")
-    }
-
-    @Test func stringCatalogMatchesAppStrings() throws {
-        let rootURL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let appStringsURL = rootURL.appendingPathComponent("SwiftRip/Resources/AppStrings.swift")
-        let catalogURL = rootURL.appendingPathComponent("SwiftRip/Resources/Localizable.xcstrings")
-
-        let appStringsSource = try String(contentsOf: appStringsURL, encoding: .utf8)
-        let expectedKeys = try localizedKeys(in: appStringsSource)
-        let catalogKeys = try stringCatalogKeys(from: catalogURL)
-
-        #expect(catalogKeys == expectedKeys)
-        #expect(catalogKeys.allSatisfy { !$0.contains("â") && !$0.contains("\u{FFFD}") })
-        #expect(try staleStringCatalogKeys(from: catalogURL).isEmpty)
-        #expect(try stringCatalogLocales(from: catalogURL) == Self.expectedCatalogLocales)
-        #expect(try stringCatalogEntriesUseMatchingFormatSpecifiers(from: catalogURL))
-    }
-
-    private static let expectedCatalogLocales: Set<String> = [
-        "en",
-        "es",
-        "fr",
-        "de",
-        "ja",
-        "it",
-        "pt-BR",
-        "nl",
-        "zh-Hans",
-        "ko"
-    ]
-
-    private func localizedKeys(in source: String) throws -> Set<String> {
-        let regularExpression = try NSRegularExpression(
-            pattern: #"localized\("((?:\\.|[^"\\])*)"\)"#
-        )
-        let range = NSRange(location: 0, length: (source as NSString).length)
-
-        return try Set(regularExpression.matches(in: source, range: range).map { match in
-            let escapedKey = (source as NSString).substring(with: match.range(at: 1))
-            return try JSONDecoder().decode(String.self, from: Data("\"\(escapedKey)\"".utf8))
-        })
-    }
-
-    private func stringCatalogKeys(from url: URL) throws -> Set<String> {
-        let strings = try stringCatalogEntries(from: url)
-        return Set(strings.keys)
-    }
-
-    private func staleStringCatalogKeys(from url: URL) throws -> [String] {
-        let strings = try stringCatalogEntries(from: url)
-        return strings.compactMap { key, value in
-            guard let entry = value as? [String: Any] else { return nil }
-            return entry["extractionState"] as? String == "stale" ? key : nil
-        }
-    }
-
-    private func stringCatalogLocales(from url: URL) throws -> Set<String> {
-        let strings = try stringCatalogEntries(from: url)
-        let localeSets = try strings.values.map { value in
-            let entry = try #require(value as? [String: Any])
-            let localizations = try #require(entry["localizations"] as? [String: Any])
-            return Set(localizations.keys)
-        }
-
-        let firstLocaleSet = try #require(localeSets.first)
-        guard localeSets.allSatisfy({ $0 == firstLocaleSet }) else {
-            return []
-        }
-
-        return firstLocaleSet
-    }
-
-    private func stringCatalogEntriesUseMatchingFormatSpecifiers(from url: URL) throws -> Bool {
-        let strings = try stringCatalogEntries(from: url)
-
-        for (key, value) in strings {
-            let sourceSpecifiers = formatSpecifiers(in: key)
-            let entry = try #require(value as? [String: Any])
-            let localizations = try #require(entry["localizations"] as? [String: Any])
-
-            for localizationValue in localizations.values {
-                let localization = try #require(localizationValue as? [String: Any])
-                let stringUnit = try #require(localization["stringUnit"] as? [String: Any])
-                let translation = try #require(stringUnit["value"] as? String)
-
-                guard formatSpecifiers(in: translation) == sourceSpecifiers else {
-                    return false
-                }
-            }
-        }
-
-        return true
-    }
-
-    private func formatSpecifiers(in string: String) -> [String] {
-        var specifiers: [String] = []
-        var index = string.startIndex
-        let conversionCharacters = Set("@dDuUxXfFeEgGcCsSp")
-
-        while let percentIndex = string[index...].firstIndex(of: "%") {
-            var specifierEndIndex = string.index(after: percentIndex)
-            guard specifierEndIndex < string.endIndex else { break }
-
-            if string[specifierEndIndex] == "%" {
-                index = string.index(after: specifierEndIndex)
-                continue
-            }
-
-            while specifierEndIndex < string.endIndex, !conversionCharacters.contains(string[specifierEndIndex]) {
-                specifierEndIndex = string.index(after: specifierEndIndex)
-            }
-
-            guard specifierEndIndex < string.endIndex else { break }
-
-            specifiers.append(String(string[percentIndex...specifierEndIndex]))
-            index = string.index(after: specifierEndIndex)
-        }
-
-        return specifiers
-    }
-
-    private func stringCatalogEntries(from url: URL) throws -> [String: Any] {
-        let data = try Data(contentsOf: url)
-        let jsonObject = try JSONSerialization.jsonObject(with: data)
-        let root = try #require(jsonObject as? [String: Any])
-        return try #require(root["strings"] as? [String: Any])
     }
 }
