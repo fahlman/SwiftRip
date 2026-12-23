@@ -211,6 +211,15 @@ struct RipViewModelSelectionTests {
         #expect(inputAccessProvider.accesses.map(\.stopCount) == (isItsOwnDrive ? [0, 1] : [1, 0]))
     }
 
+    /// A disc and a disc image are each a volume of their own.
+    @Test(arguments: [("/", true), ("/System/Library", false)])
+    func onlyAWholeVolumeCanBeEjected(path: String, isEjectable: Bool) throws {
+        let url = URL(fileURLWithPath: path, isDirectory: true)
+        let dvd = try #require(DVDVolume.find(at: url, using: DVDEverywhereFileManager()))
+
+        #expect(dvd.isEjectable == isEjectable)
+    }
+
     @Test func aRemovedDiscIsNoLongerOffered() async throws {
         let driveURL = try makeDVDDirectory(named: "MOVIE").deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: driveURL) }
@@ -247,5 +256,13 @@ struct RipViewModelSelectionTests {
         let videoTSURL = dvdURL.appendingPathComponent(DVDVolume.videoTSDirectoryName, isDirectory: true)
         try FileManager.default.createDirectory(at: videoTSURL, withIntermediateDirectories: true)
         return dvdURL
+    }
+}
+
+/// Finds a movie wherever it's asked to look.
+private nonisolated final class DVDEverywhereFileManager: FileManager, @unchecked Sendable {
+    override func fileExists(atPath path: String, isDirectory: UnsafeMutablePointer<ObjCBool>?) -> Bool {
+        isDirectory?.pointee = true
+        return true
     }
 }
