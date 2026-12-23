@@ -75,7 +75,7 @@ final class RipViewModel {
 
     @discardableResult
     func chooseDVD(at url: URL) -> Bool {
-        guard !state.isEncoding else { return false }
+        guard !state.isUsingDVD else { return false }
 
         let access = environment.dvdInputAccessProvider.startAccessing(url)
 
@@ -90,6 +90,10 @@ final class RipViewModel {
         return true
     }
 
+    func findOutputDirectory() async {
+        await environment.appSettings.findOutputDirectory()
+    }
+
     func setOutputDirectory(_ url: URL) throws {
         try environment.appSettings.setOutputDirectory(url)
     }
@@ -99,7 +103,7 @@ final class RipViewModel {
     }
 
     func selectDVD(_ dvd: DVDVolume) {
-        guard !state.isEncoding else { return }
+        guard !state.isUsingDVD else { return }
 
         state.selectDVD(dvd)
     }
@@ -108,7 +112,7 @@ final class RipViewModel {
     /// it went.
     @discardableResult
     func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async -> RipStartResult {
-        guard !state.isEncoding, ripTask == nil else { return .ignored }
+        guard !state.isUsingDVD, ripTask == nil else { return .ignored }
 
         let stopRequest = RipStopRequest()
         let task = Task { [weak self] in
@@ -144,13 +148,14 @@ final class RipViewModel {
         clearDVDInputAccess()
     }
 
-    func ejectCompletedDVD() {
+    func ejectCompletedDVD() async {
         guard state.canEjectCompletedDVD, let selectedDVD = state.selectedDVD else { return }
 
+        state.beginEjecting()
         do {
-            try environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
+            try await environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
         } catch {
-            state.statusMessage = error.localizedDescription
+            state.markEjectFailed(statusMessage: error.localizedDescription)
             return
         }
 
@@ -178,21 +183,26 @@ final class RipViewModel {
     ) async -> RipStartResult {
         guard let selectedDVD = state.selectedDVD else { return .ignored }
 
+        // Opening the folder can take a while, so the rip is under way from here. It uses
+        // the settings as they are now. Changes made meanwhile are for the next one.
+        let outputName = outputFilenameFormatter.outputName(
+            for: selectedDVD.name,
+            format: environment.appSettings.outputFilenameFormat
+        )
+        let stateBefore = state
+        state.beginPreflight()
+
         // Only a folder that actually opened will do. The one shown, or Movies,
         // could be somewhere the user didn't choose.
-        guard let directoryAccess = environment.appSettings.startAccessingOutputDirectory() else {
-            return .needsOutputDirectory
+        guard let directoryAccess = await environment.appSettings.startAccessingOutputDirectory() else {
+            state = stateBefore
+            return stopRequest.isRequested ? .ended : .needsOutputDirectory
         }
         defer {
             directoryAccess.stopAccessing()
             activeLog = nil
         }
 
-        state.beginPreflight()
-        let outputName = outputFilenameFormatter.outputName(
-            for: selectedDVD.name,
-            format: environment.appSettings.outputFilenameFormat
-        )
         let plan = await ripEngine.makePlan(
             for: selectedDVD,
             outputURL: directoryAccess.url.appendingPathComponent(outputName)
@@ -224,10 +234,7 @@ final class RipViewModel {
         case .toolOutput(let output):
             await activeLog?.append(output)
         case .progressUpdated(let progress):
-            state.updateProgress(
-                progress.value,
-                remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
-            )
+            showProgress(progress)
         case .workingFolderKept(let message):
             await activeLog?.appendParagraph(message)
         case .finished(let result):
@@ -256,6 +263,17 @@ final class RipViewModel {
         state.beginEncoding(statusMessage: AppStrings.ripping(selectedDVD.name))
     }
 
+    private func showProgress(_ progress: RipProgress) {
+        let shown = RipProgress(
+            value: progress.value,
+            remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
+        ).asShown
+
+        // Changing the state redraws the window, even if nothing in it is different.
+        guard shown != state.progress else { return }
+        state.updateProgress(shown)
+    }
+
     private func estimatedRemainingTime(for progress: Double) -> TimeInterval? {
         guard progress > 0.01, progress < 1, let encodingStartedAt else { return nil }
 
@@ -281,7 +299,7 @@ final class RipViewModel {
             await activeLog?.appendLine(message)
             await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
             await activeLog?.appendExitCode(exitCode)
-            notifyRipFailed(outputURL: movieURL ?? plan.outputURL, message: message)
+            notifyRipFailed(message: message)
             await markFailed(message)
         case let .canceled(exitCode, cleanup):
             await finishCanceledRip(exitCode: exitCode, cleanup: cleanup)
@@ -311,7 +329,7 @@ final class RipViewModel {
             revealOutput(movieURL)
         }
         if environment.appSettings.shouldAutoEjectAfterSuccessfulRip {
-            ejectCompletedDVD()
+            await ejectCompletedDVD()
         }
     }
 
@@ -334,7 +352,10 @@ final class RipViewModel {
         await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
         await activeLog?.appendExitCode(exitCode)
 
-        notifyRipFailed(outputURL: outputURL, exitCode: exitCode)
+        notifyRipFailed(message: AppStrings.ripFailedNotificationBody(
+            fileName: outputURL.lastPathComponent,
+            exitCode: exitCode
+        ))
         await markFailed(reason)
     }
 
@@ -342,35 +363,24 @@ final class RipViewModel {
         environment.ripNotifier.notifyRipCompleted(
             outputURL: outputURL,
             sound: environment.appSettings.completionSound,
-            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled
-        ) { [weak self] message in
-            Task { @MainActor in
-                await self?.activeLog?.appendParagraph(message)
-            }
-        }
+            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled,
+            logError: notificationErrorLogger()
+        )
     }
 
-    private func notifyRipFailed(outputURL: URL, exitCode: Int32) {
+    private func notifyRipFailed(message: String) {
         environment.ripNotifier.notifyRipFailed(
-            outputURL: outputURL,
-            exitCode: exitCode,
-            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled
-        ) { [weak self] message in
-            Task { @MainActor in
-                await self?.activeLog?.appendParagraph(message)
-            }
-        }
-    }
-
-    private func notifyRipFailed(outputURL: URL, message: String) {
-        environment.ripNotifier.notifyRipFailed(
-            outputURL: outputURL,
             message: message,
-            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled
-        ) { [weak self] message in
-            Task { @MainActor in
-                await self?.activeLog?.appendParagraph(message)
-            }
+            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled,
+            logError: notificationErrorLogger()
+        )
+    }
+
+    /// Holds on to this rip's log. An error can come once the rip has ended, or while
+    /// another one runs.
+    private func notificationErrorLogger() -> @Sendable (String) async -> Void {
+        { [activeLog] message in
+            await activeLog?.appendParagraph(message)
         }
     }
 

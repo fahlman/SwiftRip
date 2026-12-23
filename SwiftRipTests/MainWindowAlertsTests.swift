@@ -75,6 +75,78 @@ struct MainWindowAlertsTests {
         host.close()
         #expect(await host.nextSheetEvent() == nil)
     }
+
+    /// SwiftUI runs its window through its own delegate, which the check for a rip
+    /// stands in front of.
+    @Test(.timeLimit(.minutes(1)))
+    func theWindowsOwnDelegateStillGetsItsCalls() async {
+        let ownDelegate = OwnWindowDelegate()
+        let window = makeWindow(delegate: ownDelegate)
+        defer { window.close() }
+
+        let interruptionCoordinator = RipInterruptionCoordinator {}
+        let gate = WindowCloseConfirmationGate(interruptionCoordinator: interruptionCoordinator).makeCoordinator()
+        gate.attach(to: window)
+        await RipTestSupport.waitUntil { window.delegate === gate }
+
+        #expect(window.undoManager === ownDelegate.undoManager)
+
+        interruptionCoordinator.isRipActive = { true }
+        window.performClose(nil)
+        #expect(interruptionCoordinator.pendingRequest == .windowClose)
+        #expect(!ownDelegate.hasClosed)
+
+        interruptionCoordinator.isRipActive = { false }
+        window.performClose(nil)
+        #expect(ownDelegate.hasClosed)
+    }
+
+    /// AppKit goes on sending what the window's own delegate wants, so that delegate
+    /// has to last as long as the check stands in front of it.
+    @Test(.timeLimit(.minutes(1)))
+    func theWindowsOwnDelegateLastsUntilItsBackInPlace() async throws {
+        var ownDelegate: OwnWindowDelegate? = OwnWindowDelegate()
+        let window = makeWindow(delegate: ownDelegate)
+        defer { window.close() }
+
+        let gate = WindowCloseConfirmationGate(interruptionCoordinator: RipInterruptionCoordinator {}).makeCoordinator()
+        gate.attach(to: window)
+        await RipTestSupport.waitUntil { window.delegate === gate }
+
+        weak let delegateInUse = ownDelegate
+        ownDelegate = nil
+        let keptDelegate = try #require(delegateInUse)
+
+        gate.detach()
+        #expect(window.delegate === keptDelegate)
+    }
+
+    private func makeWindow(delegate: NSWindowDelegate?) -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.delegate = delegate
+        window.orderFront(nil)
+        return window
+    }
+}
+
+@MainActor
+private final class OwnWindowDelegate: NSObject, NSWindowDelegate {
+    let undoManager = UndoManager()
+    private(set) var hasClosed = false
+
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        undoManager
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        hasClosed = true
+    }
 }
 
 /// A window with the main window's alerts, and a record of the sheets it shows.

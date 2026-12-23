@@ -29,9 +29,10 @@ nonisolated enum RipEngineEvent: Sendable {
     case encodingStarted
     /// HandBrake has scanned the disc and is writing the movie here.
     case movieStarted(URL)
-    /// Text HandBrake printed.
+    /// Text HandBrake printed, for the log. It reports its progress five times a second,
+    /// so only the first report of each percent is here.
     case toolOutput(String)
-    case progressUpdated(HandBrakeProgressUpdate)
+    case progressUpdated(RipProgress)
     case workingFolderKept(message: String)
     case finished(RipResult)
 }
@@ -86,7 +87,7 @@ nonisolated struct RipEngine: Sendable {
 
                 continuation.yield(.encodingStarted)
 
-                var hasStartedMovie = false
+                var loggedPercent: Int?
                 var outcome = HandBrakeOutcome.exited(code: Self.unknownExitCode)
                 for await event in handBrakeRunner.events(
                     executablePath: configuration.handBrakeCLIPath,
@@ -95,14 +96,18 @@ nonisolated struct RipEngine: Sendable {
                 ) {
                     switch event {
                     case .output(let output):
-                        continuation.yield(.toolOutput(output.text))
-                        if let progress = HandBrakeProgressParser.progressUpdate(from: output.text) {
-                            if !hasStartedMovie {
-                                hasStartedMovie = true
-                                continuation.yield(.movieStarted(workingFolder.movieURL))
-                            }
-                            continuation.yield(.progressUpdated(progress))
+                        guard let progress = HandBrakeProgressParser.progress(from: output.text) else {
+                            continuation.yield(.toolOutput(output.text))
+                            continue
                         }
+                        if loggedPercent == nil {
+                            continuation.yield(.movieStarted(workingFolder.movieURL))
+                        }
+                        if progress.percent != loggedPercent {
+                            loggedPercent = progress.percent
+                            continuation.yield(.toolOutput(output.text))
+                        }
+                        continuation.yield(.progressUpdated(progress))
                     case .ended(let handBrakeOutcome):
                         outcome = handBrakeOutcome
                     }

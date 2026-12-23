@@ -12,21 +12,13 @@ extension RipTestSupport {
             outputURL: URL,
             sound: CompletionSound,
             isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
+            logError: @escaping @Sendable (String) async -> Void
         ) {}
 
         func notifyRipFailed(
-            outputURL: URL,
-            exitCode: Int32,
-            isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
-        ) {}
-
-        func notifyRipFailed(
-            outputURL: URL,
             message: String,
             isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
+            logError: @escaping @Sendable (String) async -> Void
         ) {}
     }
 
@@ -35,16 +27,16 @@ extension RipTestSupport {
         private(set) var completedOutputURLs: [URL] = []
         private(set) var completionSounds: [CompletionSound] = []
         private(set) var notificationEnabledValues: [Bool] = []
-        private(set) var failedOutputURLs: [URL] = []
-        private(set) var failureExitCodes: [Int32] = []
         private(set) var failureMessages: [String] = []
         private(set) var failureNotificationEnabledValues: [Bool] = []
+        /// One for each failure. A test can report an error long after its rip.
+        private(set) var failureErrorLoggers: [@Sendable (String) async -> Void] = []
 
         func notifyRipCompleted(
             outputURL: URL,
             sound: CompletionSound,
             isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
+            logError: @escaping @Sendable (String) async -> Void
         ) {
             completedOutputURLs.append(outputURL)
             completionSounds.append(sound)
@@ -52,25 +44,13 @@ extension RipTestSupport {
         }
 
         func notifyRipFailed(
-            outputURL: URL,
-            exitCode: Int32,
-            isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
-        ) {
-            failedOutputURLs.append(outputURL)
-            failureExitCodes.append(exitCode)
-            failureNotificationEnabledValues.append(isNotificationEnabled)
-        }
-
-        func notifyRipFailed(
-            outputURL: URL,
             message: String,
             isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
+            logError: @escaping @Sendable (String) async -> Void
         ) {
-            failedOutputURLs.append(outputURL)
             failureMessages.append(message)
             failureNotificationEnabledValues.append(isNotificationEnabled)
+            failureErrorLoggers.append(logError)
         }
     }
 }
