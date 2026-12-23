@@ -32,6 +32,17 @@ struct BundleIntegrityTests {
         #expect(infoDictionary["LSApplicationCategoryType"] as? String == "public.app-category.video")
     }
 
+    /// A screen test closes any running app that has the tested app's bundle ID, so
+    /// Debug builds have their own. Release builds keep the one people have installed.
+    @Test func onlyDebugBuildsHaveTheirOwnBundleID() {
+        #if DEBUG
+        let expected = "fahlsing.com.SwiftRip.debug"
+        #else
+        let expected = "fahlsing.com.SwiftRip"
+        #endif
+        #expect(Bundle.main.bundleIdentifier == expected)
+    }
+
     @Test func bundledToolsAndPresetExist() {
         let configuration = RipConfiguration.production
         let fileManager = FileManager.default
