@@ -37,12 +37,12 @@ The update workflows are switched off, as [`GitHubActionsRelease.md`](GitHubActi
 3. Build and verify the Apple silicon artifacts.
 4. Publish the packages to the SwiftRip-Tools GitHub release.
 5. Dispatch the exact tool revision to SwiftRip.
-6. Update the manifest copies, provenance, and app version in SwiftRip.
+6. Update the manifest copies, the list of the libraries inside HandBrakeCLI, provenance, and app version in SwiftRip.
 7. Push a new SwiftRip version tag for the GitHub release workflow.
 
 Every release also needs these before its tag, and the workflows don't do them. [Issue 69](https://github.com/fahlman/SwiftRip/issues/69) tracks having them open a pull request instead of pushing the tag:
 
-- Update the bundled license notices if the upstream license text or included components changed.
+- Update the other bundled license notices if the upstream license text or included components changed.
 - Run the app test suite with the new tools.
 - Run the signed real-DVD smoke test in [`RELEASE_CHECKLIST.md`](../RELEASE_CHECKLIST.md).
 
