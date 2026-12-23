@@ -9,7 +9,8 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   has a VIDEO_TS folder, runs bundled HandBrakeCLI, presents progress, and
   records logs.
 - Preserve rip lifecycle semantics: cancellation deletes incomplete output;
-  completed and failed output and diagnostic logs remain available.
+  completed and failed output and diagnostic logs remain available. Only a
+  finished movie gets the name of one.
 - Bundled tool maintenance belongs to three repositories: SwiftRip-Tools builds
   and packages the tools; SwiftRip-HandBrake carries SwiftRip's HandBrake patch
   (app-bundle libdvdcss loading) in tagged source; SwiftRip-libdvdcss holds the
@@ -100,9 +101,14 @@ Only when the change touches them, and record each result separately:
 
 - `SwiftRipUITests`: for changes to windows, menus, controls, the About or
   Licenses commands, or other on-screen behavior. These drive the screen, so
-  the Mac must be hands-off while they run. The shared `SwiftRip` scheme lists
-  only `SwiftRipTests`, so select the UI test target explicitly and confirm in
-  the results that its cases ran before claiming UI coverage.
+  the Mac must be hands-off while they run. XCTest closes any running app with
+  the tested app's bundle ID, so Debug builds have their own,
+  `fahlsing.com.SwiftRip.debug`, and the tests refuse to launch any other build:
+  that could close an installed SwiftRip, even during a rip. Get the app from
+  `XCUIApplication.testedSwiftRip()`, which launches the app it checked;
+  `XCUIApplication()` launches whichever one Xcode is set to. The shared
+  `SwiftRip` scheme lists only `SwiftRipTests`, so select the UI test target explicitly
+  and confirm in the results that its cases ran before claiming UI coverage.
 - `Scripts/swiftrip-script signed-sandbox-rip-smoke --app PATH`: signed-app preflight for
   changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
   access, or signing. It needs a signed app; the DVD and output paths are
@@ -183,7 +189,7 @@ restore.
 | Xcode 27.3 (`27C47`), its Swift and SDK | Shared Mac: `/Applications/Xcode.app` (selected by `xcode-select`). CI: `/Applications/Xcode_27.3.app` on the `xcode-27` image, chosen by `.github/actions/select-xcode` | Mac: Ryan reinstalls the release from the Mac App Store or developer.apple.com, then `sudo xcode-select -s` (needs his password). CI: the action fails closed; wait for an image that has it, or update the action and this file together |
 | Swift scripts (`Scripts/swiftrip-script`) | Built from `Scripts/Package.swift` on each run by the launcher | Rebuilt automatically; delete `Scripts/.build` if the build is stale |
 | `gh` (GitHub CLI) | Shared Mac: MacPorts, `/opt/local/bin/gh`. CI: preinstalled on the runner image | `sudo port install gh` (Ryan's password), then `gh auth login` (Ryan's account) |
-| `git`, `zsh`, `ditto`, `codesign`, `spctl`, `xcrun stapler`/`notarytool`, `shasum`, `otool`, `file` | macOS and Xcode (`/usr/bin`, via `xcrun`) | Come back with macOS or Xcode; reinstall Xcode as above |
+| `git`, `zsh`, `ditto`, `codesign`, `spctl`, `xcrun stapler`/`notarytool`, `shasum`, `otool`, `lipo`, `file` | macOS and Xcode (`/usr/bin`, via `xcrun`) | Come back with macOS or Xcode; reinstall Xcode as above |
 | HandBrakeCLI and `libdvdcss.2.dylib` | Checksummed packages from SwiftRip-Tools' GitHub releases, pinned in `SwiftRip-Tools/Manifest/` | `SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh` restores and verifies them; the sources and build scripts are in fahlman/SwiftRip-Tools at the pinned tags |
 | Sparkle framework and `generate_appcast` | Swift package pinned in `Package.resolved`; `generate_appcast` is in Xcode's resolved package artifacts (`SourcePackages/artifacts/sparkle/Sparkle/bin/`) | `xcodebuild -resolvePackageDependencies -project SwiftRip.xcodeproj`, or pass `--generate-appcast PATH` |
 | Developer ID Application certificate | Shared Mac: Ryan's login keychain. CI: secrets `DEVELOPER_ID_APPLICATION_P12_BASE64` and `DEVELOPER_ID_APPLICATION_P12_PASSWORD`, with `SWIFTRIP_KEYCHAIN_PASSWORD` | Ryan only: export or reissue from his Apple Developer account |

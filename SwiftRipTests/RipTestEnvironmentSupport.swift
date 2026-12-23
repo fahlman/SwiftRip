@@ -119,6 +119,16 @@ extension RipTestSupport {
         )
     }
 
+    /// A folder with a movie to read, in a folder of its own that stands in for a drive.
+    static func makeDVDDirectory(named name: String) throws -> URL {
+        let dvdURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
+        let videoTSURL = dvdURL.appendingPathComponent(DVDVolume.videoTSDirectoryName, isDirectory: true)
+        try FileManager.default.createDirectory(at: videoTSURL, withIntermediateDirectories: true)
+        return dvdURL
+    }
+
     /// Can't read a file's attributes the first time it's asked.
     final class UnreadableOnceFileManager: FileManager, @unchecked Sendable {
         private var hasFailed = false
