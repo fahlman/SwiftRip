@@ -33,7 +33,7 @@ enum DVDSelectionResult: Equatable {
 /// A disc that's being looked at. The same one can be chosen twice.
 private struct PendingDVDSelection {
     let id = UUID()
-    let dvd: DVDVolume
+    let url: URL
 }
 
 /// Runs rips and holds what the main window shows. The window reads `state`'s
@@ -100,18 +100,17 @@ final class RipViewModel {
     func chooseDVD(at url: URL) async -> DVDSelectionResult {
         guard !state.isUsingDVD else { return .ignored }
 
-        let dvd = DVDVolume(url: url)
-        let selection = PendingDVDSelection(dvd: dvd)
+        let selection = PendingDVDSelection(url: url)
         pendingDVDSelection = selection
         let access = environment.dvdInputAccessProvider.startAccessing(url)
-        let isAvailable = await ripEngine.isAvailable(dvd)
+        let dvd = await ripEngine.findDVD(at: url)
 
         guard selection.id == pendingDVDSelection?.id, !state.isUsingDVD else {
             access.stopAccessing()
             return .ignored
         }
         pendingDVDSelection = nil
-        guard isAvailable else {
+        guard let dvd else {
             access.stopAccessing()
             clearDVDSelection()
             return .notADVD
@@ -125,10 +124,10 @@ final class RipViewModel {
     /// A disc that was ejected in Finder or unplugged can't be ripped. Once HandBrake is
     /// running, it finds out by itself, so the disc is let go when it has ended.
     func volumeDidUnmount(at volumeURL: URL) {
-        if pendingDVDSelection?.dvd.isOnVolume(at: volumeURL) == true {
+        if pendingDVDSelection?.url.isOnVolume(at: volumeURL) == true {
             pendingDVDSelection = nil
         }
-        guard state.selectedDVD?.isOnVolume(at: volumeURL) == true else { return }
+        guard state.selectedDVD?.url.isOnVolume(at: volumeURL) == true else { return }
 
         activeStopRequest?.discDidGoAway()
         state.removeDVD()

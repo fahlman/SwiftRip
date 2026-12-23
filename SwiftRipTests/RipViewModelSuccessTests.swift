@@ -120,7 +120,32 @@ struct RipViewModelSuccessTests {
         await viewModel.startRip { _ in }
 
         #expect(inputAccessProvider.accesses.first?.stopCount == 1)
-        #expect(viewModel.commandAvailability.canEject)
+        #expect(viewModel.movieURL == testEnvironment.outputURL)
+    }
+
+    /// Ejecting it would take out the whole drive it's on.
+    @Test func aDVDFolderIsNeverEjected() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        testEnvironment.appSettings.shouldAutoEjectAfterSuccessfulRip = true
+
+        let dvdDeviceEjector = RipTestSupport.RecordingDVDDeviceEjector()
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: true),
+            dvdDeviceEjector: dvdDeviceEjector
+        )
+        #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .selected)
+
+        #expect(await viewModel.startRip { _ in } == .ended)
+        await viewModel.ejectCompletedDVD()
+
+        #expect(dvdDeviceEjector.ejectedURLs.isEmpty)
+        #expect(viewModel.hasSelectedDVD)
+        #expect(!viewModel.commandAvailability.canEject)
+        // It's done, as a disc would be.
+        #expect(!viewModel.commandAvailability.canRip)
+        #expect(viewModel.commandAvailability.canChooseDVD)
     }
 
     @Test func outputCreatedAfterSelectionIsNotOverwritten() async throws {

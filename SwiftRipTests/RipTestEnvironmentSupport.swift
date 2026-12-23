@@ -112,7 +112,8 @@ extension RipTestSupport {
                 libdvdcssPath: libdvdcssURL.path,
                 presetURL: presetURL
             ),
-            dvd: DVDVolume(id: dvdURL.path, name: dvdURL.lastPathComponent, path: dvdURL.path),
+            // It stands in for a disc, although it's a folder here.
+            dvd: DVDVolume(id: dvdURL.path, name: dvdURL.lastPathComponent, path: dvdURL.path, isEjectable: true),
             appSettings: appSettings,
             outputURL: outputURL,
             logDirectory: logDirectory
