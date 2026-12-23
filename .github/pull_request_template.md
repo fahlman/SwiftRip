@@ -1,11 +1,11 @@
 ## Summary
 
-- 
+-
 
 ## Verification
 
 - [ ] Ran `Scripts/swiftrip-script validate-repo`
-- [ ] Ran `xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS'`
+- [ ] Ran `Scripts/swiftrip-script fast-check`, or confirmed that CI ran it with the bundled tools
 - [ ] Confirmed GitHub Actions passed if this changes build, archive, signing, or release behavior
 - [ ] Updated or verified bundled tool artifacts if ripping tools changed
 - [ ] Updated release, security, support, signing, or maintenance docs if behavior changed
@@ -13,4 +13,4 @@
 
 ## Notes
 
-- 
+-

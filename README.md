@@ -14,7 +14,7 @@ It bundles the required ripping tools, checks that they are present before start
 - Stops an active rip and deletes incomplete output.
 - Preserves completed and failed output files.
 - Writes rip logs.
-- Includes the bundled tools' licenses. **Help → Show Licenses** opens the folder they're in.
+- Includes the licenses of the bundled tools and of the libraries inside HandBrakeCLI. **Help → Show Licenses** opens the folder they're in.
 - Ships a signed/notarized Apple silicon app ZIP with Sparkle updates.
 - Is translated into Dutch, French, German, Italian, Japanese, Korean, Brazilian Portuguese, Russian, Spanish, and Simplified and Traditional Chinese.
 - Follows the Mac's light or dark appearance.

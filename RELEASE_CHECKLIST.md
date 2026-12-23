@@ -26,24 +26,20 @@ Scripts/swiftrip-script validate-repo
 
 ## 3. Run Local Tests
 
-- Restore bundled tool artifacts for Apple Silicon:
+- Restore the bundled tools for Apple silicon, analyze the app and run its unit tests:
 
 ```sh
-SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
+Scripts/swiftrip-script fast-check
 ```
 
-- Run the unit test suite:
-
-```sh
-SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
-```
-
+- Confirm that its last line says it passed with the bundled tools.
 
 ## 4. Run the Real App Smoke Test
 
 Run this against a signed release build whenever changes touch ripping, bundled tools, sandbox access, signing, Sparkle, or app lifecycle behavior.
 
 - Launch SwiftRip from a clean install with no saved output folder bookmark.
+- Confirm "Use SwiftRip Responsibly" appears first, and that **I Understand** goes on to the output folder.
 - Choose an output folder when prompted and confirm Settings shows the same folder.
 - Relaunch SwiftRip and confirm the output folder bookmark is reused without a new prompt.
 - Select a mounted DVD and confirm macOS asks for removable volume access when expected.
@@ -54,6 +50,7 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 - Force a rip failure and confirm the failed output and log are preserved for inspection.
 - Confirm Reveal Output and Reveal Log work after success and failure.
 - Confirm auto-eject runs after a successful rip when enabled, and does not run after failure.
+- Eject a disc that another app has a file open on, and confirm SwiftRip says why it couldn't.
 - Confirm the app does not require Homebrew, MacPorts, `/usr/local`, or `/opt/local` runtime libraries.
 
 ## 5. Version the Release
@@ -68,7 +65,7 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 Before publishing, and before any tag that triggers publishing:
 
 - If Sparkle changed, confirm `Package.resolved` points to the exact official Sparkle release tag commit and that `SwiftRip/Resources/Licenses/Sparkle_LICENSE` matches that commit's `LICENSE`.
-- The publisher (`Scripts/swiftrip-script release-sparkle`) expands the final ZIP after notarization and stops before uploading unless `SwiftRip.app/Contents/Resources` holds `LICENSE` (SwiftRip's MIT notice), `Sparkle_LICENSE`, `HandBrake_COPYING`, and `libdvdcss_COPYING`, each byte-for-byte identical to the copy at the release commit. Publication stays blocked whenever that check cannot run or fails; never publish a ZIP by another route around it.
+- The publisher (`Scripts/swiftrip-script release-sparkle`) expands the final ZIP after notarization and stops before uploading unless `SwiftRip.app/Contents/Resources` holds `LICENSE` (SwiftRip's MIT notice), `Sparkle_LICENSE`, `HandBrake_COPYING`, `HandBrake_LIBRARY_LICENSES`, and `libdvdcss_COPYING`, each byte-for-byte identical to the copy at the release commit. Publication stays blocked whenever that check cannot run or fails; never publish a ZIP by another route around it.
 
 Prerequisites:
 
@@ -105,7 +102,7 @@ The expected public artifacts are:
 
 - If HandBrakeCLI or libdvdcss changed, follow [`Docs/BundledTools.md`](Docs/BundledTools.md).
 - If Sparkle changed, confirm the release workflow can access the Sparkle signing key.
-- Confirm the published ZIP still contains the four license notices that step 6 checked before upload.
+- Confirm the published ZIP still contains the license notices that step 6 checked before upload.
 - Confirm `THIRD_PARTY_NOTICES.md` lists the exact HandBrake and libdvdcss versions shipped.
 - Confirm `SOURCE_OFFER.md` points to the matching SwiftRip, SwiftRip-Tools, SwiftRip-HandBrake, and SwiftRip-libdvdcss sources.
 - Confirm SwiftRip-Tools release assets and checksums match the manifests consumed by this repository.

@@ -37,9 +37,9 @@ The SwiftRip-Tools upstream workflow updates the bundled tools automatically:
 3. Build and verify the Apple silicon artifacts.
 4. Publish the packages to the SwiftRip-Tools GitHub release.
 5. Dispatch the exact tool revision to SwiftRip.
-6. Update the manifest copies, provenance, and app version in SwiftRip.
+6. Update the manifest copies, the list of the libraries inside HandBrakeCLI, provenance, and app version in SwiftRip.
 7. Push a new SwiftRip version tag for the GitHub release workflow.
 8. Run the app test suite and signed real-DVD smoke test as part of release verification.
-9. Update bundled license notices if upstream license text or included components changed.
+9. Update the other bundled license notices if upstream license text or included components changed.
 
 SwiftRip releases intentionally consume the exact tool revision delivered by the automatic update event; the app version tag is the release boundary.

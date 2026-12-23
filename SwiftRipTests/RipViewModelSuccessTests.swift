@@ -10,6 +10,58 @@ import Testing
 @MainActor
 struct RipViewModelSuccessTests {
 
+    /// HandBrake skips what it can't read and exits with code 0 either way.
+    @Test(arguments: [false, true])
+    func aMovieWithMissingPartsIsReportedAndKeepsTheDisc(_ hasReadError: Bool) async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+        testEnvironment.appSettings.shouldAutoEjectAfterSuccessfulRip = true
+
+        let runner = RipTestSupport.ScriptedHandBrakeRunner()
+        runner.print("[11:35:06] Starting work at: Sat May 23 11:35:06 2026\n", to: .standardError)
+        runner.print("[11:35:06]   + /Volumes/ERROR: dvdnav: Read Error/Movie\n", to: .standardError)
+        runner.print("Encoding: task 1 of 1, 50.00 %\n")
+        if hasReadError {
+            runner.print("ERROR: dvdnav: Read Error, Error reading NAV packet.\n", to: .standardError)
+        }
+        runner.exit(code: 0)
+
+        let ripNotifier = RipTestSupport.RecordingRipNotifier()
+        let dvdDeviceEjector = RipTestSupport.RecordingDVDDeviceEjector()
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: runner,
+            ripNotifier: ripNotifier,
+            dvdDeviceEjector: dvdDeviceEjector
+        )
+        let result = await viewModel.startRip { _ in }
+
+        #expect(ripNotifier.completedOutputURLs == [testEnvironment.outputURL])
+        #expect(ripNotifier.missingPartsValues == [hasReadError])
+        #expect(testEnvironment.outputPaths == ["Movie.m4v"])
+        // Ejecting the disc clears the window's link to the log.
+        let logURL = try #require(FileManager.default.contentsOfDirectory(
+            at: testEnvironment.logDirectory,
+            includingPropertiesForKeys: nil
+        ).first)
+        let logText = try String(contentsOf: logURL, encoding: .utf8)
+        let missingParts = AppStrings.missingParts(fileName: "Movie.m4v")
+        #expect(logText.contains(missingParts) == hasReadError)
+        #expect(logText.contains(AppStrings.ripLogRipCompletedSuccessfully()) == !hasReadError)
+        #expect(logText.contains("Outcome: Completed") == !hasReadError)
+
+        if hasReadError {
+            let logStatus = AppStrings.logSaved(to: try #require(viewModel.logFileURL).path)
+            #expect(result == .endedWithMissingParts(message: "\(missingParts) \(logStatus)"))
+            #expect(viewModel.movieHasMissingParts)
+            #expect(dvdDeviceEjector.ejectedURLs.isEmpty)
+            #expect(viewModel.commandAvailability.canEject)
+        } else {
+            #expect(result == .ended)
+            #expect(dvdDeviceEjector.ejectedURLs == [testEnvironment.dvd.url])
+        }
+    }
+
     @Test func successfulRipKeepsOutputFileAndRevealsIt() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
@@ -64,7 +116,7 @@ struct RipViewModelSuccessTests {
             logDirectoryURL: testEnvironment.logDirectory
         )
 
-        #expect(viewModel.chooseDVD(at: URL(fileURLWithPath: testEnvironment.dvd.path, isDirectory: true)))
+        #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .selected)
         await viewModel.startRip { _ in }
 
         #expect(inputAccessProvider.accesses.first?.stopCount == 1)
@@ -164,13 +216,67 @@ struct RipViewModelSuccessTests {
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
             runner: runner,
-            dvdDeviceEjector: RipTestSupport.ThrowingDVDDeviceEjector(errorDescription: "Could not eject disc")
+            dvdDeviceEjector: RipTestSupport.ThrowingDVDDeviceEjector(
+                error: CocoaError(.fileManagerUnmountUnknown, userInfo: [NSLocalizedDescriptionKey: "Could not eject disc"])
+            )
         )
 
-        await viewModel.startRip { _ in }
+        #expect(await viewModel.startRip { _ in } == .notEjected(message: "Could not eject disc"))
 
         #expect(FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
         #expect(viewModel.commandAvailability.canEject)
-        #expect(viewModel.statusMessage == "Could not eject disc")
+        #expect(viewModel.ejectFailureMessage == "Could not eject disc")
+    }
+
+    /// macOS says only that the disk couldn't be ejected, so SwiftRip has to say why.
+    @Test func aDiscInUseIsNamedAsTheReason() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let busy = CocoaError(.fileManagerUnmountBusy, userInfo: [NSLocalizedDescriptionKey: "Could not eject disc"])
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: true),
+            dvdDeviceEjector: RipTestSupport.ThrowingDVDDeviceEjector(error: busy)
+        )
+        await viewModel.startRip { _ in }
+        await viewModel.ejectCompletedDVD()
+
+        #expect(viewModel.ejectFailureMessage == AppStrings.ejectFailedDVDInUse)
+    }
+
+    /// The window keeps working while a drive ejects, but nothing may use the disc.
+    @Test func nothingElseUsesADiscThatIsBeingEjected() async throws {
+        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
+        defer { testEnvironment.cleanup() }
+
+        let ejector = RipTestSupport.SlowDVDDeviceEjector()
+        let viewModel = RipTestSupport.makeRunnableViewModel(
+            environment: testEnvironment,
+            runner: RipTestSupport.StubHandBrakeRunner(exitCode: 0, writesOutput: true),
+            dvdDeviceEjector: ejector
+        )
+        await viewModel.startRip { _ in }
+        let ejectTask = Task { await viewModel.ejectCompletedDVD() }
+        await RipTestSupport.waitUntil { ejector.ejectCount == 1 }
+
+        #expect(!viewModel.commandAvailability.canChooseDVD)
+        #expect(!viewModel.commandAvailability.canRip)
+        #expect(!viewModel.commandAvailability.canEject)
+        #expect(await viewModel.chooseDVD(at: testEnvironment.dvd.url) == .ignored)
+        #expect(await viewModel.startRip { _ in } == .ignored)
+        await viewModel.ejectCompletedDVD()
+        #expect(ejector.ejectCount == 1)
+        #expect(viewModel.selectedDVD == testEnvironment.dvd)
+
+        // It fails, so the disc is still in and can be ejected again.
+        ejector.finishEjecting()
+        await ejectTask.value
+        #expect(viewModel.commandAvailability.canEject)
+        #expect(viewModel.ejectFailureMessage != nil)
+        await viewModel.ejectCompletedDVD()
+        #expect(ejector.ejectCount == 2)
+        #expect(!viewModel.hasSelectedDVD)
+        #expect(viewModel.commandAvailability.canChooseDVD)
     }
 }
