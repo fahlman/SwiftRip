@@ -37,11 +37,11 @@ The update workflows are switched off, as [`GitHubActionsRelease.md`](GitHubActi
 3. Build and verify the Apple silicon artifacts.
 4. Publish the packages to the SwiftRip-Tools GitHub release.
 5. Dispatch the exact tool revision to SwiftRip.
-6. Open a pull request in SwiftRip with the new manifest and provenance.
+6. Open a pull request in SwiftRip with the new manifest, provenance, and list of the libraries inside HandBrakeCLI.
 
 Before merging that pull request:
 
-- Update the bundled license notices if the upstream license text or included components changed.
+- Update the other bundled license notices if the upstream license text or included components changed.
 - Confirm its CI run fetched the new tools and ran the app tests with them, as [`REPO_AGENTS.md`](../REPO_AGENTS.md#the-fast-check) says.
 
 Before releasing it, run the signed real-DVD smoke test in [`RELEASE_CHECKLIST.md`](../RELEASE_CHECKLIST.md).
