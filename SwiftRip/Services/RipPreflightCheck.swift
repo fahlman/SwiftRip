@@ -5,7 +5,7 @@
 
 import Foundation
 
-struct RipPreflightCheck {
+nonisolated struct RipPreflightCheck {
     let configuration: RipConfiguration
     let fileManager: FileManager
 
@@ -45,7 +45,7 @@ struct RipPreflightCheck {
     }
 }
 
-struct RipPostflightCheck {
+nonisolated struct RipPostflightCheck {
     let fileManager: FileManager
 
     func failureMessage(outputURL: URL) -> String? {

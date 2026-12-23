@@ -10,11 +10,10 @@ import Testing
 @MainActor
 struct OutputURLResolverTests {
 
-    @Test func normalizesExtensionToM4V() {
-        let resolver = OutputURLResolver(fileManager: .default)
+    @Test func anIncompleteMovieKeepsItsNameAndExtension() {
+        let outputURL = URL(fileURLWithPath: "/Movies/Dr. No.m4v")
 
-        #expect(resolver.normalizedMovieURL(for: URL(fileURLWithPath: "/tmp/Movie.mp4")).path == "/tmp/Movie.m4v")
-        #expect(resolver.normalizedMovieURL(for: URL(fileURLWithPath: "/tmp/Movie.M4V")).path == "/tmp/Movie.M4V")
+        #expect(OutputURLResolver.incompleteURL(for: outputURL).path == "/Movies/Dr. No (incomplete).m4v")
     }
 
     @Test func availableURLAvoidsExistingFiles() throws {

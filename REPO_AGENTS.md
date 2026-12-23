@@ -9,7 +9,8 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   has a VIDEO_TS folder, runs bundled HandBrakeCLI, presents progress, and
   records logs.
 - Preserve rip lifecycle semantics: cancellation deletes incomplete output;
-  completed and failed output and diagnostic logs remain available.
+  completed and failed output and diagnostic logs remain available. Only a
+  finished movie gets the name of one.
 - Bundled tool maintenance belongs to three repositories: SwiftRip-Tools builds
   and packages the tools; SwiftRip-HandBrake carries SwiftRip's HandBrake patch
   (app-bundle libdvdcss loading) in tagged source; SwiftRip-libdvdcss holds the

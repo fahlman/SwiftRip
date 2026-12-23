@@ -5,23 +5,41 @@
 
 import Foundation
 
-struct RipRequest: Sendable {
+nonisolated struct RipPlan: Sendable {
     let input: DVDVolume
+    /// The name asked for, or the next free one. Another app's file can be there by
+    /// the time the rip ends.
     let outputURL: URL
-    let logDirectoryURL: URL
-}
-
-struct RipPlan: Sendable {
-    let request: RipRequest
     /// Where HandBrake is told to write the movie.
     let movieURL: URL
-    let session: RipSession
     let arguments: [String]
 }
 
-enum RipResult: Sendable {
-    case completed(exitCode: Int32, movieURL: URL)
-    case failed(exitCode: Int32, placement: RipPlacement)
+/// Why HandBrake gave up, as far as a user can do something about it.
+nonisolated enum RipFailureCause: Equatable, Sendable {
+    case noMovieFound
+    case unreadableDisc
+    case fullOutputDrive
+    case unknown
+
+    var message: String {
+        switch self {
+        case .noMovieFound:
+            return AppStrings.noMovieFound
+        case .unreadableDisc:
+            return AppStrings.unreadableDVD
+        case .fullOutputDrive:
+            return AppStrings.outputDriveFull
+        case .unknown:
+            return AppStrings.ripNotCompleted
+        }
+    }
+}
+
+nonisolated enum RipResult: Sendable {
+    /// The movie has parts missing if HandBrake couldn't read all of the disc.
+    case completed(exitCode: Int32, movieURL: URL, hasMissingParts: Bool)
+    case failed(exitCode: Int32, cause: RipFailureCause, placement: RipPlacement)
     /// The URL is nil if HandBrake left no file.
     case outputValidationFailed(exitCode: Int32, movieURL: URL?, message: String)
     /// The exit code is nil if HandBrake never launched.
@@ -29,46 +47,59 @@ enum RipResult: Sendable {
     case preflightFailed(message: String)
 }
 
-enum RipToolOutputChannel: Equatable, Sendable {
-    case standardOutput
-    case standardError
-}
-
-struct RipToolOutput: Sendable {
-    let channel: RipToolOutputChannel
-    let text: String
-}
-
-enum RipEngineEvent: Sendable {
-    case sessionPrepared(RipPlan)
-    case encodingStarted(DVDVolume)
+nonisolated enum RipEngineEvent: Sendable {
+    /// There's no disc to rip any more, however the rip then ends. macOS doesn't always
+    /// say so itself.
+    case discFoundMissing
+    case encodingStarted
     /// HandBrake has scanned the disc and is writing the movie here.
     case movieStarted(URL)
-    case toolOutput(RipToolOutput)
-    case progressUpdated(HandBrakeProgressUpdate)
+    /// Text HandBrake printed, for the log. It reports its progress five times a second,
+    /// so only the first report of each percent is here.
+    case toolOutput(String)
+    case progressUpdated(RipProgress)
     case workingFolderKept(message: String)
     case finished(RipResult)
 }
 
-private nonisolated struct RipPreflightFailure: Error {
-    let message: String
+private nonisolated enum RipPreflightFailure: Error {
+    case missingDisc
+    case other(message: String)
 }
 
-struct RipEngine: Sendable {
+/// Does a rip's file work. The disc and the output folder can be on a network or
+/// sleeping drive, where that takes seconds, so none of it runs on the main actor.
+nonisolated struct RipEngine: Sendable {
     private static let unknownExitCode: Int32 = -1
 
     let configuration: RipConfiguration
-    let fileManager: FileManager
+    /// Safe to share between tasks: Apple documents file managers as safe on any
+    /// thread unless they have a delegate, and SwiftRip never sets one.
+    nonisolated(unsafe) let fileManager: FileManager
     let handBrakeRunner: HandBrakeRunning
+
+    @concurrent
+    func isAvailable(_ dvd: DVDVolume) async -> Bool {
+        dvd.isAvailable(using: fileManager)
+    }
+
+    @concurrent
+    func makePlan(for input: DVDVolume, outputURL requestedURL: URL) async -> RipPlan {
+        let outputURL = OutputURLResolver(fileManager: fileManager).availableURL(for: requestedURL)
+        let movieURL = RipWorkingFolder.movieURL(for: outputURL)
+        return RipPlan(
+            input: input,
+            outputURL: outputURL,
+            movieURL: movieURL,
+            arguments: configuration.handBrakeArguments(input: input, outputURL: movieURL)
+        )
+    }
 
     /// Runs one rip. `.finished` comes only once no HandBrake process is left,
     /// including after a stop.
-    func events(for request: RipRequest, stopRequest: RipStopRequest) -> AsyncStream<RipEngineEvent> {
+    func events(for plan: RipPlan, stopRequest: RipStopRequest) -> AsyncStream<RipEngineEvent> {
         AsyncStream { continuation in
             Task {
-                let plan = makePlan(for: request)
-                continuation.yield(.sessionPrepared(plan))
-
                 if stopRequest.isRequested {
                     continuation.yield(.finished(.canceled(exitCode: nil, cleanup: .noMovie)))
                     continuation.finish()
@@ -79,15 +110,25 @@ struct RipEngine: Sendable {
                 switch makeWorkingFolder(for: plan) {
                 case .success(let folder):
                     workingFolder = folder
-                case .failure(let failure):
-                    continuation.yield(.finished(.preflightFailed(message: failure.message)))
+                case .failure(.missingDisc):
+                    // If the user had given up on the disc by now, that's how the rip ends.
+                    let result = stopRequest.isRequested
+                        ? RipResult.canceled(exitCode: nil, cleanup: .noMovie)
+                        : RipResult.preflightFailed(message: AppStrings.dvdNoLongerAvailable)
+                    continuation.yield(.discFoundMissing)
+                    continuation.yield(.finished(result))
+                    continuation.finish()
+                    return
+                case .failure(.other(let message)):
+                    continuation.yield(.finished(.preflightFailed(message: message)))
                     continuation.finish()
                     return
                 }
 
-                continuation.yield(.encodingStarted(request.input))
+                continuation.yield(.encodingStarted)
 
-                var hasStartedMovie = false
+                var loggedPercent: Int?
+                var diagnostics = HandBrakeDiagnostics()
                 var outcome = HandBrakeOutcome.exited(code: Self.unknownExitCode)
                 for await event in handBrakeRunner.events(
                     executablePath: configuration.handBrakeCLIPath,
@@ -96,21 +137,30 @@ struct RipEngine: Sendable {
                 ) {
                     switch event {
                     case .output(let output):
-                        let toolOutput = RipToolOutput(handBrakeOutput: output)
-                        continuation.yield(.toolOutput(toolOutput))
-                        if let progress = HandBrakeProgressParser.progressUpdate(from: output.text) {
-                            if !hasStartedMovie {
-                                hasStartedMovie = true
-                                continuation.yield(.movieStarted(workingFolder.movieURL))
-                            }
-                            continuation.yield(.progressUpdated(progress))
+                        diagnostics.read(output)
+                        guard let progress = HandBrakeProgressParser.progress(from: output.text) else {
+                            continuation.yield(.toolOutput(output.text))
+                            continue
                         }
+                        if loggedPercent == nil {
+                            continuation.yield(.movieStarted(workingFolder.movieURL))
+                        }
+                        if progress.percent != loggedPercent {
+                            loggedPercent = progress.percent
+                            continuation.yield(.toolOutput(output.text))
+                        }
+                        continuation.yield(.progressUpdated(progress))
                     case .ended(let handBrakeOutcome):
                         outcome = handBrakeOutcome
                     }
                 }
 
-                let result = settleMovie(in: workingFolder, after: outcome, requestedURL: request.outputURL)
+                let result = settleMovie(
+                    in: workingFolder,
+                    after: outcome,
+                    requestedURL: plan.outputURL,
+                    diagnostics: diagnostics
+                )
                 if let message = workingFolder.removeIfEmpty() {
                     continuation.yield(.workingFolderKept(message: message))
                 }
@@ -120,35 +170,19 @@ struct RipEngine: Sendable {
         }
     }
 
-    private func makePlan(for request: RipRequest) -> RipPlan {
-        let movieURL = RipWorkingFolder.movieURL(for: request.outputURL)
-        let arguments = configuration.handBrakeArguments(input: request.input, outputURL: movieURL)
-        let session = RipSession(
-            input: request.input,
-            outputURL: request.outputURL,
-            arguments: arguments,
-            logDirectoryURL: request.logDirectoryURL,
-            executablePath: configuration.handBrakeCLIPath,
-            libdvdcssPath: configuration.libdvdcssPath,
-            presetURL: configuration.presetURL
-        )
-
-        return RipPlan(request: request, movieURL: movieURL, session: session, arguments: arguments)
-    }
-
     /// Creating the folder is also what shows that the output folder can be written to.
     private func makeWorkingFolder(for plan: RipPlan) -> Result<RipWorkingFolder, RipPreflightFailure> {
-        let outputURL = plan.request.outputURL
         if let message = RipPreflightCheck(configuration: configuration, fileManager: fileManager)
-            .failureMessage(outputURL: outputURL) {
-            return .failure(RipPreflightFailure(message: message))
+            .failureMessage(outputURL: plan.outputURL) {
+            return .failure(.other(message: message))
         }
+        guard plan.input.isAvailable(using: fileManager) else { return .failure(.missingDisc) }
 
         do {
             return .success(try RipWorkingFolder(creatingFolderFor: plan.movieURL, fileManager: fileManager))
         } catch {
-            return .failure(RipPreflightFailure(message: AppStrings.outputDirectoryNotWritable(
-                outputURL.deletingLastPathComponent().path,
+            return .failure(.other(message: AppStrings.outputDirectoryNotWritable(
+                plan.outputURL.deletingLastPathComponent().path,
                 errorDescription: error.localizedDescription
             )))
         }
@@ -159,27 +193,44 @@ struct RipEngine: Sendable {
     private func settleMovie(
         in workingFolder: RipWorkingFolder,
         after outcome: HandBrakeOutcome,
-        requestedURL: URL
+        requestedURL: URL,
+        diagnostics: HandBrakeDiagnostics
     ) -> RipResult {
         switch outcome {
         case .exited(let exitCode):
+            // Only a finished movie gets the name of one.
+            let isFinished = exitCode == 0 && !workingFolder.hasEmptyMovie
             return result(
                 exitCode: exitCode,
-                placement: workingFolder.moveMovie(to: requestedURL),
-                requestedURL: requestedURL
+                placement: workingFolder.moveMovie(
+                    to: isFinished ? requestedURL : OutputURLResolver.incompleteURL(for: requestedURL)
+                ),
+                requestedURL: requestedURL,
+                diagnostics: diagnostics
             )
         case .stopped(let exitCode):
             return .canceled(exitCode: exitCode, cleanup: workingFolder.deleteMovie())
         case .stoppedBeforeLaunch:
             return .canceled(exitCode: nil, cleanup: .noMovie)
+        case .discGoneBeforeLaunch:
+            return .preflightFailed(message: AppStrings.dvdNoLongerAvailable)
         case .launchFailed:
-            return .failed(exitCode: Self.unknownExitCode, placement: .noMovie)
+            return .failed(exitCode: Self.unknownExitCode, cause: .unknown, placement: .noMovie)
         }
     }
 
-    private func result(exitCode: Int32, placement: RipPlacement, requestedURL: URL) -> RipResult {
+    private func result(
+        exitCode: Int32,
+        placement: RipPlacement,
+        requestedURL: URL,
+        diagnostics: HandBrakeDiagnostics
+    ) -> RipResult {
         guard exitCode == 0 else {
-            return .failed(exitCode: exitCode, placement: placement)
+            return .failed(
+                exitCode: exitCode,
+                cause: diagnostics.failureCause(exitCode: exitCode),
+                placement: placement
+            )
         }
 
         switch placement {
@@ -187,7 +238,7 @@ struct RipEngine: Sendable {
             if let message = RipPostflightCheck(fileManager: fileManager).failureMessage(outputURL: movieURL) {
                 return .outputValidationFailed(exitCode: exitCode, movieURL: movieURL, message: message)
             }
-            return .completed(exitCode: exitCode, movieURL: movieURL)
+            return .completed(exitCode: exitCode, movieURL: movieURL, hasMissingParts: diagnostics.hasMissingParts)
         case let .notMoved(movieURL, message):
             return .outputValidationFailed(exitCode: exitCode, movieURL: movieURL, message: message)
         case .noMovie:
@@ -196,24 +247,6 @@ struct RipEngine: Sendable {
                 movieURL: nil,
                 message: AppStrings.outputFileMissing(requestedURL.path)
             )
-        }
-    }
-}
-
-private extension RipToolOutput {
-    init(handBrakeOutput: HandBrakeOutput) {
-        self.channel = RipToolOutputChannel(handBrakeOutput.channel)
-        self.text = handBrakeOutput.text
-    }
-}
-
-private extension RipToolOutputChannel {
-    init(_ handBrakeOutputChannel: HandBrakeOutputChannel) {
-        switch handBrakeOutputChannel {
-        case .standardOutput:
-            self = .standardOutput
-        case .standardError:
-            self = .standardError
         }
     }
 }
