@@ -81,6 +81,20 @@ enum AppStrings {
         String(format: localized("Ripping %@..."), dvdName)
     }
 
+    private static let remainingTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        return formatter
+    }()
+
+    static func remainingTime(_ remainingTime: TimeInterval) -> String {
+        let now = Date()
+        return remainingTimeFormatter.localizedString(
+            for: Date(timeInterval: remainingTime, since: now),
+            relativeTo: now
+        )
+    }
+
     nonisolated static func percentComplete(_ percent: Int) -> String {
         String(format: localized("%d percent"), percent)
     }
