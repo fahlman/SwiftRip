@@ -77,8 +77,8 @@ struct ConsumeToolsUpdate {
             throw ScriptFailure.usage("ERROR: Source commit must be a full 40-character SHA: \(commit)")
         }
 
-        let manifestURL = URL(string: "https://raw.githubusercontent.com/\(options.toolsRepository)/\(update.toolsRevision)/Manifest/swiftrip-tools.json")!
-        let manifest = try await download(manifestURL)
+        let toolsFiles = URL(string: "https://raw.githubusercontent.com/\(options.toolsRepository)/\(update.toolsRevision)/")!
+        let manifest = try await download(toolsFiles.appending(path: "Manifest/swiftrip-tools.json"))
         let manifestVersion = try packageVersion(in: manifest, name: "swiftrip-tools.json")
         if manifestVersion != update.packageVersion {
             throw ScriptFailure("ERROR: swiftrip-tools.json does not contain package version \(update.packageVersion):\n\(manifestVersion)")
@@ -90,6 +90,10 @@ struct ConsumeToolsUpdate {
         }
 
         // Check every document edit before writing any of them.
+        let libraryLicenses = try await download(toolsFiles.appending(path: "LIBRARY_LICENSES.md"))
+        try ProvenanceDocuments.requireLibraryLicenses(
+            String(decoding: libraryLicenses, as: UTF8.self), madeFrom: update.handBrakeSourceCommit
+        )
         var notices = ProvenanceDocuments.settingSourceTags(
             handBrake: update.handBrakeSourceTag, libdvdcss: update.libdvdcssSourceTag,
             in: try repository.thirdPartyNotices.readText()
@@ -105,6 +109,7 @@ struct ConsumeToolsUpdate {
         guard let checkout = try UpdateCheckout(repository, name: "tools-\(update.packageVersion)") else { return }
 
         try manifest.write(to: repository.toolsManifest)
+        try libraryLicenses.write(to: repository.libraryLicenses)
         try repository.thirdPartyNotices.writeText(notices)
         try repository.sourceOffer.writeText(offer)
 
@@ -112,7 +117,10 @@ struct ConsumeToolsUpdate {
         try RepositoryValidation.run(repository)
 
         try checkout.propose(
-            files: [repository.toolsManifest, repository.thirdPartyNotices, repository.sourceOffer],
+            files: [
+                repository.toolsManifest, repository.libraryLicenses,
+                repository.thirdPartyNotices, repository.sourceOffer
+            ],
             title: "Update bundled tools to HandBrake \(update.handBrakeVersion) and libdvdcss \(update.libdvdcssVersion)",
             description: update.description,
             author: "SwiftRip tools update"

@@ -97,6 +97,7 @@ struct BundleIntegrityTests {
             "LICENSE",
             "Sparkle_LICENSE",
             "HandBrake_COPYING",
+            "HandBrake_LIBRARY_LICENSES",
             "libdvdcss_COPYING"
         ]
 

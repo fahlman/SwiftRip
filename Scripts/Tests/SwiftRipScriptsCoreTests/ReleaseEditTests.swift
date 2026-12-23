@@ -221,6 +221,22 @@ struct ProvenanceDocumentTests {
         }
     }
 
+    @Test func refusesALibraryListMadeFromAnotherCommit() throws {
+        let list = "This list was made from the archives that a build of SwiftRip-HandBrake commit `\(oldRevision)` downloaded."
+        try ProvenanceDocuments.requireLibraryLicenses(list, madeFrom: oldRevision)
+        #expect(throws: ScriptFailure.self) {
+            try ProvenanceDocuments.requireLibraryLicenses(list, madeFrom: newRevision)
+        }
+    }
+
+    /// Someone who changes the tools by hand has to bring their library list too.
+    @Test func thisRepositorysLibraryListIsForItsTools() throws {
+        let repository = Repository.current()
+        let manifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: repository.toolsManifest))
+        let version = try #require(manifest["version"]?.firstMatch(of: /^handbrake-([0-9.]+)-/)).1
+        #expect(try repository.libraryLicenses.readText().contains("\nHandBrakeCLI \(version) contains these free libraries."))
+    }
+
     @Test func replacesSourceTags() {
         let updated = ProvenanceDocuments.settingSourceTags(
             handBrake: "swiftrip-handbrake-1.12.0", libdvdcss: "swiftrip-libdvdcss-1.7.0", in: notices
