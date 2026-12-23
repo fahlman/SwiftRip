@@ -26,7 +26,7 @@ struct ContentView: View {
             progress: viewModel.progress,
             remainingTimeText: remainingTimeText,
             displayName: viewModel.dvdDisplayName,
-            accessibilityValue: dvdStatusAccessibilityValue
+            spokenStatus: viewModel.spokenStatus
         )
         .padding()
         .frame(
@@ -63,7 +63,7 @@ struct ContentView: View {
             }
             Task { @MainActor in
                 await Task.yield()
-                presentFirstRunPromptsIfNeeded()
+                await presentFirstRunPromptsIfNeeded()
             }
         }
         .onChange(of: viewModel.isEncoding) { _, isEncoding in
@@ -107,30 +107,10 @@ struct ContentView: View {
         chooseDVD(at: url)
     }
 
-    private var dvdStatusAccessibilityValue: String {
-        if viewModel.isEncoding, let selectedDVDName = viewModel.selectedDVDName {
-            return ([
-                AppStrings.ripping(selectedDVDName),
-                AppStrings.percentComplete(viewModel.progress.percent),
-                remainingTimeText
-            ] as [String?])
-                .compactMap(\.self)
-                .joined(separator: " ")
-        }
-
-        return viewModel.dvdDisplayName
-    }
-
     private var remainingTimeText: String? {
         guard viewModel.isEncoding, let remainingTime = viewModel.progress.remainingTime else { return nil }
 
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        let now = Date()
-        return formatter.localizedString(
-            for: Date(timeInterval: remainingTime, since: now),
-            relativeTo: now
-        )
+        return AppStrings.remainingTime(remainingTime)
     }
 
     private func startRip() {
@@ -145,6 +125,10 @@ struct ContentView: View {
             case .ignored, .ended:
                 break
             case .needsOutputDirectory:
+                // This asks for the folder, so the look from when the window opened mustn't ask too.
+                hasPresentedInitialOutputDirectoryPrompt = true
+                await alerts.ripDidEnd()
+                guard viewModel.commandAvailability.canRip else { return }
                 presentOutputDirectoryPicker(
                     purpose: .startRip,
                     message: AppStrings.outputFolderPermissionMessage
@@ -155,14 +139,14 @@ struct ContentView: View {
         }
     }
 
-    private func presentFirstRunPromptsIfNeeded() {
+    private func presentFirstRunPromptsIfNeeded() async {
         guard presentUsageNoticeIfNeeded() else { return }
-        presentInitialOutputDirectoryPromptIfNeeded()
+        await presentInitialOutputDirectoryPromptIfNeeded()
     }
 
     private func presentUsageNoticeIfNeeded() -> Bool {
         guard !hasPresentedUsageNotice else { return true }
-        guard !FirstRunUsageNoticePrompter.isSuppressed() else { return true }
+        guard !LaunchSwitches.current.hidesUsageNotice else { return true }
         guard !viewModel.hasAcknowledgedCurrentUsageNotice else { return true }
 
         hasPresentedUsageNotice = true
@@ -172,13 +156,22 @@ struct ContentView: View {
 
     private func acknowledgeUsageNotice() {
         viewModel.acknowledgeCurrentUsageNotice()
-        presentFirstRunPromptsIfNeeded()
+        Task {
+            await presentFirstRunPromptsIfNeeded()
+        }
     }
 
-    private func presentInitialOutputDirectoryPromptIfNeeded() {
+    private func presentInitialOutputDirectoryPromptIfNeeded() async {
+        await viewModel.findOutputDirectory()
+
+        // The user may have gone on while a slow drive was looked for. A rip asks for
+        // a folder if it needs one.
+        guard !viewModel.isEncoding else { return }
+        guard !isDVDPickerPresented, !isOutputDirectoryPickerPresented, alerts.current?.kind != .warning else { return }
         guard !hasPresentedInitialOutputDirectoryPrompt else { return }
-        guard !FirstRunOutputPermissionPrompter.isSuppressed() else { return }
-        guard FirstRunOutputPermissionPrompter.isForced() || viewModel.needsOutputDirectoryPermission else { return }
+        let switches = LaunchSwitches.current
+        guard !switches.hidesOutputFolderPrompt else { return }
+        guard switches.forcesOutputFolderPrompt || viewModel.needsOutputDirectoryPermission else { return }
 
         hasPresentedInitialOutputDirectoryPrompt = true
         presentOutputDirectoryPicker(
@@ -240,7 +233,9 @@ struct ContentView: View {
     private func ejectDVD() {
         guard viewModel.commandAvailability.canEject else { return }
 
-        viewModel.ejectCompletedDVD()
+        Task {
+            await viewModel.ejectCompletedDVD()
+        }
     }
 
     private func revealOutput() {
@@ -253,23 +248,6 @@ struct ContentView: View {
         NSWorkspace.shared.activateFileViewerSelecting([logFileURL])
     }
 
-}
-
-private enum FirstRunUsageNoticePrompter {
-    static func isSuppressed(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        if AppLaunchConfiguration.isRunningUnderXCTest(environment: environment, arguments: arguments) {
-            return true
-        }
-
-        return AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_SUPPRESS_USAGE_NOTICE",
-            environment: environment,
-            arguments: arguments
-        )
-    }
 }
 
 #Preview {
