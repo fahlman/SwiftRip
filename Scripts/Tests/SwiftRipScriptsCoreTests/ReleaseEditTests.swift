@@ -242,6 +242,22 @@ struct ProvenanceDocumentTests {
         }
     }
 
+    @Test func refusesALibraryListMadeFromAnotherCommit() throws {
+        let list = "This list was made from the archives that a build of SwiftRip-HandBrake commit `\(oldRevision)` downloaded."
+        try ProvenanceDocuments.requireLibraryLicenses(list, madeFrom: oldRevision)
+        #expect(throws: ScriptFailure.self) {
+            try ProvenanceDocuments.requireLibraryLicenses(list, madeFrom: newRevision)
+        }
+    }
+
+    /// Someone who changes the tools by hand has to bring their library list too.
+    @Test func thisRepositorysLibraryListIsForItsTools() throws {
+        let repository = Repository.current()
+        let manifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: repository.toolsManifest))
+        let version = try #require(manifest["version"]?.firstMatch(of: /^handbrake-([0-9.]+)-/)).1
+        #expect(try repository.libraryLicenses.readText().contains("\nHandBrakeCLI \(version) contains these free libraries."))
+    }
+
     @Test func replacesSourceTags() {
         let updated = ProvenanceDocuments.settingSourceTags(
             handBrake: "swiftrip-handbrake-1.12.0", libdvdcss: "swiftrip-libdvdcss-1.7.0", in: notices
@@ -290,6 +306,28 @@ struct ReleaseCheckTests {
         #expect(problems.count == 2)
         #expect(problems.contains { $0.hasPrefix("LICENSE ") })
         #expect(problems.contains { $0.hasPrefix("Sparkle_LICENSE ") })
+    }
+
+    /// macOS's own tools hold Intel code as well as Apple silicon code.
+    @Test func refusesABinaryThatIsNotOnlyArm64() throws {
+        #expect(throws: ScriptFailure.self) {
+            try BinaryChecks.requireArm64Only(URL(filePath: "/bin/ls"), label: "ls")
+        }
+    }
+
+    @Test(arguments: ["/opt/local/lib", "/opt/homebrew/opt/x264/lib", "/usr/local/lib"])
+    func refusesLibrariesUsersDoNotHave(_ folder: String) throws {
+        let system = "\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)"
+        let binary = "/usr/local/build/HandBrakeCLI:"
+        try BinaryChecks.requireNoPackageManagerLinks(inOtoolOutput: "\(binary)\n\(system)\n", label: "HandBrakeCLI")
+
+        let library = "\t\(folder)/libx264.dylib (compatibility version 0.0.0, current version 0.0.0)"
+        #expect(throws: ScriptFailure.self) {
+            try BinaryChecks.requireNoPackageManagerLinks(
+                inOtoolOutput: "\(binary)\n\(system)\n\(library)\n",
+                label: "HandBrakeCLI"
+            )
+        }
     }
 
     @Test func manifestTimestampsAreUTC() {
