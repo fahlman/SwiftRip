@@ -273,6 +273,8 @@
 				nl,
 				"zh-Hans",
 				ko,
+				ru,
+				"zh-Hant",
 				Base,
 			);
 			mainGroup = 9412AEFB2FB9503F004E17B6;

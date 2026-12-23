@@ -11,8 +11,8 @@ import Testing
 struct OutputFilenameFormatterTests {
 
     @Test func formatsSupportedNames() throws {
-        let date = try #require(Calendar.current.date(from: DateComponents(
-            calendar: .current,
+        // Names always use this calendar, which might not be the Mac's.
+        let date = try #require(Calendar(identifier: .gregorian).date(from: DateComponents(
             year: 2026,
             month: 5,
             day: 18,

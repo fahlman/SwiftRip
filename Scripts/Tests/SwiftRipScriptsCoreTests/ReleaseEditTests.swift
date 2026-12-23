@@ -545,10 +545,11 @@ struct UpdateCheckoutTests {
     }
 
     @Test func onlyTheUpdatesOwnBranchIsPushed() throws {
-        try repository.git(["tag", "-a", "v0.1", "-m", "Never published"])
-        try repository.git(["config", "push.followTags", "true"])
         try commit("other.txt")
         try publish("main")
+        // From here on, git would add this tag to every push that doesn't say otherwise.
+        try repository.git(["tag", "-a", "v0.1", "-m", "Never published"])
+        try repository.git(["config", "push.followTags", "true"])
         let published = try references(in: remote)
 
         let update = try #require(try makeCheckout())

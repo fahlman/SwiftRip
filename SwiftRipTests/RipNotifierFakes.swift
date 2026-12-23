@@ -10,67 +10,51 @@ extension RipTestSupport {
     struct NoOpRipNotifier: RipNotifying {
         func notifyRipCompleted(
             outputURL: URL,
+            hasMissingParts: Bool,
             sound: CompletionSound,
             isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
+            logError: @escaping @Sendable (String) async -> Void
         ) {}
 
         func notifyRipFailed(
-            outputURL: URL,
-            exitCode: Int32,
-            isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
-        ) {}
-
-        func notifyRipFailed(
-            outputURL: URL,
             message: String,
             isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
+            logError: @escaping @Sendable (String) async -> Void
         ) {}
     }
 
     @MainActor
     final class RecordingRipNotifier: RipNotifying {
         private(set) var completedOutputURLs: [URL] = []
+        private(set) var missingPartsValues: [Bool] = []
         private(set) var completionSounds: [CompletionSound] = []
         private(set) var notificationEnabledValues: [Bool] = []
-        private(set) var failedOutputURLs: [URL] = []
-        private(set) var failureExitCodes: [Int32] = []
         private(set) var failureMessages: [String] = []
         private(set) var failureNotificationEnabledValues: [Bool] = []
+        /// One for each failure. A test can report an error long after its rip.
+        private(set) var failureErrorLoggers: [@Sendable (String) async -> Void] = []
 
         func notifyRipCompleted(
             outputURL: URL,
+            hasMissingParts: Bool,
             sound: CompletionSound,
             isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
+            logError: @escaping @Sendable (String) async -> Void
         ) {
             completedOutputURLs.append(outputURL)
+            missingPartsValues.append(hasMissingParts)
             completionSounds.append(sound)
             notificationEnabledValues.append(isNotificationEnabled)
         }
 
         func notifyRipFailed(
-            outputURL: URL,
-            exitCode: Int32,
-            isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
-        ) {
-            failedOutputURLs.append(outputURL)
-            failureExitCodes.append(exitCode)
-            failureNotificationEnabledValues.append(isNotificationEnabled)
-        }
-
-        func notifyRipFailed(
-            outputURL: URL,
             message: String,
             isNotificationEnabled: Bool,
-            logError: @escaping @MainActor @Sendable (String) -> Void
+            logError: @escaping @Sendable (String) async -> Void
         ) {
-            failedOutputURLs.append(outputURL)
             failureMessages.append(message)
             failureNotificationEnabledValues.append(isNotificationEnabled)
+            failureErrorLoggers.append(logError)
         }
     }
 }
