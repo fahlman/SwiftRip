@@ -5,17 +5,10 @@
 
 import Foundation
 
-struct OutputURLResolver {
-    private static let movieFileExtension = "m4v"
+nonisolated struct OutputURLResolver {
     private static let maximumNumberedCandidate = 10_000
 
     let fileManager: FileManager
-
-    func normalizedMovieURL(for url: URL) -> URL {
-        url.pathExtension.lowercased() == Self.movieFileExtension
-            ? url
-            : url.deletingPathExtension().appendingPathExtension(Self.movieFileExtension)
-    }
 
     func availableURL(for url: URL) -> URL {
         candidateURLs(for: url).first { !fileManager.fileExists(atPath: $0.path) } ?? url

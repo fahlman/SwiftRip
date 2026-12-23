@@ -61,7 +61,7 @@ struct RipViewModelCancellationTests {
             await viewModel.startRip { _ in }
         }
 
-        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+        await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
         let didChooseDVD = viewModel.chooseDVD(at: otherDVDURL)
 
         #expect(!didChooseDVD)
@@ -76,23 +76,18 @@ struct RipViewModelCancellationTests {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 
-        let runner = RipTestSupport.CountingWaitingHandBrakeRunner()
+        let runner = RipTestSupport.WaitingHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(environment: testEnvironment, runner: runner)
-        let firstRipTask = Task<Void, Never> {
+        let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
-
         await RipTestSupport.waitUntil { runner.runCount == 1 }
-        let secondRipTask = Task<Void, Never> {
-            await viewModel.startRip { _ in }
-        }
-        try? await Task.sleep(for: .milliseconds(50))
 
+        #expect(await viewModel.startRip { _ in } == .ignored)
         #expect(runner.runCount == 1)
 
         viewModel.cancelRip()
-        await firstRipTask.value
-        await secondRipTask.value
+        await ripTask.value
     }
 
     @Test func cancelRipDeletesIncompleteOutputFile() async throws {
@@ -104,8 +99,8 @@ struct RipViewModelCancellationTests {
         let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.progress > 0 }
-        #expect(viewModel.primaryAction == .stop)
+        await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
+        #expect(viewModel.commandAvailability.canStop)
         viewModel.cancelRip()
         await ripTask.value
 
@@ -128,7 +123,7 @@ struct RipViewModelCancellationTests {
         let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+        await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
 
         viewModel.cancelRip()
         viewModel.cancelRip()
@@ -151,7 +146,7 @@ struct RipViewModelCancellationTests {
         viewModel.cancelRip()
 
         #expect(FileManager.default.fileExists(atPath: testEnvironment.outputURL.path))
-        #expect(viewModel.primaryAction == .eject)
+        #expect(viewModel.commandAvailability.canEject)
     }
 
     /// HandBrake can still write its file after it's told to stop, so nothing is
@@ -161,19 +156,19 @@ struct RipViewModelCancellationTests {
         defer { testEnvironment.cleanup() }
 
         let runner = RipTestSupport.SlowToExitHandBrakeRunner()
-        let inputAccessProvider = RipTestSupport.RecordingDVDInputAccessProvider()
+        let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
         let viewModel = RipTestSupport.makeViewModel(
             configuration: testEnvironment.configuration,
             handBrakeRunner: runner,
             dvdInputAccessProvider: inputAccessProvider,
-            logDirectoryOverride: testEnvironment.logDirectory
+            appSettings: testEnvironment.appSettings,
+            logDirectoryURL: testEnvironment.logDirectory
         )
         #expect(viewModel.chooseDVD(at: testEnvironment.dvd.url))
-        viewModel.setOutputURL(testEnvironment.outputURL)
         let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+        await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
 
         viewModel.cancelRip()
         let closeTask = Task {
@@ -197,7 +192,7 @@ struct RipViewModelCancellationTests {
         #expect(logText.contains("Deleted incomplete output file"))
 
         // And the same disc can be ripped again.
-        #expect(viewModel.primaryAction == .rip)
+        #expect(viewModel.commandAvailability.canRip)
         let retryTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
@@ -226,7 +221,7 @@ struct RipViewModelCancellationTests {
         await ripTask.value
 
         #expect(try String(contentsOf: testEnvironment.outputURL, encoding: .utf8) == "finished output")
-        #expect(viewModel.primaryAction == (exitCode == 0 ? .eject : .rip))
+        #expect(exitCode == 0 ? viewModel.commandAvailability.canEject : viewModel.commandAvailability.canRip)
         let logText = try String(contentsOf: #require(viewModel.logFileURL), encoding: .utf8)
         #expect(logText.contains("Exit code: \(exitCode)"))
         #expect(!logText.contains("Outcome: Canceled"))
@@ -304,7 +299,7 @@ struct RipViewModelCancellationTests {
         let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+        await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
 
         try "another app's file".write(to: testEnvironment.outputURL, atomically: true, encoding: .utf8)
         viewModel.cancelRip()
@@ -330,7 +325,7 @@ struct RipViewModelCancellationTests {
         let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+        await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
 
         let workingMovieURL = try #require(viewModel.movieURL)
         let otherURL = workingMovieURL.deletingLastPathComponent().appendingPathComponent("Notes.txt")
@@ -364,7 +359,7 @@ struct RipViewModelCancellationTests {
         let ripTask = Task {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+        await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
         let workingMovieURL = try #require(viewModel.movieURL)
 
         viewModel.cancelRip()
@@ -374,7 +369,7 @@ struct RipViewModelCancellationTests {
         #expect(try String(contentsOf: workingMovieURL, encoding: .utf8) == "late output")
         #expect(viewModel.movieURL == workingMovieURL)
         #expect(viewModel.commandAvailability.canRevealOutput)
-        #expect(viewModel.primaryAction == .rip)
+        #expect(viewModel.commandAvailability.canRip)
         let message = AppStrings.incompleteMovieNotDeleted(path: workingMovieURL.path, errorDescription: "")
         #expect(viewModel.statusMessage.contains(message))
         #expect(result == .failed(message: viewModel.statusMessage))
@@ -395,7 +390,7 @@ struct RipViewModelCancellationTests {
         let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+        await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
 
         viewModel.selectDVD(DVDVolume(id: "/other", name: "Other", path: "/other"))
         #expect(viewModel.selectedDVD == testEnvironment.dvd)
@@ -470,7 +465,7 @@ struct RipViewModelCancellationTests {
             await viewModel.startRip { _ in }
         }
         if !asItLaunches {
-            await RipTestSupport.waitUntil { viewModel.progress > 0 }
+            await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
             quitAndConfirm()
         }
 
@@ -497,7 +492,7 @@ struct RipViewModelCancellationTests {
         let ripTask = Task<Void, Never> {
             await viewModel.startRip { _ in }
         }
-        await RipTestSupport.waitUntil { viewModel.progress > 0 }
+        await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
 
         await viewModel.stopRipForWindowCloseOrAppQuit()
 

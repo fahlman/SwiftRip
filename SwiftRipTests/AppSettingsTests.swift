@@ -10,8 +10,8 @@ import Testing
 @MainActor
 struct AppSettingsTests {
 
-    @Test func defaultsUseCurrentAppBehavior() {
-        let settings = RipTestSupport.makeTestAppSettings()
+    @Test func defaultsUseCurrentAppBehavior() throws {
+        let settings = try RipTestSupport.makeTestAppSettings()
 
         #expect(settings.completionSound == .glass)
         #expect(settings.isCompletionNotificationEnabled)
@@ -24,12 +24,7 @@ struct AppSettingsTests {
     }
 
     @Test func persistsCompletionAndFilenamePreferences() throws {
-        let suiteName = "AppSettingsTests-\(UUID().uuidString)"
-        let userDefaults = try #require(UserDefaults(suiteName: suiteName))
-        defer {
-            userDefaults.removePersistentDomain(forName: suiteName)
-        }
-
+        let userDefaults = try TestUserDefaults.make()
         let settings = AppSettings(
             userDefaults: userDefaults,
             fileManager: .default
@@ -52,12 +47,7 @@ struct AppSettingsTests {
     }
 
     @Test func persistsUsageNoticeAcknowledgement() throws {
-        let suiteName = "AppSettingsTests-\(UUID().uuidString)"
-        let userDefaults = try #require(UserDefaults(suiteName: suiteName))
-        defer {
-            userDefaults.removePersistentDomain(forName: suiteName)
-        }
-
+        let userDefaults = try TestUserDefaults.make()
         let settings = AppSettings(
             userDefaults: userDefaults,
             fileManager: .default
@@ -75,12 +65,7 @@ struct AppSettingsTests {
     }
 
     @Test func invalidPersistedEnumValuesFallBackToDefaults() throws {
-        let suiteName = "AppSettingsTests-\(UUID().uuidString)"
-        let userDefaults = try #require(UserDefaults(suiteName: suiteName))
-        defer {
-            userDefaults.removePersistentDomain(forName: suiteName)
-        }
-
+        let userDefaults = try TestUserDefaults.make()
         userDefaults.set("invalid-sound", forKey: "completionSound")
         userDefaults.set("invalid-format", forKey: "outputFilenameFormat")
 
@@ -93,12 +78,7 @@ struct AppSettingsTests {
     }
 
     @Test func invalidOutputDirectoryBookmarkFallsBackToMovies() throws {
-        let suiteName = "AppSettingsTests-\(UUID().uuidString)"
-        let userDefaults = try #require(UserDefaults(suiteName: suiteName))
-        defer {
-            userDefaults.removePersistentDomain(forName: suiteName)
-        }
-
+        let userDefaults = try TestUserDefaults.make()
         userDefaults.set(Data("invalid bookmark data".utf8), forKey: "outputDirectoryBookmark")
 
         let settings = AppSettings(
@@ -111,5 +91,4 @@ struct AppSettingsTests {
         #expect(settings.hasChosenOutputDirectory)
         #expect(settings.needsOutputDirectoryPermission)
     }
-
 }

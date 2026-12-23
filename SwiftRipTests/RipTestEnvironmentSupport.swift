@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Synchronization
 import Testing
 @testable import SwiftRip
 
@@ -31,11 +32,12 @@ extension RipTestSupport {
         configuration: RipConfiguration = .production,
         fileManager: FileManager = .default,
         handBrakeRunner: HandBrakeRunning = StubHandBrakeRunner(exitCode: 0, writesOutput: false),
-        dvdInputAccessProvider: any DVDInputAccessProviding = NoOpDVDInputAccessProvider(),
-        appSettings: AppSettings? = nil,
+        dvdInputAccessProvider: any SecurityScopedResourceAccessProviding = RecordingAccessProvider(),
+        appSettings: AppSettings,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
         dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector(),
-        logDirectoryOverride: URL? = nil,
+        logDirectoryURL: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true),
         dateProvider: @escaping @Sendable () -> Date = Date.init
     ) -> RipViewModel {
         RipViewModel(environment: RipEnvironment(
@@ -43,10 +45,10 @@ extension RipTestSupport {
             fileManager: fileManager,
             handBrakeRunner: handBrakeRunner,
             dvdInputAccessProvider: dvdInputAccessProvider,
-            appSettings: appSettings ?? makeTestAppSettings(),
+            appSettings: appSettings,
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector,
-            logDirectoryOverride: logDirectoryOverride,
+            logDirectoryURL: logDirectoryURL,
             dateProvider: dateProvider
         ))
     }
@@ -56,37 +58,25 @@ extension RipTestSupport {
         environment: RunnableTestEnvironment,
         runner: HandBrakeRunning,
         fileManager: FileManager = .default,
-        appSettings: AppSettings? = nil,
         ripNotifier: RipNotifying = NoOpRipNotifier(),
-        dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector()
+        dvdDeviceEjector: DVDDeviceEjecting = NoOpDVDDeviceEjector(),
+        dateProvider: @escaping @Sendable () -> Date = Date.init
     ) -> RipViewModel {
-        let viewModel = RipViewModel(environment: RipEnvironment(
+        let viewModel = makeViewModel(
             configuration: environment.configuration,
             fileManager: fileManager,
             handBrakeRunner: runner,
-            dvdInputAccessProvider: NoOpDVDInputAccessProvider(),
-            appSettings: appSettings ?? makeTestAppSettings(),
+            appSettings: environment.appSettings,
             ripNotifier: ripNotifier,
             dvdDeviceEjector: dvdDeviceEjector,
-            logDirectoryOverride: environment.logDirectory
-        ))
-
-        viewModel.selectDVD(environment.dvd, outputURL: environment.outputURL)
+            logDirectoryURL: environment.logDirectory,
+            dateProvider: dateProvider
+        )
+        viewModel.selectDVD(environment.dvd)
         return viewModel
     }
 
     @MainActor
-    static func makeTestAppSettings(bookmarks: any DirectoryBookmarking = SecurityScopedBookmarks()) -> AppSettings {
-        let suiteName = "SwiftRipTests-\(UUID().uuidString)"
-        let userDefaults = UserDefaults(suiteName: suiteName) ?? .standard
-        userDefaults.removePersistentDomain(forName: suiteName)
-        return AppSettings(
-            userDefaults: userDefaults,
-            fileManager: .default,
-            bookmarks: bookmarks
-        )
-    }
-
     static func makeRunnableTestEnvironment() throws -> RunnableTestEnvironment {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -112,6 +102,9 @@ extension RipTestSupport {
             ofItemAtPath: handBrakeURL.path
         )
 
+        let appSettings = try makeTestAppSettings()
+        try appSettings.setOutputDirectory(rootURL)
+
         return RunnableTestEnvironment(
             rootURL: rootURL,
             configuration: RipConfiguration(
@@ -120,6 +113,7 @@ extension RipTestSupport {
                 presetURL: presetURL
             ),
             dvd: DVDVolume(id: dvdURL.path, name: dvdURL.lastPathComponent, path: dvdURL.path),
+            appSettings: appSettings,
             outputURL: outputURL,
             logDirectory: logDirectory
         )
@@ -138,10 +132,52 @@ extension RipTestSupport {
         }
     }
 
+    /// Counts the calls a rip makes, and those that hold up the main thread.
+    nonisolated final class MainThreadWatchingFileManager: FileManager, @unchecked Sendable {
+        private let counts = Mutex((all: 0, onMainThread: 0))
+
+        var callCount: Int { counts.withLock { $0.all } }
+        var mainThreadCallCount: Int { counts.withLock { $0.onMainThread } }
+
+        private func recordCall() {
+            counts.withLock {
+                $0.all += 1
+                $0.onMainThread += Thread.isMainThread ? 1 : 0
+            }
+        }
+
+        override func fileExists(atPath path: String) -> Bool {
+            recordCall()
+            return super.fileExists(atPath: path)
+        }
+
+        override func fileExists(atPath path: String, isDirectory: UnsafeMutablePointer<ObjCBool>?) -> Bool {
+            recordCall()
+            return super.fileExists(atPath: path, isDirectory: isDirectory)
+        }
+
+        override func createDirectory(
+            at url: URL,
+            withIntermediateDirectories createIntermediates: Bool,
+            attributes: [FileAttributeKey: Any]? = nil
+        ) throws {
+            recordCall()
+            try super.createDirectory(at: url, withIntermediateDirectories: createIntermediates, attributes: attributes)
+        }
+
+        override func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+            recordCall()
+            return try super.attributesOfItem(atPath: path)
+        }
+    }
+
     struct RunnableTestEnvironment {
         let rootURL: URL
         let configuration: RipConfiguration
         let dvd: DVDVolume
+        /// Rips are saved in `rootURL`.
+        let appSettings: AppSettings
+        /// Where a rip of `dvd` is saved.
         let outputURL: URL
         let logDirectory: URL
 

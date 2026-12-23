@@ -5,6 +5,7 @@
 
 import Foundation
 
+/// The user's choices, starting from what SwiftRip does before there are any.
 struct UserPreferences: Equatable, Sendable {
     var completionSound: CompletionSound = .glass
     var isCompletionNotificationEnabled = true
@@ -14,12 +15,7 @@ struct UserPreferences: Equatable, Sendable {
     var usageNoticeAcknowledgedVersion = 0
 }
 
-protocol UserPreferencesStoring {
-    func load() -> UserPreferences
-    func save(_ preferences: UserPreferences)
-}
-
-struct UserDefaultsUserPreferencesStore: UserPreferencesStoring {
+struct UserPreferencesStore {
     private static let completionSoundKey = "completionSound"
     private static let completionNotificationEnabledKey = "completionNotificationEnabled"
     private static let revealCompletedFileKey = "revealCompletedFile"
@@ -29,24 +25,16 @@ struct UserDefaultsUserPreferencesStore: UserPreferencesStoring {
 
     let userDefaults: UserDefaults
 
+    /// Keeps the default for anything that isn't saved, or that this version can't read.
     func load() -> UserPreferences {
-        UserPreferences(
-            completionSound: completionSound(from: userDefaults),
-            isCompletionNotificationEnabled: boolValue(
-                forKey: Self.completionNotificationEnabledKey,
-                defaultValue: true
-            ),
-            shouldRevealCompletedFile: boolValue(
-                forKey: Self.revealCompletedFileKey,
-                defaultValue: true
-            ),
-            shouldAutoEjectAfterSuccessfulRip: boolValue(
-                forKey: Self.autoEjectAfterSuccessfulRipKey,
-                defaultValue: false
-            ),
-            outputFilenameFormat: outputFilenameFormat(from: userDefaults),
-            usageNoticeAcknowledgedVersion: userDefaults.integer(forKey: Self.usageNoticeAcknowledgedVersionKey)
-        )
+        var preferences = UserPreferences()
+        load(Self.completionSoundKey, into: &preferences.completionSound)
+        load(Self.completionNotificationEnabledKey, into: &preferences.isCompletionNotificationEnabled)
+        load(Self.revealCompletedFileKey, into: &preferences.shouldRevealCompletedFile)
+        load(Self.autoEjectAfterSuccessfulRipKey, into: &preferences.shouldAutoEjectAfterSuccessfulRip)
+        load(Self.outputFilenameFormatKey, into: &preferences.outputFilenameFormat)
+        load(Self.usageNoticeAcknowledgedVersionKey, into: &preferences.usageNoticeAcknowledgedVersion)
+        return preferences
     }
 
     func save(_ preferences: UserPreferences) {
@@ -58,17 +46,12 @@ struct UserDefaultsUserPreferencesStore: UserPreferencesStoring {
         userDefaults.set(preferences.usageNoticeAcknowledgedVersion, forKey: Self.usageNoticeAcknowledgedVersionKey)
     }
 
-    private func completionSound(from userDefaults: UserDefaults) -> CompletionSound {
-        guard let rawValue = userDefaults.string(forKey: Self.completionSoundKey) else { return .glass }
-        return CompletionSound(rawValue: rawValue) ?? .glass
+    private func load<Value>(_ key: String, into value: inout Value) {
+        value = userDefaults.object(forKey: key) as? Value ?? value
     }
 
-    private func outputFilenameFormat(from userDefaults: UserDefaults) -> OutputFilenameFormat {
-        guard let rawValue = userDefaults.string(forKey: Self.outputFilenameFormatKey) else { return .titleCase }
-        return OutputFilenameFormat(rawValue: rawValue) ?? .titleCase
-    }
-
-    private func boolValue(forKey key: String, defaultValue: Bool) -> Bool {
-        userDefaults.object(forKey: key) as? Bool ?? defaultValue
+    private func load<Value: RawRepresentable>(_ key: String, into value: inout Value) where Value.RawValue == String {
+        guard let rawValue = userDefaults.string(forKey: key), let saved = Value(rawValue: rawValue) else { return }
+        value = saved
     }
 }
