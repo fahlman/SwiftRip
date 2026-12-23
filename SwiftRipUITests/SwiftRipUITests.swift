@@ -97,7 +97,7 @@ final class SwiftRipUITests: XCTestCase {
         let invalidDVDURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("SwiftRipUITests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: invalidDVDURL, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: invalidDVDURL) }
+        removeAfterTest(invalidDVDURL)
 
         let app = try XCUIApplication.launchSwiftRip()
 
@@ -114,7 +114,7 @@ final class SwiftRipUITests: XCTestCase {
     func testRipsIntoTheChosenFolderAfterReopening() throws {
         let testFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("SwiftRipUITests-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: testFolder) }
+        removeAfterTest(testFolder)
         let moviesFolder = testFolder.appendingPathComponent("Movies", isDirectory: true)
         try FileManager.default.createDirectory(at: moviesFolder, withIntermediateDirectories: true)
         let dvdFolder = try makeDVDFolder(in: testFolder)
@@ -164,7 +164,7 @@ final class SwiftRipUITests: XCTestCase {
     func testClosingTheWindowDuringARipAsksFirst() throws {
         let testFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("SwiftRipUITests-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: testFolder) }
+        removeAfterTest(testFolder)
         let moviesFolder = testFolder.appendingPathComponent("Movies", isDirectory: true)
         try FileManager.default.createDirectory(at: moviesFolder, withIntermediateDirectories: true)
         let dvdFolder = try makeDVDFolder(in: testFolder, withLongVideo: true)
@@ -195,6 +195,11 @@ final class SwiftRipUITests: XCTestCase {
         app.sheets.buttons["Stop"].click()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: moviesFolder.path), [])
+    }
+
+    /// A failure can end a test on the spot, without running its `defer`.
+    private func removeAfterTest(_ url: URL) {
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
     }
 
     /// Stands in for a DVD. HandBrake finds no DVD in it, so it rips the video beside `VIDEO_TS`.
