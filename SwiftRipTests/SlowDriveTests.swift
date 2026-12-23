@@ -237,7 +237,7 @@ struct SlowDriveTests {
 }
 
 /// Takes until it's told to finish to say whether anything on one drive exists.
-private nonisolated final class SlowDriveFileManager: FileManager, @unchecked Sendable {
+private nonisolated final class SlowDriveFileManager: FileManager {
     private let slowDrive: URL
     private let isWaiting = Mutex(false)
     private let gate = DispatchSemaphore(value: 0)
