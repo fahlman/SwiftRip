@@ -149,23 +149,95 @@ final class SwiftRipUITests: XCTestCase {
         XCTAssertEqual(movies.map(\.lastPathComponent), ["Disc.m4v"])
     }
 
+    @MainActor
+    func testClosingTheWindowQuits() throws {
+        let app = try XCUIApplication.launchSwiftRip()
+        XCTAssertTrue(app.element("chooseDVDToolbarButton").waitForExistence(timeout: 5))
+
+        app.typeKey("w", modifierFlags: .command)
+
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+    }
+
+    /// SwiftRip must not leave HandBrake running, or half a movie behind.
+    @MainActor
+    func testClosingTheWindowDuringARipAsksFirst() throws {
+        let testFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SwiftRipUITests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: testFolder) }
+        let moviesFolder = testFolder.appendingPathComponent("Movies", isDirectory: true)
+        try FileManager.default.createDirectory(at: moviesFolder, withIntermediateDirectories: true)
+        let dvdFolder = try makeDVDFolder(in: testFolder, withLongVideo: true)
+
+        let app = try XCUIApplication.launchSwiftRip(environment: ["SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"])
+        XCTAssertTrue(app.sheets["open-panel"].waitForExistence(timeout: 5))
+        chooseFolder(moviesFolder, confirmationButton: "Choose Output Folder", in: app)
+        XCTAssertTrue(app.sheets["open-panel"].waitForNonExistence(timeout: 5))
+        app.element("chooseDVDToolbarButton").click()
+        XCTAssertTrue(app.sheets["open-panel"].waitForExistence(timeout: 5))
+        chooseFolder(dvdFolder, confirmationButton: "Choose DVD", in: app)
+        XCTAssertTrue(app.sheets["open-panel"].waitForNonExistence(timeout: 5))
+        app.element("ripToolbarButton").click()
+        let ripIsUnderWay = expectation(
+            for: NSPredicate(format: "value == %@", "Ripping"),
+            evaluatedWith: app.element("dvdStatus")
+        )
+        wait(for: [ripIsUnderWay], timeout: 30)
+
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["Stop Rip?"].waitForExistence(timeout: 5))
+        app.sheets.buttons["Keep Ripping"].click()
+        XCTAssertTrue(app.staticTexts["Stop Rip?"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.element("stopToolbarButton").isEnabled)
+
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["Stop Rip?"].waitForExistence(timeout: 5))
+        app.sheets.buttons["Stop"].click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: moviesFolder.path), [])
+    }
+
     /// Stands in for a DVD. HandBrake finds no DVD in it, so it rips the video beside `VIDEO_TS`.
-    private func makeDVDFolder(in folder: URL) throws -> URL {
+    private func makeDVDFolder(in folder: URL, withLongVideo isLong: Bool = false) throws -> URL {
         let dvdFolder = folder.appendingPathComponent("DISC", isDirectory: true)
         try FileManager.default.createDirectory(
             at: dvdFolder.appendingPathComponent("VIDEO_TS", isDirectory: true),
             withIntermediateDirectories: true
         )
 
-        // Twelve seconds of plain gray, because HandBrake skips anything under ten.
-        let pixelCount = 160 * 120
-        let frame = Data("FRAME\n".utf8) + Data(repeating: 128, count: pixelCount * 3 / 2)
-        var video = Data("YUV4MPEG2 W160 H120 F10:1 Ip A1:1 C420jpeg\n".utf8)
-        for _ in 0..<120 {
-            video.append(frame)
+        let videoURL = dvdFolder.appendingPathComponent("video.y4m")
+        if isLong {
+            try writeLongVideo(to: videoURL)
+        } else {
+            // Twelve seconds of plain gray, because HandBrake skips anything under ten.
+            let pixelCount = 160 * 120
+            let frame = Data("FRAME\n".utf8) + Data(repeating: 128, count: pixelCount * 3 / 2)
+            var video = Data("YUV4MPEG2 W160 H120 F10:1 Ip A1:1 C420jpeg\n".utf8)
+            for _ in 0..<120 {
+                video.append(frame)
+            }
+            try video.write(to: videoURL)
         }
-        try video.write(to: dvdFolder.appendingPathComponent("video.y4m"))
         return dvdFolder
+    }
+
+    /// Nearly 17 minutes of video, so a test has time to act during the rip. Only each
+    /// frame's first bytes are written. The rest are gaps in the file that take no space
+    /// and read as zeros, a plain green.
+    private func writeLongVideo(to url: URL) throws {
+        let frameStart = Data("FRAME\n".utf8)
+        let pictureLength = UInt64(1920 * 1080 * 3 / 2)
+        try Data("YUV4MPEG2 W1920 H1080 F30:1 Ip A1:1 C420jpeg\n".utf8).write(to: url)
+
+        let file = try FileHandle(forWritingTo: url)
+        defer { try? file.close() }
+        var end = try file.seekToEnd()
+        for _ in 0..<30_000 {
+            try file.seek(toOffset: end)
+            try file.write(contentsOf: frameStart)
+            end += UInt64(frameStart.count) + pictureLength
+        }
+        try file.truncate(atOffset: end)
     }
 
     @MainActor
