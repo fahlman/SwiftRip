@@ -22,6 +22,7 @@ struct RipLifecycleState: Sendable {
         case preflighting
         case ripping(RipProgress)
         case completed
+        case ejecting
         case failed
         case canceled
     }
@@ -54,9 +55,15 @@ struct RipLifecycleState: Sendable {
         switch phase {
         case .preflighting, .ripping:
             return true
-        case .idle, .ready, .completed, .failed, .canceled:
+        case .idle, .ready, .completed, .ejecting, .failed, .canceled:
             return false
         }
+    }
+
+    /// Whether the disc is in use, so nothing else can start with it or replace it.
+    var isUsingDVD: Bool {
+        if case .ejecting = phase { return true }
+        return isEncoding
     }
 
     var progress: RipProgress {
@@ -65,7 +72,7 @@ struct RipLifecycleState: Sendable {
             return .zero
         case .ripping(let progress):
             return progress
-        case .completed:
+        case .completed, .ejecting:
             return RipProgress(value: 1, remainingTime: 0)
         }
     }
@@ -77,8 +84,8 @@ struct RipLifecycleState: Sendable {
 
     var commandAvailability: RipCommandAvailability {
         RipCommandAvailability(
-            canChooseDVD: !isEncoding,
-            canRip: hasSelectedDVD && !isEncoding && !canEjectCompletedDVD,
+            canChooseDVD: !isUsingDVD,
+            canRip: hasSelectedDVD && !isUsingDVD && !canEjectCompletedDVD,
             canStop: isEncoding,
             canEject: canEjectCompletedDVD,
             canRevealOutput: movieURL != nil,
@@ -116,6 +123,18 @@ struct RipLifecycleState: Sendable {
     mutating func updateProgress(_ progress: RipProgress) {
         guard case .ripping = phase else { return }
         phase = .ripping(progress)
+    }
+
+    mutating func beginEjecting() {
+        guard canEjectCompletedDVD else { return }
+        phase = .ejecting
+    }
+
+    /// The disc is still in, so it can be ejected again.
+    mutating func markEjectFailed(statusMessage: String) {
+        guard case .ejecting = phase else { return }
+        self.statusMessage = statusMessage
+        phase = .completed
     }
 
     mutating func markCompleted(statusMessage: String) {

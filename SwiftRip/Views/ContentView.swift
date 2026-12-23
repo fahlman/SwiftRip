@@ -240,7 +240,9 @@ struct ContentView: View {
     private func ejectDVD() {
         guard viewModel.commandAvailability.canEject else { return }
 
-        viewModel.ejectCompletedDVD()
+        Task {
+            await viewModel.ejectCompletedDVD()
+        }
     }
 
     private func revealOutput() {
