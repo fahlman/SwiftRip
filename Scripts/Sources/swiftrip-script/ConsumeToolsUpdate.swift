@@ -81,8 +81,8 @@ struct ConsumeToolsUpdate {
             throw ScriptFailure.usage("ERROR: Source commit must be a full 40-character SHA: \(commit)")
         }
 
-        let manifestURL = URL(string: "https://raw.githubusercontent.com/\(options.toolsRepository)/\(update.toolsRevision)/Manifest/swiftrip-tools.json")!
-        let manifest = try await download(manifestURL)
+        let toolsFiles = URL(string: "https://raw.githubusercontent.com/\(options.toolsRepository)/\(update.toolsRevision)/")!
+        let manifest = try await download(toolsFiles.appending(path: "Manifest/swiftrip-tools.json"))
         let manifestVersion = try packageVersion(in: manifest, name: "swiftrip-tools.json")
         if manifestVersion != update.packageVersion {
             throw ScriptFailure("ERROR: swiftrip-tools.json does not contain package version \(update.packageVersion):\n\(manifestVersion)")
@@ -94,6 +94,10 @@ struct ConsumeToolsUpdate {
         }
 
         // Check every document edit before writing any of them.
+        let libraryLicenses = try await download(toolsFiles.appending(path: "LIBRARY_LICENSES.md"))
+        try ProvenanceDocuments.requireLibraryLicenses(
+            String(decoding: libraryLicenses, as: UTF8.self), madeFrom: update.handBrakeSourceCommit
+        )
         var notices = ProvenanceDocuments.settingSourceTags(
             handBrake: update.handBrakeSourceTag, libdvdcss: update.libdvdcssSourceTag,
             in: try repository.thirdPartyNotices.readText()
@@ -112,6 +116,7 @@ struct ConsumeToolsUpdate {
         projectText = try ProjectFile.settingVersions(marketing: release.version, project: release.build, in: projectText)
 
         try manifest.write(to: repository.toolsManifest)
+        try libraryLicenses.write(to: repository.libraryLicenses)
         try repository.thirdPartyNotices.writeText(notices)
         try repository.sourceOffer.writeText(offer)
         try repository.projectFile.writeText(projectText)
@@ -122,7 +127,10 @@ struct ConsumeToolsUpdate {
         try RepositoryValidation.run(repository)
 
         try checkout.release(
-            files: [repository.toolsManifest, repository.projectFile, repository.thirdPartyNotices, repository.sourceOffer],
+            files: [
+                repository.toolsManifest, repository.libraryLicenses, repository.projectFile,
+                repository.thirdPartyNotices, repository.sourceOffer
+            ],
             message: "Update bundled tools to HandBrake \(update.handBrakeVersion) and libdvdcss \(update.libdvdcssVersion)",
             author: "SwiftRip release automation"
         )
