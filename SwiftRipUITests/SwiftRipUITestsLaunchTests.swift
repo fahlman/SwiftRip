@@ -16,15 +16,7 @@ final class SwiftRipUITestsLaunchTests: XCTestCase {
     }
 
     @MainActor func testLaunch() throws {
-        let app = XCUIApplication()
-        app.launchEnvironment["SWIFTRIP_SUPPRESS_USAGE_NOTICE"] = "1"
-        app.launchEnvironment["SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT"] = "1"
-        app.launch()
-
-        // Insert steps here to perform after app launch but before taking a screenshot,
-        // such as logging into a test account or navigating somewhere in the app
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
+        let app = XCUIApplication.launchSwiftRip()
 
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Launch Screen"

@@ -75,7 +75,7 @@ final class RipViewModel {
 
     @discardableResult
     func chooseDVD(at url: URL) -> Bool {
-        guard !state.isEncoding else { return false }
+        guard !state.isUsingDVD else { return false }
 
         let access = environment.dvdInputAccessProvider.startAccessing(url)
 
@@ -99,7 +99,7 @@ final class RipViewModel {
     }
 
     func selectDVD(_ dvd: DVDVolume) {
-        guard !state.isEncoding else { return }
+        guard !state.isUsingDVD else { return }
 
         state.selectDVD(dvd)
     }
@@ -108,7 +108,7 @@ final class RipViewModel {
     /// it went.
     @discardableResult
     func startRip(revealOutput: @escaping @MainActor @Sendable (URL) -> Void) async -> RipStartResult {
-        guard !state.isEncoding, ripTask == nil else { return .ignored }
+        guard !state.isUsingDVD, ripTask == nil else { return .ignored }
 
         let stopRequest = RipStopRequest()
         let task = Task { [weak self] in
@@ -144,13 +144,14 @@ final class RipViewModel {
         clearDVDInputAccess()
     }
 
-    func ejectCompletedDVD() {
+    func ejectCompletedDVD() async {
         guard state.canEjectCompletedDVD, let selectedDVD = state.selectedDVD else { return }
 
+        state.beginEjecting()
         do {
-            try environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
+            try await environment.dvdDeviceEjector.ejectDVD(at: selectedDVD.url)
         } catch {
-            state.statusMessage = error.localizedDescription
+            state.markEjectFailed(statusMessage: error.localizedDescription)
             return
         }
 
@@ -311,7 +312,7 @@ final class RipViewModel {
             revealOutput(movieURL)
         }
         if environment.appSettings.shouldAutoEjectAfterSuccessfulRip {
-            ejectCompletedDVD()
+            await ejectCompletedDVD()
         }
     }
 
