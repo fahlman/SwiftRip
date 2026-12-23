@@ -62,6 +62,94 @@
             "state": "translated",
             "value": "%.2f초"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.2f секунды"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.2f 秒"
+          }
+        }
+      }
+    },
+    "%@ (incomplete)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (incomplete)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (incompleta)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (incomplet)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (unvollständig)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（未完了）"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (incompleto)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (incompleto)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (onvolledig)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（不完整）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (불완전)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (не полностью)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（未完成）"
+          }
         }
       }
     },
@@ -126,69 +214,17 @@
             "state": "translated",
             "value": "%@ 로그"
           }
-        }
-      }
-    },
-    "%@ failed with exit code %d.": {
-      "localizations": {
-        "en": {
+        },
+        "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ failed with exit code %d."
+            "value": "Журнал %@"
           }
         },
-        "es": {
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ falló con el código de salida %d."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ a échoué avec le code de sortie %d."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ist mit Exit-Code %d fehlgeschlagen."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@は終了コード%dで失敗しました。"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ non riuscito con codice di uscita %d."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ falhou com o código de saída %d."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ is mislukt met afsluitcode %d."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 失败，退出代码为 %d。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@이(가) 종료 코드 %d로 실패했습니다."
+            "value": "%@ 記錄"
           }
         }
       }
@@ -246,13 +282,25 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未在 %@ 找到 %@ 预设。"
+            "value": "未在 %2$@ 找到 %1$@ 预设。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ 프리셋을 %@에서 찾을 수 없습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предустановка %@ не найдена по пути %@."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %2$@ 找不到 %1$@ 預設集。"
           }
         }
       }
@@ -310,13 +358,101 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未在 %@ 找到 %@。"
+            "value": "未在 %2$@ 找到 %1$@。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "%@을(를) %@에서 찾을 수 없습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл %@ не найден по пути %@."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %2$@ 找不到 %1$@。"
+          }
+        }
+      }
+    },
+    "%@ was saved, but parts of the movie are missing. Clean the DVD, then rip it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ was saved, but parts of the movie are missing. Clean the DVD, then rip it again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ se guardó, pero faltan partes de la película. Limpia el DVD y vuelve a extraerlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a été enregistré, mais il manque des parties du film. Nettoyez le DVD, puis relancez l’extraction."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wurde gespeichert, aber Teile des Films fehlen. Reinige die DVD und rippe sie noch einmal."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を保存しましたが、ムービーの一部が欠けています。DVDの汚れを拭き取ってから、もう一度リッピングしてください。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è stato salvato, ma mancano parti del film. Pulisci il DVD ed estrailo di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ foi salvo, mas faltam partes do filme. Limpe o DVD e extraia-o novamente."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is bewaard, maar er ontbreken delen van de film. Maak de dvd schoon en rip deze opnieuw."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已保存，但影片缺少部分内容。请清洁 DVD，然后重新翻录。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@이(가) 저장되었지만 동영상의 일부가 빠져 있습니다. DVD를 닦은 다음 다시 리핑하세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильм сохранён: %@. Но некоторых его частей не хватает. Протрите DVD и скопируйте его ещё раз."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已儲存，但影片缺少部分內容。請清潔 DVD，然後重新擷取。"
           }
         }
       }
@@ -382,6 +518,18 @@
             "state": "translated",
             "value": "%@: 출력 파일: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: выходной файл: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：輸出檔案：%@"
+          }
         }
       }
     },
@@ -445,6 +593,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@: 출력 검증 실패"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: проверка выходного файла не пройдена"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：輸出檔案檢查失敗"
           }
         }
       }
@@ -510,6 +670,18 @@
             "state": "translated",
             "value": "%@: 리핑이 성공적으로 완료되었습니다"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: копирование успешно завершено"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：已成功完成擷取"
+          }
         }
       }
     },
@@ -573,6 +745,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@: 리핑 실패; 확인을 위해 출력이 보존되었습니다"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: копирование не удалось; выходной файл сохранён для проверки"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：擷取失敗；已保留輸出檔案以供檢查"
           }
         }
       }
@@ -638,6 +822,18 @@
             "state": "translated",
             "value": "%@: 선택한 DVD: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: выбран DVD: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：已選擇 DVD：%@"
+          }
         }
       }
     },
@@ -701,6 +897,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@: %@ 리핑 시작"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: начато копирование %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：已開始擷取 %@"
           }
         }
       }
@@ -766,6 +974,18 @@
             "state": "translated",
             "value": "%@: 사용자가 중지를 요청했습니다"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: пользователь запросил остановку"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：使用者要求停止"
+          }
         }
       }
     },
@@ -822,13 +1042,25 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d%"
+            "value": "%d%%"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "%d퍼센트"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d %%"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d%%"
           }
         }
       }
@@ -894,6 +1126,18 @@
             "state": "translated",
             "value": "앱: %@ %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приложение: %@ %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App：%@ %@"
+          }
         }
       }
     },
@@ -957,6 +1201,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "빌드 %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сборка %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建置版本 %@"
           }
         }
       }
@@ -1022,6 +1278,18 @@
             "state": "translated",
             "value": "취소됨"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменено"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消"
+          }
         }
       }
     },
@@ -1085,6 +1353,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "변경"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改"
           }
         }
       }
@@ -1150,6 +1430,18 @@
             "state": "translated",
             "value": "변경…"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改…"
+          }
         }
       }
     },
@@ -1213,6 +1505,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "업데이트 확인…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить наличие обновлений…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢查更新項目…"
+          }
+        }
+      }
+    },
+    "Choose DVD": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose DVD"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir DVD"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir un DVD"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD auswählen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDを選択"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli DVD"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher DVD"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies dvd"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择 DVD"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD 선택"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать DVD"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇 DVD"
           }
         }
       }
@@ -1278,6 +1658,18 @@
             "state": "translated",
             "value": "DVD 선택…"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать DVD…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇 DVD…"
+          }
         }
       }
     },
@@ -1342,69 +1734,17 @@
             "state": "translated",
             "value": "출력 폴더 선택"
           }
-        }
-      }
-    },
-    "Choose a DVD and output file to begin.": {
-      "localizations": {
-        "en": {
+        },
+        "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a DVD and output file to begin."
+            "value": "Выбрать папку для сохранения"
           }
         },
-        "es": {
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige un DVD y un archivo de salida para comenzar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez un DVD et un fichier de sortie pour commencer."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle eine DVD und eine Ausgabedatei aus, um zu beginnen."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開始するにはDVDと出力ファイルを選択してください。"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scegli un DVD e un file di output per iniziare."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolha um DVD e um arquivo de saída para começar."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kies een dvd en een uitvoerbestand om te beginnen."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择 DVD 和输出文件以开始。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "시작하려면 DVD와 출력 파일을 선택하세요."
+            "value": "選擇輸出檔案夾"
           }
         }
       }
@@ -1470,6 +1810,18 @@
             "state": "translated",
             "value": "%@ 디렉터리가 포함된 폴더를 선택하세요."
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку, в которой есть каталог %@."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請選擇包含 %@ 目錄的檔案夾。"
+          }
         }
       }
     },
@@ -1533,6 +1885,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "SwiftRip이 리핑한 동영상을 저장할 위치를 선택하세요. 나중에 설정에서 변경할 수 있습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите, куда SwiftRip будет сохранять скопированные фильмы. Это можно изменить позже в настройках."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇 SwiftRip 儲存擷取影片的位置。你稍後可以在「設定」中更改。"
           }
         }
       }
@@ -1598,6 +1962,18 @@
             "state": "translated",
             "value": "명령: %@ %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Команда: %@ %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指令：%@ %@"
+          }
         }
       }
     },
@@ -1661,6 +2037,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "완료됨"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершено"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
           }
         }
       }
@@ -1726,6 +2114,18 @@
             "state": "translated",
             "value": "완료된 출력이 취소 정리에서 보호됨: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готовый файл не будет удалён при отмене: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成的輸出檔案不會在取消時刪除：%@"
+          }
         }
       }
     },
@@ -1789,6 +2189,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "완료"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершение"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        }
+      }
+    },
+    "Could Not Eject DVD": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could Not Eject DVD"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo expulsar el DVD"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’éjecter le DVD"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD konnte nicht ausgeworfen werden"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDを取り出せませんでした"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile espellere il DVD"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ejetar o DVD"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kan dvd niet uitwerpen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法弹出 DVD"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD를 꺼낼 수 없음"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось извлечь DVD"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法退出 DVD"
           }
         }
       }
@@ -1854,6 +2342,18 @@
             "state": "translated",
             "value": "출력 폴더를 사용할 수 없음"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось использовать папку для сохранения"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法使用輸出檔案夾"
+          }
         }
       }
     },
@@ -1917,6 +2417,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "HandBrakeCLI 출력을 읽을 수 없음: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать вывод HandBrakeCLI: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取 HandBrakeCLI 的輸出內容：%@"
           }
         }
       }
@@ -1982,6 +2494,18 @@
             "state": "translated",
             "value": "완료 알림을 표시할 수 없음"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось показать уведомление о завершении"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法顯示完成通知"
+          }
         }
       }
     },
@@ -2045,6 +2569,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "실패 알림을 표시할 수 없음"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось показать уведомление об ошибке"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法顯示失敗通知"
           }
         }
       }
@@ -2110,6 +2646,18 @@
             "state": "translated",
             "value": "로그를 쓸 수 없음: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось записать журнал: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法寫入記錄：%@"
+          }
         }
       }
     },
@@ -2170,6 +2718,18 @@
           }
         },
         "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "DVD"
@@ -2238,6 +2798,18 @@
             "state": "translated",
             "value": "DVD 상태"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Состояние DVD"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD 狀態"
+          }
         }
       }
     },
@@ -2301,6 +2873,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "DVD: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD：%@"
           }
         }
       }
@@ -2366,69 +2950,17 @@
             "state": "translated",
             "value": "불완전한 출력 파일 삭제됨: %@"
           }
-        }
-      }
-    },
-    "Done. Saved to %@.": {
-      "localizations": {
-        "en": {
+        },
+        "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Done. Saved to %@."
+            "value": "Незавершённый выходной файл удалён: %@"
           }
         },
-        "es": {
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listo. Guardado en %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminé. Enregistré dans %@."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fertig. Gespeichert unter %@."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完了しました。%@に保存しました。"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fatto. Salvato in %@."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Concluído. Salvo em %@."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klaar. Bewaard in %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完成。已保存到 %@。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "완료. %@에 저장됨."
+            "value": "已刪除未完成的輸出檔案：%@"
           }
         }
       }
@@ -2494,6 +3026,18 @@
             "state": "translated",
             "value": "꺼내기"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Извлечь"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出"
+          }
         }
       }
     },
@@ -2557,6 +3101,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "리핑 성공 후 DVD 꺼내기"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Извлекать DVD после успешного копирования"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成功擷取後退出 DVD"
+          }
+        }
+      }
+    },
+    "Ejecting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expulsando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éjection en cours"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird ausgeworfen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り出しています"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espulsione in corso"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejetando"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bezig met uitwerpen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在弹出"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "꺼내는 중"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Идёт извлечение"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在退出"
           }
         }
       }
@@ -2622,6 +3254,18 @@
             "state": "translated",
             "value": "경과 시간: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прошло: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "經過時間：%@"
+          }
         }
       }
     },
@@ -2685,6 +3329,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "종료 코드: %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код завершения: %d"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "結束代碼：%d"
           }
         }
       }
@@ -2750,6 +3406,18 @@
             "state": "translated",
             "value": "실패"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失敗"
+          }
         }
       }
     },
@@ -2813,6 +3481,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "HandBrakeCLI를 실행할 수 없음: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось запустить HandBrakeCLI: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法啟動 HandBrakeCLI：%@"
           }
         }
       }
@@ -2878,6 +3558,18 @@
             "state": "translated",
             "value": "파일 이름 형식:"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Формат имени файла:"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔名格式："
+          }
         }
       }
     },
@@ -2941,6 +3633,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "파일"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案"
           }
         }
       }
@@ -3006,6 +3710,18 @@
             "state": "translated",
             "value": "완료: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Окончание: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "結束時間：%@"
+          }
         }
       }
     },
@@ -3070,69 +3786,17 @@
             "state": "translated",
             "value": "Glass"
           }
-        }
-      }
-    },
-    "HandBrakeCLI failed with exit code %d.": {
-      "localizations": {
-        "en": {
+        },
+        "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI failed with exit code %d."
+            "value": "Glass"
           }
         },
-        "es": {
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "HandBrakeCLI falló con el código de salida %d."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI a échoué avec le code de sortie %d."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI ist mit Exit-Code %d fehlgeschlagen."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLIは終了コード%dで失敗しました。"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI non riuscito con codice di uscita %d."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI falhou com o código de saída %d."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI is mislukt met afsluitcode %d."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI 失败，退出代码为 %d。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HandBrakeCLI가 종료 코드 %d로 실패했습니다."
+            "value": "Glass"
           }
         }
       }
@@ -3198,6 +3862,18 @@
             "state": "translated",
             "value": "HandBrakeCLI가 완료되었지만 %@은(는) 동영상 파일이 아닌 폴더입니다."
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HandBrakeCLI завершил работу, но %@ — это папка, а не файл фильма."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HandBrakeCLI 已結束，但 %@ 是檔案夾，不是影片檔案。"
+          }
         }
       }
     },
@@ -3261,6 +3937,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "HandBrakeCLI가 완료되었지만 %@에 출력 파일이 생성되지 않았습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HandBrakeCLI завершил работу, но выходной файл %@ не создан."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HandBrakeCLI 已結束，但未在 %@ 建立輸出檔案。"
           }
         }
       }
@@ -3326,6 +4014,18 @@
             "state": "translated",
             "value": "HandBrakeCLI가 완료되었지만 %@의 출력 파일이 비어 있습니다."
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HandBrakeCLI завершил работу, но выходной файл %@ пуст."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HandBrakeCLI 已結束，但位於 %@ 的輸出檔案是空的。"
+          }
         }
       }
     },
@@ -3390,6 +4090,18 @@
             "state": "translated",
             "value": "HandBrakeCLI: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HandBrakeCLI: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HandBrakeCLI：%@"
+          }
         }
       }
     },
@@ -3450,6 +4162,18 @@
           }
         },
         "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hero"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hero"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "Hero"
@@ -3518,6 +4242,18 @@
             "state": "translated",
             "value": "이해했습니다"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Понятно"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我瞭解"
+          }
         }
       }
     },
@@ -3581,6 +4317,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "입력: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Источник: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸入：%@"
           }
         }
       }
@@ -3646,6 +4394,18 @@
             "state": "translated",
             "value": "리핑 계속"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить копирование"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續擷取"
+          }
         }
       }
     },
@@ -3710,6 +4470,18 @@
             "state": "translated",
             "value": "로그가 %@에 저장됨."
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Журнал сохранён: %@."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記錄已儲存至 %@。"
+          }
         }
       }
     },
@@ -3742,7 +4514,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "映画名.m4v"
+            "value": "映画_タイトル.m4v"
           }
         },
         "it": {
@@ -3766,13 +4538,25 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电影名称.m4v"
+            "value": "电影_名称.m4v"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "동영상_제목.m4v"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "НАЗВАНИЕ_ФИЛЬМА.m4v"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片_名稱.m4v"
           }
         }
       }
@@ -3806,7 +4590,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "映画名 - YYYY-MM-DD.m4v"
+            "value": "映画 タイトル - YYYY-MM-DD.m4v"
           }
         },
         "it": {
@@ -3830,13 +4614,25 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电影名称 - YYYY-MM-DD.m4v"
+            "value": "电影 名称 - YYYY-MM-DD.m4v"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "동영상 제목 - YYYY-MM-DD.m4v"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название Фильма - ГГГГ-ММ-ДД.m4v"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片 名稱 - YYYY-MM-DD.m4v"
           }
         }
       }
@@ -3870,7 +4666,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "映画名.m4v"
+            "value": "映画 タイトル.m4v"
           }
         },
         "it": {
@@ -3894,13 +4690,177 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电影名称.m4v"
+            "value": "电影 名称.m4v"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "동영상 제목.m4v"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название Фильма.m4v"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片 名稱.m4v"
+          }
+        }
+      }
+    },
+    "No DVD selected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No DVD selected"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún DVD seleccionado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun DVD sélectionné"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine DVD ausgewählt"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDが選択されていません"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun DVD selezionato"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum DVD selecionado"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen dvd gekozen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未选择 DVD"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 DVD 없음"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD не выбран"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未選擇 DVD"
+          }
+        }
+      }
+    },
+    "No movie was found on the DVD. It may no longer be in the drive.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No movie was found on the DVD. It may no longer be in the drive."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró ninguna película en el DVD. Puede que ya no esté en la unidad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun film n’a été trouvé sur le DVD. Il n’est peut-être plus dans le lecteur."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf der DVD wurde kein Film gefunden. Vielleicht ist sie nicht mehr im Laufwerk."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDにムービーが見つかりませんでした。DVDがドライブに入っていない可能性があります。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun film trovato sul DVD. Potrebbe non essere più nell’unità."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum filme foi encontrado no DVD. Ele pode não estar mais na unidade."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er is geen film gevonden op de dvd. Mogelijk zit de dvd niet meer in het station."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未在 DVD 上找到影片。DVD 可能已不在光驱中。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD에서 동영상을 찾을 수 없습니다. DVD가 드라이브에 없을 수 있습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На DVD не найден фильм. Возможно, диска уже нет в дисководе."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 DVD 上找不到影片。DVD 可能已不在光碟機中。"
           }
         }
       }
@@ -3966,6 +4926,18 @@
             "state": "translated",
             "value": "유효한 DVD 없음"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет подходящего DVD"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有有效的 DVD"
+          }
         }
       }
     },
@@ -4029,6 +5001,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "없음"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無"
           }
         }
       }
@@ -4094,6 +5078,18 @@
             "state": "translated",
             "value": "비디오 DVD가 아님"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не видео-DVD"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不是影片 DVD"
+          }
         }
       }
     },
@@ -4157,6 +5153,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "확인"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ОК"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "好"
           }
         }
       }
@@ -4222,6 +5230,18 @@
             "state": "translated",
             "value": "결과: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Результат: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "結果：%@"
+          }
         }
       }
     },
@@ -4285,6 +5305,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "출력 위치:"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Место сохранения:"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸出位置："
           }
         }
       }
@@ -4350,6 +5382,18 @@
             "state": "translated",
             "value": "확인을 위해 출력이 보존됨: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выходной файл сохранён для проверки: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保留輸出檔案以供檢查：%@"
+          }
         }
       }
     },
@@ -4414,6 +5458,18 @@
             "state": "translated",
             "value": "출력: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выходной файл: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸出：%@"
+          }
         }
       }
     },
@@ -4474,6 +5530,18 @@
           }
         },
         "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ping"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ping"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "Ping"
@@ -4542,6 +5610,18 @@
             "state": "translated",
             "value": "사전 검사 실패"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предварительная проверка не пройдена"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事前檢查失敗"
+          }
         }
       }
     },
@@ -4605,6 +5685,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "프리셋: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предустановка: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預設集：%@"
           }
         }
       }
@@ -4670,69 +5762,93 @@
             "state": "translated",
             "value": "종료"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "結束"
+          }
         }
       }
     },
-    "Ready to rip %@.": {
+    "Ready to rip": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready to rip %@."
+            "value": "Ready to rip"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listo para extraer %@."
+            "value": "Listo para extraer"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prêt à extraire %@."
+            "value": "Prêt pour l’extraction"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bereit, %@ zu rippen."
+            "value": "Bereit zum Rippen"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@をリッピングする準備ができました。"
+            "value": "リッピングの準備完了"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pronto per estrarre %@."
+            "value": "Pronto per l’estrazione"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pronto para extrair %@."
+            "value": "Pronto para extrair"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klaar om %@ te rippen."
+            "value": "Klaar om te rippen"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已准备好翻录 %@。"
+            "value": "已准备好翻录"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 리핑 준비 완료."
+            "value": "리핑 준비 완료"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё готово к копированию"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已準備好擷取"
           }
         }
       }
@@ -4798,6 +5914,18 @@
             "state": "translated",
             "value": "재설정"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置"
+          }
         }
       }
     },
@@ -4861,6 +5989,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finder에서 로그 보기"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать журнал в Finder"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中顯示記錄"
           }
         }
       }
@@ -4926,6 +6066,18 @@
             "state": "translated",
             "value": "Finder에서 출력 보기"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать выходной файл в Finder"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中顯示輸出檔案"
+          }
         }
       }
     },
@@ -4989,6 +6141,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finder에서 완료된 파일 보기"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать готовый файл в Finder"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中顯示完成的檔案"
           }
         }
       }
@@ -5054,6 +6218,18 @@
             "state": "translated",
             "value": "리핑"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копировать DVD"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "擷取"
+          }
         }
       }
     },
@@ -5117,6 +6293,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "리핑 완료"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копирование завершено"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "擷取完成"
           }
         }
       }
@@ -5182,6 +6370,18 @@
             "state": "translated",
             "value": "리핑 실패"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копирование не удалось"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "擷取失敗"
+          }
         }
       }
     },
@@ -5245,6 +6445,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "리핑 진행률"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ход копирования"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "擷取進度"
           }
         }
       }
@@ -5310,6 +6522,18 @@
             "state": "translated",
             "value": "사용자가 리핑을 중지했습니다."
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копирование остановлено пользователем."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用者已停止擷取。"
+          }
         }
       }
     },
@@ -5374,69 +6598,93 @@
             "state": "translated",
             "value": "리핑이 중지되었습니다."
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копирование остановлено."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止擷取。"
+          }
         }
       }
     },
-    "Ripping %@...": {
+    "Ripping": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ripping %@..."
+            "value": "Ripping"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extrayendo %@..."
+            "value": "Extrayendo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extraction de %@…"
+            "value": "Extraction en cours"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ wird gerippt…"
+            "value": "Wird gerippt"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@をリッピング中..."
+            "value": "リッピング中"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estrazione di %@…"
+            "value": "Estrazione in corso"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extraindo %@..."
+            "value": "Extraindo"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ rippen..."
+            "value": "Bezig met rippen"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在翻录 %@..."
+            "value": "正在翻录"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 리핑 중..."
+            "value": "리핑 중"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Идёт копирование"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在擷取"
           }
         }
       }
@@ -5502,6 +6750,18 @@
             "state": "translated",
             "value": "%@ 저장됨"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильм сохранён: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已儲存 %@"
+          }
         }
       }
     },
@@ -5565,6 +6825,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "라이선스 보기"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать лицензии"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示授權條款"
           }
         }
       }
@@ -5630,6 +6902,94 @@
             "state": "translated",
             "value": "완료되면 알림 표시"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать уведомление по завершении"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成時顯示通知"
+          }
+        }
+      }
+    },
+    "Some of the DVD Could Not Be Read": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of the DVD Could Not Be Read"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer parte del DVD"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une partie du DVD n’a pas pu être lue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile der DVD waren nicht lesbar"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDの一部を読み取れませんでした"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile leggere parte del DVD"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler parte do DVD"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een deel van de dvd kon niet worden gelezen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取 DVD 的部分内容"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD의 일부를 읽을 수 없음"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать часть DVD"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取 DVD 的部分內容"
+          }
         }
       }
     },
@@ -5693,6 +7053,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "사운드:"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звук:"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聲音："
           }
         }
       }
@@ -5758,6 +7130,94 @@
             "state": "translated",
             "value": "시작: %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начало: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始時間：%@"
+          }
+        }
+      }
+    },
+    "Starting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrage en cours"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird gestartet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始しています"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvio in corso"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciando"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bezig met starten"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在开始"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작하는 중"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Идёт запуск"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在開始"
+          }
         }
       }
     },
@@ -5821,6 +7281,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "중지"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止"
           }
         }
       }
@@ -5886,6 +7358,18 @@
             "state": "translated",
             "value": "리핑을 중지할까요?"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить копирование?"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要停止擷取嗎？"
+          }
         }
       }
     },
@@ -5949,6 +7433,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "지금 중지하면 HandBrakeCLI가 종료되고 불완전한 출력 파일이 삭제됩니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если остановить сейчас, HandBrakeCLI завершит работу, а незавершённый выходной файл будет удалён."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在停止會終止 HandBrakeCLI，並刪除未完成的輸出檔案。"
+          }
+        }
+      }
+    },
+    "Stopping…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopping…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deteniendo…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêt en cours…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird gestoppt…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止中…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interruzione in corso…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parando…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stoppen…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在停止…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "중지하는 중…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановка…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在停止…"
           }
         }
       }
@@ -6014,6 +7586,18 @@
             "state": "translated",
             "value": "SwiftRip이 %@에 쓸 수 없습니다. %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip не может сохранять файлы в %@. %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip 無法寫入 %@。%@"
+          }
         }
       }
     },
@@ -6077,6 +7661,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "SwiftRip이 불완전한 동영상을 삭제할 수 없습니다. %@에서 찾아보세요. %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip не удалось удалить незавершённый фильм. Ищите его здесь: %@. %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip 無法刪除未完成的影片。請在 %@ 尋找。%@"
           }
         }
       }
@@ -6142,6 +7738,18 @@
             "state": "translated",
             "value": "SwiftRip이 동영상을 출력 폴더로 이동할 수 없습니다. %@에서 찾아보세요. %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip не удалось переместить фильм в папку для сохранения. Ищите его здесь: %@. %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip 無法將影片移至輸出檔案夾。請在 %@ 尋找。%@"
+          }
         }
       }
     },
@@ -6205,6 +7813,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "SwiftRip이 %@에 있는 자체 폴더를 제거할 수 없습니다. %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip не удалось удалить свою папку %@. %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip 無法移除自己位於 %@ 的檔案夾。%@"
           }
         }
       }
@@ -6270,6 +7890,18 @@
             "state": "translated",
             "value": "SwiftRip이 %@의 출력 파일을 확인할 수 없습니다. %@"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip не удалось проверить выходной файл %@. %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip 無法檢查位於 %@ 的輸出檔案。%@"
+          }
         }
       }
     },
@@ -6333,6 +7965,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "SwiftRip은 본인이 소유했거나 합법적으로 복사할 권리가 있는 DVD의 개인 백업 또는 보관용으로 사용하기 위한 앱입니다. 법률은 지역마다 다릅니다. SwiftRip을 합법적으로 사용할 책임은 사용자에게 있습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip предназначен для личного резервного копирования и архивирования DVD, которые принадлежат вам или которые вы имеете законное право копировать. Законы в разных странах различаются. Вы несёте ответственность за законное использование SwiftRip."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip 僅供個人備份或封存你所擁有或有合法權利複製的 DVD。各地法律有所不同。你有責任以合法方式使用 SwiftRip。"
           }
         }
       }
@@ -6398,6 +8042,398 @@
             "state": "translated",
             "value": "SwiftRip이 앱 컨테이너 밖에 리핑한 동영상을 저장하려면 권한이 필요합니다. 동영상 또는 다른 출력 폴더를 선택하세요."
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip нужно разрешение, чтобы сохранять скопированные фильмы вне контейнера приложения. Выберите папку «Фильмы» или другую папку для сохранения."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftRip 需要權限才能將擷取的影片儲存到其 App 容器之外。請選擇「影片」或其他輸出檔案夾。"
+          }
+        }
+      }
+    },
+    "The DVD could not be read. It may be dirty, scratched or no longer in the drive.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The DVD could not be read. It may be dirty, scratched or no longer in the drive."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer el DVD. Puede que esté sucio o rayado, o que ya no esté en la unidad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le DVD n’a pas pu être lu. Il est peut-être sale ou rayé, ou n’est plus dans le lecteur."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die DVD konnte nicht gelesen werden. Vielleicht ist sie verschmutzt, zerkratzt oder nicht mehr im Laufwerk."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDを読み取れませんでした。汚れや傷があるか、ドライブに入っていない可能性があります。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile leggere il DVD. Potrebbe essere sporco, graffiato o non più nell’unità."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o DVD. Ele pode estar sujo, arranhado ou não estar mais na unidade."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De dvd kon niet worden gelezen. Mogelijk is de dvd vuil of bekrast, of zit deze niet meer in het station."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取 DVD。它可能有污渍或划痕，或已不在光驱中。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD를 읽을 수 없습니다. DVD가 더럽거나 긁혔거나 드라이브에 없을 수 있습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать DVD. Возможно, диск загрязнён, поцарапан или его уже нет в дисководе."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取 DVD。它可能有髒污或刮痕，或已不在光碟機中。"
+          }
+        }
+      }
+    },
+    "The DVD is in use. Close any app that is using it, then eject it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The DVD is in use. Close any app that is using it, then eject it again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El DVD está en uso. Cierra todas las apps que lo estén usando y vuelve a expulsarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le DVD est en cours d’utilisation. Fermez toutes les apps qui l’utilisent, puis éjectez-le à nouveau."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die DVD wird gerade verwendet. Schließe alle Apps, die sie verwenden, und wirf sie dann noch einmal aus."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDは使用中です。DVDを使用しているアプリを終了してから、もう一度取り出してください。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il DVD è in uso. Chiudi tutte le app che lo stanno usando, poi espellilo di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O DVD está em uso. Feche todos os apps que o estejam usando e ejete-o novamente."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De dvd is in gebruik. Sluit alle apps die de dvd gebruiken en werp deze dan opnieuw uit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD 正在使用中。请关闭正在使用它的 App，然后重新弹出 DVD。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD가 사용 중입니다. DVD를 사용 중인 앱을 종료한 다음 다시 꺼내세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD используется. Закройте все приложения, которые его используют, и извлеките его ещё раз."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD 正在使用中。請關閉正在使用它的 App，然後再次退出 DVD。"
+          }
+        }
+      }
+    },
+    "The DVD is no longer available. Insert it and choose it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The DVD is no longer available. Insert it and choose it again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El DVD ya no está disponible. Insértalo y elígelo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le DVD n’est plus disponible. Insérez-le, puis choisissez-le à nouveau."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die DVD ist nicht mehr verfügbar. Lege sie ein und wähle sie erneut aus."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDが見つからなくなりました。DVDを挿入して、もう一度選択してください。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il DVD non è più disponibile. Inseriscilo e sceglilo di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O DVD não está mais disponível. Insira-o e escolha-o novamente."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De dvd is niet meer beschikbaar. Plaats de dvd en kies deze opnieuw."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD 已不可用。请插入 DVD，然后重新选择。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD를 더 이상 사용할 수 없습니다. DVD를 넣고 다시 선택하세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD больше недоступен. Вставьте его и выберите ещё раз."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD 已無法使用。請放入 DVD，然後重新選擇。"
+          }
+        }
+      }
+    },
+    "The incomplete movie was saved as %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The incomplete movie was saved as %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La película incompleta se guardó como %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le film incomplet a été enregistré sous le nom %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der unvollständige Film wurde als %@ gespeichert."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未完了のムービーを%@として保存しました。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il film incompleto è stato salvato come %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O filme incompleto foi salvo como %@."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De onvolledige film is bewaard als %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不完整的影片已保存为 %@。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "불완전한 동영상이 %@(으)로 저장되었습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Незавершённый фильм сохранён как %@."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未完成的影片已儲存為 %@。"
+          }
+        }
+      }
+    },
+    "The output drive is full. Free up some space, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The output drive is full. Free up some space, then try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La unidad de salida está llena. Libera espacio e inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le disque de sortie est plein. Libérez de l’espace, puis réessayez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Ausgabelaufwerk ist voll. Schaffe Platz und versuche es noch einmal."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出力先のドライブがいっぱいです。空き領域を増やしてから、もう一度試してください。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’unità di output è piena. Libera spazio e riprova."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A unidade de saída está cheia. Libere espaço e tente novamente."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De uitvoerschijf is vol. Maak ruimte vrij en probeer het opnieuw."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输出驱动器已满。请释放一些空间，然后重试。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출력 드라이브가 가득 찼습니다. 공간을 확보한 다음 다시 시도하세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На диске для сохранения не осталось места. Освободите место и повторите попытку."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸出磁碟機已滿。請釋放一些空間，然後再試一次。"
+          }
         }
       }
     },
@@ -6461,6 +8497,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "출력 폴더가 존재하지 않습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка для сохранения не существует."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸出檔案夾不存在。"
           }
         }
       }
@@ -6526,6 +8574,94 @@
             "state": "translated",
             "value": "출력 위치가 폴더가 아닙니다."
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Место сохранения не является папкой."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸出位置不是檔案夾。"
+          }
+        }
+      }
+    },
+    "The rip could not be completed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The rip could not be completed."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo completar la extracción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’extraction n’a pas pu être terminée."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Rip konnte nicht abgeschlossen werden."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リッピングを完了できませんでした。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile completare l’estrazione."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir a extração."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De rip kon niet worden voltooid."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法完成翻录。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "리핑을 완료할 수 없습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось завершить копирование."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法完成擷取。"
+          }
         }
       }
     },
@@ -6589,6 +8725,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "SwiftRip을 책임감 있게 사용"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте SwiftRip ответственно"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請以負責任的方式使用 SwiftRip"
           }
         }
       }
@@ -6654,6 +8802,18 @@
             "state": "translated",
             "value": "버전 알 수 없음"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версия неизвестна"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本不明"
+          }
         }
       }
     },
@@ -6717,6 +8877,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "libdvdcss: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "libdvdcss: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "libdvdcss：%@"
           }
         }
       }

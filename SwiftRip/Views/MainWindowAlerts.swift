@@ -44,16 +44,21 @@ final class MainWindowAlerts {
         self.interruptionCoordinator = interruptionCoordinator
     }
 
-    /// Says why a rip failed. A rip can fail while "Stop Rip?" is still asking
-    /// about it, or while an earlier failure is showing. A window shows one alert
-    /// at a time, so this withdraws the question and waits for the screen to
-    /// clear. By then the user may have moved on, which `isCurrent` checks.
-    func showRipFailure(_ message: String, isCurrent: () -> Bool) async {
+    /// Makes room for what a rip that has ended leads to. "Stop Rip?" can still be
+    /// asking about it, and a window shows one alert or panel at a time, so this
+    /// withdraws the question and waits for the screen to clear.
+    func ripDidEnd() async {
         interruptionCoordinator.clearPendingRequest()
         await interruptionCoordinator.window?.sheetsDidEnd()
+    }
+
+    /// Says why a rip, or ejecting its disc, failed, once the screen is clear. By then
+    /// the user may have moved on, which `isCurrent` checks.
+    func showFailure(title: String, message: String, isCurrent: () -> Bool) async {
+        await ripDidEnd()
 
         guard isCurrent() else { return }
-        current = .warning(title: AppStrings.ripFailedTitle, message: message)
+        current = .warning(title: title, message: message)
     }
 }
 
