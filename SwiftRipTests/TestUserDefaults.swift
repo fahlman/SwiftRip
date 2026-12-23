@@ -8,6 +8,7 @@ import Testing
 @testable import SwiftRip
 
 /// Settings storage of a test's own. It's removed once nothing uses it.
+/// `@unchecked Sendable` only repeats what `UserDefaults` declares.
 nonisolated final class TestUserDefaults: UserDefaults, @unchecked Sendable {
     private let ownSuiteName: String
 
