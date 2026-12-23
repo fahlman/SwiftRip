@@ -109,6 +109,75 @@ final class SwiftRipUITests: XCTestCase {
         app.dialogs.firstMatch.buttons["OK"].click()
     }
 
+    /// The sandbox lets SwiftRip use a chosen folder again only through the bookmark it saved.
+    @MainActor
+    func testRipsIntoTheChosenFolderAfterReopening() throws {
+        let testFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SwiftRipUITests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: testFolder) }
+        let moviesFolder = testFolder.appendingPathComponent("Movies", isDirectory: true)
+        try FileManager.default.createDirectory(at: moviesFolder, withIntermediateDirectories: true)
+        let dvdFolder = try makeDVDFolder(in: testFolder)
+        let settings = ["SWIFTRIP_APP_SETTINGS_SUITE": "SwiftRipUITests.\(UUID().uuidString)"]
+
+        var app = try XCUIApplication.launchSwiftRip(
+            environment: settings.merging(["SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"]) { $1 }
+        )
+        XCTAssertTrue(app.sheets["open-panel"].waitForExistence(timeout: 5))
+        chooseFolder(moviesFolder, confirmationButtons: ["Choose Output Folder"], in: app)
+        XCTAssertTrue(app.sheets["open-panel"].waitForNonExistence(timeout: 5))
+        turnOffWhatFollowsARip(in: app)
+        app.terminate()
+
+        app = try XCUIApplication.launchSwiftRip(environment: settings)
+        app.element("chooseDVDToolbarButton").click()
+        XCTAssertTrue(app.sheets["open-panel"].waitForExistence(timeout: 5))
+        chooseFolder(dvdFolder, confirmationButtons: ["Choose DVD…"], in: app)
+        XCTAssertTrue(app.sheets["open-panel"].waitForNonExistence(timeout: 5))
+        app.element("ripToolbarButton").click()
+
+        let ripCompletes = expectation(
+            for: NSPredicate(format: "value == %@", "Rip Complete"),
+            evaluatedWith: app.element("dvdStatus")
+        )
+        wait(for: [ripCompletes], timeout: 60)
+        let movies = try FileManager.default.contentsOfDirectory(at: moviesFolder, includingPropertiesForKeys: nil)
+        XCTAssertEqual(movies.map(\.lastPathComponent), ["Disc.m4v"])
+    }
+
+    /// Stands in for a DVD. HandBrake finds no DVD in it, so it rips the video beside `VIDEO_TS`.
+    private func makeDVDFolder(in folder: URL) throws -> URL {
+        let dvdFolder = folder.appendingPathComponent("DISC", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: dvdFolder.appendingPathComponent("VIDEO_TS", isDirectory: true),
+            withIntermediateDirectories: true
+        )
+
+        // Twelve seconds of plain gray, because HandBrake skips anything under ten.
+        let pixelCount = 160 * 120
+        let frame = Data("FRAME\n".utf8) + Data(repeating: 128, count: pixelCount * 3 / 2)
+        var video = Data("YUV4MPEG2 W160 H120 F10:1 Ip A1:1 C420jpeg\n".utf8)
+        for _ in 0..<120 {
+            video.append(frame)
+        }
+        try video.write(to: dvdFolder.appendingPathComponent("video.y4m"))
+        return dvdFolder
+    }
+
+    /// Without this, a finished rip opens Finder and can ask to send notifications.
+    @MainActor
+    private func turnOffWhatFollowsARip(in app: XCUIApplication) {
+        app.typeKey(",", modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["Completion"].firstMatch.waitForExistence(timeout: 5))
+        app.staticTexts["Completion"].firstMatch.click()
+
+        for title in ["Show notification when finished", "Reveal completed file in Finder"] {
+            let checkBox = app.checkBoxes[title]
+            XCTAssertTrue(checkBox.waitForExistence(timeout: 5))
+            checkBox.click()
+        }
+    }
+
     @MainActor
     private func chooseFolder(_ url: URL, confirmationButtons: [String], in app: XCUIApplication) {
         app.typeKey("g", modifierFlags: [.command, .shift])
