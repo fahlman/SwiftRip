@@ -72,10 +72,11 @@ struct AppUpdaterTests {
     @Test(.timeLimit(.minutes(1)))
     func theSwitchFollowsAChangeFromAnotherThread() async {
         let appUpdater = AppUpdater(updater)
+        let suiteName = userDefaults.suiteName
         let key = Self.savedChoiceKey
 
         await waitForTheSwitch(of: appUpdater) {
-            Task.detached { [userDefaults] in userDefaults.set(true, forKey: key) }
+            Task.detached { UserDefaults(suiteName: suiteName)?.set(true, forKey: key) }
         }
 
         #expect(appUpdater.checksAutomatically)
