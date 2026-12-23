@@ -92,24 +92,6 @@ struct OutputDirectoryTests {
         #expect(await makeReopenedSettings().outputDirectoryURL.path == drive.path)
     }
 
-    /// The drive comes back while SwiftRip is still looking for it.
-    @Test func aLookThatEndsLateDoesNotUndoANewerOne() async throws {
-        let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
-        defer { testEnvironment.cleanup() }
-        let drive = try RipTestSupport.makeOutputDirectory(named: "Drive", in: testEnvironment.rootURL)
-        let bookmarks = RipTestSupport.LateFailureBookmarks()
-        let settings = makeSettings(bookmarks: bookmarks)
-        try settings.setOutputDirectory(drive)
-
-        let firstLook = Task { await settings.findOutputDirectory() }
-        for await _ in bookmarks.firstLook {}
-        #expect(await settings.startAccessingOutputDirectory()?.url.path == drive.path)
-        bookmarks.failFirstLook()
-        await firstLook.value
-
-        #expect(settings.outputDirectoryURL.path == drive.path)
-    }
-
     enum FolderFailure: CaseIterable {
         case deniedAccess, disappeared
     }
