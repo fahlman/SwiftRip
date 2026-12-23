@@ -12,14 +12,10 @@ extension RipTestSupport {
     }
 
     struct ThrowingDVDDeviceEjector: DVDDeviceEjecting {
-        let errorDescription: String
+        let error: CocoaError
 
         func ejectDVD(at url: URL) async throws {
-            throw NSError(
-                domain: "SwiftRipTests.ThrowingDVDDeviceEjector",
-                code: 1,
-                userInfo: [NSLocalizedDescriptionKey: errorDescription]
-            )
+            throw error
         }
     }
 

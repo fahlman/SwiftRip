@@ -7905,6 +7905,82 @@
         }
       }
     },
+    "The DVD is in use. Close any app that is using it, then eject it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The DVD is in use. Close any app that is using it, then eject it again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El DVD está en uso. Cierra todas las apps que lo estén usando y vuelve a expulsarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le DVD est en cours d’utilisation. Fermez toutes les apps qui l’utilisent, puis éjectez-le à nouveau."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die DVD wird gerade verwendet. Schließe alle Apps, die sie verwenden, und wirf sie dann noch einmal aus."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVDは使用中です。DVDを使用しているアプリを終了してから、もう一度取り出してください。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il DVD è in uso. Chiudi tutte le app che lo stanno usando, poi espellilo di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O DVD está em uso. Feche todos os apps que o estejam usando e ejete-o novamente."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De dvd is in gebruik. Sluit alle apps die de dvd gebruiken en werp deze dan opnieuw uit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD 正在使用中。请关闭正在使用它的 App，然后重新弹出 DVD。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD가 사용 중입니다. DVD를 사용 중인 앱을 종료한 다음 다시 꺼내세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD используется. Закройте все приложения, которые его используют, и извлеките его ещё раз."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DVD 正在使用中。請關閉正在使用它的 App，然後再次退出 DVD。"
+          }
+        }
+      }
+    },
     "The output folder does not exist.": {
       "localizations": {
         "en": {
