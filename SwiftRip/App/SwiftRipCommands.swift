@@ -3,12 +3,11 @@
 //  SwiftRip
 //
 
-import Sparkle
 import SwiftUI
 
 @MainActor
 struct SwiftRipCommands: Commands {
-    let updaterController: SPUStandardUpdaterController
+    let updater: AppUpdater
 
     @Environment(\.openURL) private var openURL
     @FocusedValue(\.ripCommandActions) private var ripCommandActions
@@ -16,8 +15,9 @@ struct SwiftRipCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .appInfo) {
             Button(AppStrings.checkForUpdatesTitle) {
-                updaterController.checkForUpdates(nil)
+                updater.checkForUpdates()
             }
+            .disabled(!updater.canCheckForUpdates)
         }
 
         CommandGroup(after: .help) {

@@ -58,6 +58,8 @@ struct AppStringsTests {
         #expect(AppStrings.settingsNotificationTitle == "Show notification when finished")
         #expect(AppStrings.settingsRevealCompletedFileTitle == "Reveal completed file in Finder")
         #expect(AppStrings.settingsAutoEjectTitle == "Eject DVD after successful rip")
+        #expect(AppStrings.settingsUpdatesTitle == "Updates")
+        #expect(AppStrings.settingsAutomaticUpdateChecksTitle == "Check for updates automatically")
         #expect(AppStrings.settingsFilenameFormatTitle == "Filename Format:")
         #expect(AppStrings.completionSoundNoneTitle == "None")
         #expect(AppStrings.filenameFormatDatedTitleCaseTitle == "Movie Name - YYYY-MM-DD.m4v")

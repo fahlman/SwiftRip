@@ -34,9 +34,13 @@ final class SwiftRipUITests: XCTestCase {
         XCTAssertTrue(app.element("Reveal completed file in Finder").exists)
         XCTAssertTrue(app.element("Eject DVD after successful rip").exists)
 
+        app.staticTexts["Updates"].firstMatch.click()
+        XCTAssertTrue(app.element("Check for updates automatically").waitForExistence(timeout: 5))
+
         app.typeKey("w", modifierFlags: .command)
 
         assertAppMenuExposesItem("About SwiftRip", in: app)
+        XCTAssertTrue(app.menuItems["Check for Updates…"].isEnabled)
         app.typeKey(.escape, modifierFlags: [])
 
         openMenu("File", in: app)

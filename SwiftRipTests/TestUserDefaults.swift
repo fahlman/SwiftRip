@@ -10,7 +10,8 @@ import Testing
 /// Settings storage of a test's own. It's removed once nothing uses it.
 /// `@unchecked Sendable` only repeats what `UserDefaults` declares.
 nonisolated final class TestUserDefaults: UserDefaults, @unchecked Sendable {
-    private let ownSuiteName: String
+    /// Where they're saved. An app with this bundle ID would find them there.
+    let suiteName: String
 
     /// Without storage of its own the test fails, since anything else to use would be
     /// SwiftRip's real settings.
@@ -19,12 +20,12 @@ nonisolated final class TestUserDefaults: UserDefaults, @unchecked Sendable {
     }
 
     private init?(named suiteName: String) {
-        ownSuiteName = suiteName
+        self.suiteName = suiteName
         super.init(suiteName: suiteName)
     }
 
     deinit {
-        removePersistentDomain(forName: ownSuiteName)
+        removePersistentDomain(forName: suiteName)
     }
 }
 

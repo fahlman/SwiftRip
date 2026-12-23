@@ -21,6 +21,9 @@ struct BundleIntegrityTests {
     @Test func appBundleContainsSparkleConfiguration() throws {
         let infoDictionary = try #require(Bundle.main.infoDictionary)
 
+        // Sparkle asks before it installs anything, and before it checks by itself.
+        #expect(infoDictionary["SUAllowsAutomaticUpdates"] as? Bool == false)
+        #expect(infoDictionary["SUEnableAutomaticChecks"] == nil)
         #expect(infoDictionary["SUEnableInstallerLauncherService"] as? Bool == true)
         #expect(infoDictionary["SUPublicEDKey"] as? String == "sMmU/N+9HqwHhHkwmkXaB7tNNggc7oVVSDand45m760=")
         #expect(infoDictionary["SUFeedURL"] as? String == "https://fahlman.github.io/SwiftRip/appcast.xml")

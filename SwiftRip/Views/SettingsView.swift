@@ -4,10 +4,12 @@
 //
 
 import Foundation
+import Sparkle
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
+    @Bindable var updater: AppUpdater
     @State private var settings = AppSettings.shared
     @State private var outputDirectoryErrorMessage: String?
     @State private var isOutputDirectoryPickerPresented = false
@@ -35,6 +37,12 @@ struct SettingsView: View {
                 case .completion:
                     Section {
                         completionSection
+                    }
+
+                case .updates:
+                    Section {
+                        Toggle(AppStrings.settingsAutomaticUpdateChecksTitle, isOn: $updater.checksAutomatically)
+                            .accessibilityIdentifier("automaticUpdateChecksToggle")
                     }
                 }
             }
@@ -156,12 +164,18 @@ struct SettingsView: View {
 }
 
 #Preview {
-    SettingsView()
+    // Never started, so it looks for nothing.
+    SettingsView(updater: AppUpdater(SPUStandardUpdaterController(
+        startingUpdater: false,
+        updaterDelegate: nil,
+        userDriverDelegate: nil
+    ).updater))
 }
 
 private enum SettingsPane: String, CaseIterable, Identifiable {
     case files
     case completion
+    case updates
 
     var id: Self { self }
 
@@ -171,6 +185,8 @@ private enum SettingsPane: String, CaseIterable, Identifiable {
             AppStrings.settingsFilesTitle
         case .completion:
             AppStrings.settingsCompletionTitle
+        case .updates:
+            AppStrings.settingsUpdatesTitle
         }
     }
 
@@ -180,6 +196,8 @@ private enum SettingsPane: String, CaseIterable, Identifiable {
             SwiftRipSymbols.folder
         case .completion:
             SwiftRipSymbols.completion
+        case .updates:
+            SwiftRipSymbols.updates
         }
     }
 }

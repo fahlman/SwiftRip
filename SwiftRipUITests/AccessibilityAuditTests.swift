@@ -33,5 +33,10 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.element("Sound:").waitForExistence(timeout: 5))
 
         try app.performAccessibilityAudit()
+
+        app.staticTexts["Updates"].firstMatch.click()
+        XCTAssertTrue(app.element("Check for updates automatically").waitForExistence(timeout: 5))
+
+        try app.performAccessibilityAudit()
     }
 }
