@@ -134,7 +134,7 @@ final class AppSettings {
     }
 
     @ObservationIgnored
-    private let preferencesStore: UserPreferencesStoring
+    private let preferencesStore: UserPreferencesStore
     @ObservationIgnored
     private let outputDirectoryBookmarkStore: OutputDirectoryBookmarkStore
     @ObservationIgnored
@@ -159,7 +159,7 @@ final class AppSettings {
         bookmarks: any DirectoryBookmarking = SecurityScopedBookmarks(),
         accessProvider: any SecurityScopedResourceAccessProviding = DefaultSecurityScopedResourceAccessProvider()
     ) {
-        self.preferencesStore = UserDefaultsUserPreferencesStore(userDefaults: userDefaults)
+        self.preferencesStore = UserPreferencesStore(userDefaults: userDefaults)
         self.outputDirectoryBookmarkStore = OutputDirectoryBookmarkStore(
             userDefaults: userDefaults,
             bookmarks: bookmarks,

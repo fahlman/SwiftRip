@@ -9,35 +9,32 @@ import Testing
 
 @MainActor
 struct OutputDirectoryTests {
-    private let suiteName = "OutputDirectoryTests-\(UUID().uuidString)"
+    private let userDefaults: TestUserDefaults
     private let accessProvider = RipTestSupport.RecordingAccessProvider()
+
+    init() throws {
+        userDefaults = try TestUserDefaults.make()
+    }
 
     private func makeSettings(
         bookmarks: RipTestSupport.PathBookmarks = RipTestSupport.PathBookmarks()
-    ) throws -> AppSettings {
+    ) -> AppSettings {
         AppSettings(
-            userDefaults: try #require(UserDefaults(suiteName: suiteName)),
+            userDefaults: userDefaults,
             fileManager: .default,
             bookmarks: bookmarks,
             accessProvider: accessProvider
         )
     }
 
-    private func removeDefaults() {
-        UserDefaults.standard.removePersistentDomain(forName: suiteName)
-    }
-
     /// The Settings window changes the settings directly, without telling the
     /// main window's selected disc.
     @Test func ripUsesTheSettingsInForceWhenItStarts() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
-        defer {
-            testEnvironment.cleanup()
-            removeDefaults()
-        }
+        defer { testEnvironment.cleanup() }
         let oldDirectory = try RipTestSupport.makeOutputDirectory(named: "Old", in: testEnvironment.rootURL)
         let newDirectory = try RipTestSupport.makeOutputDirectory(named: "New", in: testEnvironment.rootURL)
-        let settings = try makeSettings()
+        let settings = makeSettings()
         try settings.setOutputDirectory(oldDirectory)
 
         let runner = RipTestSupport.ArgumentOutputCreatingHandBrakeRunner()
@@ -66,14 +63,13 @@ struct OutputDirectoryTests {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer {
             try? FileManager.default.removeItem(at: rootURL)
-            removeDefaults()
         }
         let drive = try RipTestSupport.makeOutputDirectory(named: "Drive", in: rootURL)
         try makeSettings().setOutputDirectory(drive)
 
         // Opened with the drive disconnected.
         try FileManager.default.removeItem(at: drive)
-        let settings = try makeSettings()
+        let settings = makeSettings()
         #expect(settings.needsOutputDirectoryPermission)
         #expect(settings.hasChosenOutputDirectory)
         #expect(settings.outputDirectoryURL == AppSettings.defaultMoviesDirectory(using: .default))
@@ -86,7 +82,7 @@ struct OutputDirectoryTests {
         #expect(settings.outputDirectoryURL.path == drive.path)
 
         // And at the next launch.
-        #expect(try makeSettings().outputDirectoryURL.path == drive.path)
+        #expect(makeSettings().outputDirectoryURL.path == drive.path)
     }
 
     enum FolderFailure: CaseIterable {
@@ -98,12 +94,9 @@ struct OutputDirectoryTests {
     @Test(arguments: FolderFailure.allCases)
     func ripAsksForAFolderWhenTheChosenOneCannotBeOpened(_ failure: FolderFailure) async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
-        defer {
-            testEnvironment.cleanup()
-            removeDefaults()
-        }
+        defer { testEnvironment.cleanup() }
         let drive = try RipTestSupport.makeOutputDirectory(named: "Drive", in: testEnvironment.rootURL)
-        let settings = try makeSettings()
+        let settings = makeSettings()
         try settings.setOutputDirectory(drive)
         let runner = RipTestSupport.ArgumentOutputCreatingHandBrakeRunner()
         let viewModel = RipTestSupport.makeViewModel(
@@ -139,16 +132,15 @@ struct OutputDirectoryTests {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer {
             try? FileManager.default.removeItem(at: rootURL)
-            removeDefaults()
         }
         let drive = try RipTestSupport.makeOutputDirectory(named: "Drive", in: rootURL)
         try makeSettings().setOutputDirectory(drive)
 
-        let settings = try makeSettings(
+        let settings = makeSettings(
             bookmarks: RipTestSupport.PathBookmarks(isStale: true, canMakeBookmarks: false)
         )
         #expect(settings.startAccessingOutputDirectory()?.url.path == drive.path)
-        #expect(try makeSettings().outputDirectoryURL.path == drive.path)
+        #expect(makeSettings().outputDirectoryURL.path == drive.path)
     }
 
     /// The main window asks for a folder when a rip can't open one.
@@ -172,16 +164,15 @@ struct OutputDirectoryTests {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer {
             try? FileManager.default.removeItem(at: rootURL)
-            removeDefaults()
         }
-        let settings = try makeSettings()
+        let settings = makeSettings()
         try settings.setOutputDirectory(RipTestSupport.makeOutputDirectory(named: "Drive", in: rootURL))
         #expect(settings.hasChosenOutputDirectory)
 
         settings.resetOutputDirectoryToMovies()
 
         #expect(!settings.hasChosenOutputDirectory)
-        #expect(try makeSettings().needsOutputDirectoryPermission)
+        #expect(makeSettings().needsOutputDirectoryPermission)
     }
 
     /// Reset works while the chosen folder's drive is away, and the folder stays
@@ -191,20 +182,19 @@ struct OutputDirectoryTests {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer {
             try? FileManager.default.removeItem(at: rootURL)
-            removeDefaults()
         }
         let drive = try RipTestSupport.makeOutputDirectory(named: "Drive", in: rootURL)
         try makeSettings().setOutputDirectory(drive)
         try FileManager.default.removeItem(at: drive)
 
-        let settings = try makeSettings()
+        let settings = makeSettings()
         #expect(settings.hasChosenOutputDirectory)
         settings.resetOutputDirectoryToMovies()
         _ = try RipTestSupport.makeOutputDirectory(named: "Drive", in: rootURL)
 
         #expect(!settings.hasChosenOutputDirectory)
         #expect(settings.startAccessingOutputDirectory() == nil)
-        let reloadedSettings = try makeSettings()
+        let reloadedSettings = makeSettings()
         #expect(!reloadedSettings.hasChosenOutputDirectory)
         #expect(reloadedSettings.outputDirectoryURL == AppSettings.defaultMoviesDirectory(using: .default))
     }

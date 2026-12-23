@@ -45,14 +45,18 @@ extension RipTestSupport {
         }
     }
 
+    @MainActor
     final class WaitingHandBrakeRunner: HandBrakeRunning {
+        private(set) var runCount = 0
+
         nonisolated func events(
             executablePath: String,
             arguments: [String],
             stopRequest: RipStopRequest
         ) -> AsyncStream<HandBrakeEvent> {
             AsyncStream { continuation in
-                Task {
+                Task { @MainActor in
+                    runCount += 1
                     continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
                     if let outputURL = RipTestSupport.outputURL(from: arguments) {
                         try? "incomplete output".write(to: outputURL, atomically: true, encoding: .utf8)
@@ -81,32 +85,6 @@ extension RipTestSupport {
                 Task { @MainActor in
                     runCount += 1
                     continuation.yield(.ended(.exited(code: 0)))
-                    continuation.finish()
-                }
-            }
-        }
-    }
-
-    @MainActor
-    final class CountingWaitingHandBrakeRunner: HandBrakeRunning {
-        private(set) var runCount = 0
-
-        nonisolated func events(
-            executablePath: String,
-            arguments: [String],
-            stopRequest: RipStopRequest
-        ) -> AsyncStream<HandBrakeEvent> {
-            AsyncStream { continuation in
-                Task { @MainActor in
-                    runCount += 1
-                    continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: "Encoding: task 1 of 1, 1.00 %\n")))
-                    if let outputURL = RipTestSupport.outputURL(from: arguments) {
-                        try? "incomplete output".write(to: outputURL, atomically: true, encoding: .utf8)
-                    }
-
-                    await stopRequest.waitForRequest()
-
-                    continuation.yield(.ended(.stopped(exitCode: 15)))
                     continuation.finish()
                 }
             }

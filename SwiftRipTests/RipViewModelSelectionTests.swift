@@ -36,19 +36,7 @@ struct RipViewModelSelectionTests {
             try? FileManager.default.removeItem(at: dvdURL.deletingLastPathComponent())
         }
 
-        let userDefaultsSuiteName = "RipViewModelSelectionTests-\(UUID().uuidString)"
-        let userDefaults = try #require(UserDefaults(suiteName: userDefaultsSuiteName))
-        defer {
-            userDefaults.removePersistentDomain(forName: userDefaultsSuiteName)
-        }
-        let appSettings = AppSettings(
-            userDefaults: userDefaults,
-            fileManager: .default
-        )
-        let viewModel = RipTestSupport.makeViewModel(
-            dvdInputAccessProvider: RipTestSupport.RecordingAccessProvider(),
-            appSettings: appSettings
-        )
+        let viewModel = RipTestSupport.makeViewModel(appSettings: try RipTestSupport.makeTestAppSettings())
         let didChooseDVD = viewModel.chooseDVD(at: dvdURL)
 
         #expect(didChooseDVD)
@@ -70,7 +58,8 @@ struct RipViewModelSelectionTests {
 
         let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
         let viewModel = RipTestSupport.makeViewModel(
-            dvdInputAccessProvider: inputAccessProvider
+            dvdInputAccessProvider: inputAccessProvider,
+            appSettings: try RipTestSupport.makeTestAppSettings()
         )
         let didChooseDVD = viewModel.chooseDVD(at: folderURL)
 
@@ -93,7 +82,7 @@ struct RipViewModelSelectionTests {
             try? FileManager.default.removeItem(at: dvdURL.deletingLastPathComponent())
         }
 
-        let viewModel = RipTestSupport.makeViewModel()
+        let viewModel = RipTestSupport.makeViewModel(appSettings: try RipTestSupport.makeTestAppSettings())
         let didChooseDVD = viewModel.chooseDVD(at: videoTSURL)
 
         #expect(!didChooseDVD)
@@ -112,7 +101,8 @@ struct RipViewModelSelectionTests {
 
         let inputAccessProvider = RipTestSupport.RecordingAccessProvider()
         let viewModel = RipTestSupport.makeViewModel(
-            dvdInputAccessProvider: inputAccessProvider
+            dvdInputAccessProvider: inputAccessProvider,
+            appSettings: try RipTestSupport.makeTestAppSettings()
         )
 
         #expect(viewModel.chooseDVD(at: firstDVDURL))

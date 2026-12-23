@@ -14,23 +14,6 @@ struct RipCommandAvailability: Equatable, Sendable {
     let canRevealLog: Bool
 }
 
-struct RipProgress: Equatable, Sendable {
-    static let zero = RipProgress(value: 0)
-
-    let value: Double
-    let remainingTime: TimeInterval?
-
-    init(value: Double, remainingTime: TimeInterval? = nil) {
-        self.value = min(max(value, 0), 1)
-
-        if let remainingTime, remainingTime.isFinite, remainingTime >= 0 {
-            self.remainingTime = remainingTime
-        } else {
-            self.remainingTime = nil
-        }
-    }
-}
-
 /// What the main window shows. Each fact is here once, whatever the phase.
 struct RipLifecycleState: Sendable {
     enum Phase: Sendable {
@@ -76,25 +59,14 @@ struct RipLifecycleState: Sendable {
         }
     }
 
-    var progress: Double {
+    var progress: RipProgress {
         switch phase {
         case .idle, .ready, .preflighting, .failed, .canceled:
-            return 0
+            return .zero
         case .ripping(let progress):
-            return progress.value
+            return progress
         case .completed:
-            return 1
-        }
-    }
-
-    var estimatedRemainingTime: TimeInterval? {
-        switch phase {
-        case .ripping(let progress):
-            return progress.remainingTime
-        case .completed:
-            return 0
-        case .idle, .ready, .preflighting, .failed, .canceled:
-            return nil
+            return RipProgress(value: 1, remainingTime: 0)
         }
     }
 
@@ -141,9 +113,9 @@ struct RipLifecycleState: Sendable {
         phase = .ripping(.zero)
     }
 
-    mutating func updateProgress(_ value: Double, remainingTime: TimeInterval?) {
+    mutating func updateProgress(_ progress: RipProgress) {
         guard case .ripping = phase else { return }
-        phase = .ripping(RipProgress(value: value, remainingTime: remainingTime))
+        phase = .ripping(progress)
     }
 
     mutating func markCompleted(statusMessage: String) {

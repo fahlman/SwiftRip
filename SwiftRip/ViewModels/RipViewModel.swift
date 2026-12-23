@@ -224,10 +224,10 @@ final class RipViewModel {
         case .toolOutput(let output):
             await activeLog?.append(output)
         case .progressUpdated(let progress):
-            state.updateProgress(
-                progress.value,
+            state.updateProgress(RipProgress(
+                value: progress.value,
                 remainingTime: progress.remainingTime ?? estimatedRemainingTime(for: progress.value)
-            )
+            ))
         case .workingFolderKept(let message):
             await activeLog?.appendParagraph(message)
         case .finished(let result):
@@ -281,7 +281,7 @@ final class RipViewModel {
             await activeLog?.appendLine(message)
             await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
             await activeLog?.appendExitCode(exitCode)
-            notifyRipFailed(outputURL: movieURL ?? plan.outputURL, message: message)
+            notifyRipFailed(message: message)
             await markFailed(message)
         case let .canceled(exitCode, cleanup):
             await finishCanceledRip(exitCode: exitCode, cleanup: cleanup)
@@ -334,7 +334,10 @@ final class RipViewModel {
         await activeLog?.appendOutcome(AppStrings.ripLogOutcomeFailed)
         await activeLog?.appendExitCode(exitCode)
 
-        notifyRipFailed(outputURL: outputURL, exitCode: exitCode)
+        notifyRipFailed(message: AppStrings.ripFailedNotificationBody(
+            fileName: outputURL.lastPathComponent,
+            exitCode: exitCode
+        ))
         await markFailed(reason)
     }
 
@@ -342,35 +345,24 @@ final class RipViewModel {
         environment.ripNotifier.notifyRipCompleted(
             outputURL: outputURL,
             sound: environment.appSettings.completionSound,
-            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled
-        ) { [weak self] message in
-            Task { @MainActor in
-                await self?.activeLog?.appendParagraph(message)
-            }
-        }
+            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled,
+            logError: notificationErrorLogger()
+        )
     }
 
-    private func notifyRipFailed(outputURL: URL, exitCode: Int32) {
+    private func notifyRipFailed(message: String) {
         environment.ripNotifier.notifyRipFailed(
-            outputURL: outputURL,
-            exitCode: exitCode,
-            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled
-        ) { [weak self] message in
-            Task { @MainActor in
-                await self?.activeLog?.appendParagraph(message)
-            }
-        }
-    }
-
-    private func notifyRipFailed(outputURL: URL, message: String) {
-        environment.ripNotifier.notifyRipFailed(
-            outputURL: outputURL,
             message: message,
-            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled
-        ) { [weak self] message in
-            Task { @MainActor in
-                await self?.activeLog?.appendParagraph(message)
-            }
+            isNotificationEnabled: environment.appSettings.isCompletionNotificationEnabled,
+            logError: notificationErrorLogger()
+        )
+    }
+
+    /// Holds on to this rip's log. An error can come once the rip has ended, or while
+    /// another one runs.
+    private func notificationErrorLogger() -> @Sendable (String) async -> Void {
+        { [activeLog] message in
+            await activeLog?.appendParagraph(message)
         }
     }
 
