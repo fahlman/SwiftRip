@@ -6,17 +6,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-
-concurrency:
-  group: swiftrip-automatic-release
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   update:
-    name: Check, Test, and Release Sparkle Update
+    name: Propose Sparkle Update
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 30
 
     steps:
       - name: Require automation token
@@ -24,7 +20,7 @@ jobs:
           SWIFTRIP_AUTOMATION_TOKEN: ${{ secrets.SWIFTRIP_AUTOMATION_TOKEN }}
         run: |
           if [[ -z "$SWIFTRIP_AUTOMATION_TOKEN" ]]; then
-            echo "::error::SWIFTRIP_AUTOMATION_TOKEN is required for automated commits and release tags."
+            echo "::error::SWIFTRIP_AUTOMATION_TOKEN is required to open an update's pull request."
             exit 1
           fi
 
@@ -41,5 +37,6 @@ jobs:
       - name: Consume latest stable Sparkle release
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          SWIFTRIP_RELEASE_BRANCH: main
+          # A pull request opened with the workflow's own token wouldn't start CI.
+          GH_TOKEN: ${{ secrets.SWIFTRIP_AUTOMATION_TOKEN }}
         run: Scripts/swiftrip-script consume-sparkle-update

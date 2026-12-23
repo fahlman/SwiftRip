@@ -34,8 +34,8 @@ public struct Repository: Sendable {
     public var fetchToolsScript: URL { path("SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh") }
     public var thirdPartyNotices: URL { path("THIRD_PARTY_NOTICES.md") }
     public var sourceOffer: URL { path("SOURCE_OFFER.md") }
+    public var libraryLicenses: URL { path("SwiftRip/Resources/Licenses/HandBrake_LIBRARY_LICENSES") }
     public var sparkleLicense: URL { path("SwiftRip/Resources/Licenses/Sparkle_LICENSE") }
-    public var releaseNotesDirectory: URL { path("ReleaseNotes") }
     public var appEntitlements: URL { path("SwiftRip/SwiftRip.entitlements") }
 
     /// Runs git in this checkout.

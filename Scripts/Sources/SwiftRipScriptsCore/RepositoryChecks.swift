@@ -27,7 +27,10 @@ public enum RepositoryValidation {
 
     public static func run(_ repository: Repository) throws {
         say("Checking whitespace...")
-        try repository.git(["diff", "--check"])
+        // Against an empty tree: CI's checkout has no changes, so a plain check sees nothing.
+        let emptyTree = try repository.gitOutput(["hash-object", "-t", "tree", "/dev/null"])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        try repository.git(["diff", "--check", emptyTree])
 
         say("Checking generated artifacts are not tracked...")
         let tracked = try repository.gitOutput(["ls-files", "--"] + generatedPaths)
@@ -60,33 +63,65 @@ public enum RepositoryValidation {
     }
 }
 
-/// The fast check: analyze and unit-test the app with the bundled tools,
-/// falling back to a reduced run if they can't be fetched, as CI does.
+/// The fast check: analyze and unit-test the app with the bundled tools. This is the
+/// only place that says how, for CI and people alike.
 public enum FastCheck {
-    public static func run(_ repository: Repository) throws {
-        let toolsAvailable = Tool.succeedsShowingOutput(repository.fetchToolsScript.path, [])
-        if !toolsAvailable {
-            FileHandle.standardError.write(Data("Bundled tools could not be fetched; running tests with tool checks skipped.\n".utf8))
-        }
-        let skipTools = toolsAvailable ? [:] : ["SWIFTRIP_SKIP_BUNDLED_TOOLS": "1"]
-        let common = ["-project", repository.project.path, "-scheme", "SwiftRip", "-destination", "platform=macOS", "CODE_SIGNING_ALLOWED=NO"]
+    /// If the bundled tools can't be downloaded, runs without them and says so.
+    public static func run(_ repository: Repository, derivedDataPath: String? = nil) throws {
+        say("Fetching bundled tools...")
+        let hasTools = try fetchTools(with: repository.fetchToolsScript)
+        say(hasTools ? "Bundled tools fetched." : "Bundled tools could not be downloaded. Continuing without them.")
 
-        try Tool.run("/usr/bin/xcodebuild", ["analyze"] + common, environment: skipTools)
-        var testArguments = ["test"] + common + ["-only-testing:SwiftRipTests"]
-        if !toolsAvailable {
-            testArguments.append("-skip-testing:SwiftRipTests/BundleIntegrityTests")
+        let pin = try PackageResolved.sparklePin(in: repository.packageResolved.readText())
+        for step in steps(project: repository.project.path, hasTools: hasTools, derivedDataPath: derivedDataPath) {
+            try Tool.run("/usr/bin/xcodebuild", step.arguments, environment: step.environment)
         }
-        try Tool.run(
-            "/usr/bin/xcodebuild",
-            testArguments,
-            environment: skipTools.merging(["SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "1"]) { _, new in new }
-        )
+
+        // Xcode picks another Sparkle if it can't use the pinned one, and says nothing. These
+        // checks would then be about a Sparkle that SwiftRip doesn't ship.
+        let used = try PackageResolved.sparklePin(in: repository.packageResolved.readText())
+        if used != pin {
+            throw ScriptFailure("ERROR: Xcode used Sparkle \(used.version) (\(used.revision)) instead of the pinned \(pin.version) (\(pin.revision)).")
+        }
+
+        say(hasTools
+            ? "Fast check passed, with the bundled tools."
+            : "Fast check passed WITHOUT the bundled tools. BundleIntegrityTests did not run.")
     }
-}
 
-extension Tool {
-    /// Runs a tool with its output shown and reports whether it succeeded.
-    static func succeedsShowingOutput(_ executable: String, _ arguments: [String]) -> Bool {
-        (try? run(executable, arguments)) != nil
+    /// How the fetch script exits when it can't download the package. Any other failure
+    /// means that a package is there but can't be trusted or used, so it stops the check.
+    static let packageUnavailableStatus: Int32 = 69
+
+    static func fetchTools(with script: URL) throws -> Bool {
+        do {
+            try Tool.run(script.path, [])
+            return true
+        } catch let failure as ScriptFailure where failure.exitCode == packageUnavailableStatus {
+            return false
+        }
+    }
+
+    struct Step: Equatable {
+        var arguments: [String]
+        var environment: [String: String]
+    }
+
+    static func steps(project: String, hasTools: Bool, derivedDataPath: String?) -> [Step] {
+        var common = ["-project", project, "-scheme", "SwiftRip", "-destination", "platform=macOS"]
+        if let derivedDataPath {
+            common += ["-derivedDataPath", derivedDataPath]
+        }
+        common.append("CODE_SIGNING_ALLOWED=NO")
+        let environment = hasTools ? [:] : ["SWIFTRIP_SKIP_BUNDLED_TOOLS": "1"]
+
+        return [
+            Step(arguments: ["analyze"] + common, environment: environment),
+            Step(
+                arguments: ["test"] + common + ["-only-testing:SwiftRipTests"]
+                    + (hasTools ? [] : ["-skip-testing:SwiftRipTests/BundleIntegrityTests"]),
+                environment: environment
+            )
+        ]
     }
 }
