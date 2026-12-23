@@ -17,13 +17,14 @@ final class AppUpdater {
 
     init(_ updater: SPUUpdater) {
         self.updater = updater
-        // Sparkle changes both on the main thread only.
+        // Sparkle passes on a change made to its saved choice outside the app, and doesn't
+        // say on which thread.
         observations = [
             updater.observe(\.canCheckForUpdates) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.withMutation(keyPath: \.canCheckForUpdates) {} }
+                Task { @MainActor [weak self] in self?.withMutation(keyPath: \.canCheckForUpdates) {} }
             },
             updater.observe(\.automaticallyChecksForUpdates) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.withMutation(keyPath: \.checksAutomatically) {} }
+                Task { @MainActor [weak self] in self?.withMutation(keyPath: \.checksAutomatically) {} }
             }
         ]
     }

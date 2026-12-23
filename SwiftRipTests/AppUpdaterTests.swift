@@ -57,19 +57,41 @@ struct AppUpdaterTests {
     }
 
     /// Sparkle's question can be answered while Settings is open.
-    @Test func theSwitchFollowsAnAnswerToSparkle() async {
+    @Test(.timeLimit(.minutes(1)))
+    func theSwitchFollowsAnAnswerToSparkle() async {
         let appUpdater = AppUpdater(updater)
 
-        await confirmation { hasChanged in
-            withObservationTracking {
-                _ = appUpdater.checksAutomatically
-            } onChange: {
-                hasChanged()
-            }
+        await waitForTheSwitch(of: appUpdater) {
             updater.automaticallyChecksForUpdates = true
         }
 
         #expect(appUpdater.checksAutomatically)
+    }
+
+    /// A change from outside the app can arrive on any thread.
+    @Test(.timeLimit(.minutes(1)))
+    func theSwitchFollowsAChangeFromAnotherThread() async {
+        let appUpdater = AppUpdater(updater)
+        let key = Self.savedChoiceKey
+
+        await waitForTheSwitch(of: appUpdater) {
+            Task.detached { [userDefaults] in userDefaults.set(true, forKey: key) }
+        }
+
+        #expect(appUpdater.checksAutomatically)
+    }
+
+    /// Makes a change and waits until the switch hears of it. If it never does, the test's
+    /// time limit ends the wait.
+    private func waitForTheSwitch(of appUpdater: AppUpdater, toFollow change: () -> Void) async {
+        let (changes, hasChanged) = AsyncStream<Void>.makeStream()
+        withObservationTracking {
+            _ = appUpdater.checksAutomatically
+        } onChange: {
+            hasChanged.yield()
+        }
+        change()
+        for await _ in changes { return }
     }
 
     @Test func noCheckIsOfferedBeforeSparkleHasStarted() {
