@@ -168,7 +168,7 @@ struct RipViewModelSelectionTests {
 }
 
 /// Finds a movie wherever it's asked to look.
-private nonisolated final class DVDEverywhereFileManager: FileManager, @unchecked Sendable {
+private nonisolated final class DVDEverywhereFileManager: FileManager {
     override func fileExists(atPath path: String, isDirectory: UnsafeMutablePointer<ObjCBool>?) -> Bool {
         isDirectory?.pointee = true
         return true
