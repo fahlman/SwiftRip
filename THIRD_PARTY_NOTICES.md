@@ -17,6 +17,8 @@ This file is intended to document the major third-party components used by Swift
 
 HandBrakeCLI is not authored by the SwiftRip project. HandBrake and HandBrakeCLI remain under the copyright and license notices of the HandBrake project and its contributors.
 
+HandBrake builds other free libraries into HandBrakeCLI, such as FFmpeg and x264. `HandBrake_LIBRARY_LICENSES` lists each one with its version, license, license text and exact source, and ships in the app. SwiftRip-Tools makes this list, `LIBRARY_LICENSES.md`, when it builds the tools, and SwiftRip carries an exact copy.
+
 When SwiftRip distributes a bundled HandBrakeCLI binary, SwiftRip must also provide the corresponding source code or a valid GPL source offer for the exact bundled version/build.
 
 ## libdvdcss

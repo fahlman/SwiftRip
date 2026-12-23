@@ -10,9 +10,9 @@ struct DVDStatusView: View {
     let hasSelectedDVD: Bool
     let isEncoding: Bool
     let progress: RipProgress
-    let remainingTimeText: String?
+    let progressCaption: String?
     let displayName: String
-    let accessibilityValue: String
+    let spokenStatus: String
 
     var body: some View {
         VStack {
@@ -30,7 +30,7 @@ struct DVDStatusView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(AppStrings.dvdStatusAccessibilityLabel)
-                .accessibilityValue(accessibilityValue)
+                .accessibilityValue(spokenStatus)
                 .accessibilityIdentifier("dvdStatus")
             }
             .layoutPriority(1)
@@ -48,7 +48,8 @@ struct DVDStatusView: View {
                 if isEncoding {
                     RipProgressSection(
                         progress: progress,
-                        remainingTimeText: remainingTimeText
+                        progressCaption: progressCaption,
+                        isCaptionSpokenElsewhere: progressCaption == spokenStatus
                     )
                 }
             }
@@ -86,7 +87,9 @@ struct DVDStatusView: View {
 
 struct RipProgressSection: View {
     let progress: RipProgress
-    let remainingTimeText: String?
+    let progressCaption: String?
+    /// VoiceOver would otherwise read the same words twice.
+    let isCaptionSpokenElsewhere: Bool
 
     var body: some View {
         VStack {
@@ -95,12 +98,13 @@ struct RipProgressSection: View {
                 .accessibilityValue(AppStrings.percentComplete(progress.percent))
                 .accessibilityIdentifier("ripProgress")
 
-            if let remainingTimeText {
-                Text(remainingTimeText)
+            if let progressCaption {
+                Text(progressCaption)
                     .swiftRipProgressCaption()
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("ripRemainingTime")
+                    .accessibilityIdentifier("ripProgressCaption")
+                    .accessibilityHidden(isCaptionSpokenElsewhere)
             }
         }
     }
@@ -170,37 +174,5 @@ struct RipToolbar: ToolbarContent {
         .help(title)
         .accessibilityLabel(title)
         .accessibilityIdentifier(accessibilityIdentifier)
-    }
-}
-
-enum FirstRunOutputPermissionPrompter {
-    static func isForced(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT",
-            environment: environment,
-            arguments: arguments
-        )
-    }
-
-    static func isSuppressed(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> Bool {
-        if isForced(environment: environment, arguments: arguments) {
-            return false
-        }
-
-        if AppLaunchConfiguration.isRunningUnderXCTest(environment: environment, arguments: arguments) {
-            return true
-        }
-
-        return AppLaunchConfiguration.isEnabled(
-            "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT",
-            environment: environment,
-            arguments: arguments
-        )
     }
 }

@@ -7,6 +7,7 @@ public enum LicenseNotices {
     public static func sources(in repository: Repository) -> [(name: String, source: URL)] {
         [
             ("HandBrake_COPYING", repository.path("SwiftRip/Resources/Licenses/HandBrake_COPYING")),
+            ("HandBrake_LIBRARY_LICENSES", repository.libraryLicenses),
             ("LICENSE", repository.path("LICENSE")),
             ("Sparkle_LICENSE", repository.sparkleLicense),
             ("libdvdcss_COPYING", repository.path("SwiftRip/Resources/Licenses/libdvdcss_COPYING"))
