@@ -53,31 +53,32 @@ automatically; the lists below say what to run or credit beyond that.
   run `Scripts/swiftrip-script validate-repo`. No additional local build.
 - **Settings, toolchain, minimum macOS, dependency pins, workflows, or scripts
   that don't change app behavior:** one fast-check result on the final commit.
-  No UI tests, separate manual app launches, repeat runs or DVD rips.
-- **App code:** the fast check, with unit tests covering the change. "When the UI
-  tests run" says whether those run too. The hands-on checks below are only for
-  a change that touches that behavior.
+  No separate manual app launches, repeat runs or DVD rips.
+- **App code:** the fast check, with unit tests covering the change. The hands-on
+  checks below are only for a change that touches that behavior.
 - **A public release:** follow `RELEASE_CHECKLIST.md` in full. That includes all
   the UI tests.
 
 #### When the UI tests run
 
 `SwiftRipUITests` runs when a change alters what someone sees, clicks or hears
-from VoiceOver in SwiftRip, and before every public release. No other change
-needs it. Go through every file the change touches:
+from VoiceOver in SwiftRip, and always before a public release. No other change
+needs it. This is the only place that decides it, for every kind of change. Go
+through each file the change touches:
 
-- **Run them for** `SwiftRip/App/`, `SwiftRip/Views/`, `SwiftRip/ViewModels/`,
+- **Run them for** `SwiftRip/App/`, `SwiftRip/Views/`,
   `SwiftRip/Assets.xcassets/`, `SwiftRip/Resources/AppStrings.swift` and
   `SwiftRip/Resources/Localizable.xcstrings`, unless only comments change.
 - **Don't run them for** documents, `.github/`, `Scripts/`, `SwiftRip-Tools/`,
-  `SwiftRip/Resources/Licenses/`, `SwiftRipTests/`, or `SwiftRipUITests/` alone,
-  which CI compiles.
-- **For any other file,** such as one in `SwiftRip/Services/`, run them unless
-  it's clear that nothing on screen changes. If you can't tell, run them.
+  `SwiftRip/Resources/Licenses/`, `SwiftRipTests/` or `SwiftRipUITests/`.
+- **For any other file,** such as one in `SwiftRip/ViewModels/` or
+  `SwiftRip/Services/`, a build setting, or a new Xcode or Sparkle, run them
+  unless it's clear that nothing on screen changes. If you can't tell, run them.
 
 The PR says which of these applies, and why if a file from the last group didn't
-need them. A reviewer can still ask for them by naming what could change on
-screen.
+need them. If it changes UI tests without running them, it says that CI compiled
+them and that they didn't run. A reviewer can still ask for a run by naming what
+could change on screen.
 
 #### The fast check
 
