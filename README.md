@@ -21,7 +21,7 @@ It bundles the required ripping tools, checks that they are present before start
 
 ## Tests
 
-The unit test suite covers DVD selection, HandBrake arguments, progress parsing, preflight checks, rip lifecycle behavior, cancellation cleanup, logging, and localization formatting. GitHub Actions handles the automated macOS build and release workflow. The macOS UI tests run on a Mac when a change affects what's on screen, and before every release.
+The unit test suite covers DVD selection, HandBrake arguments, progress parsing, preflight checks, rip lifecycle behavior, cancellation cleanup, logging, and localization formatting. GitHub Actions handles the automated macOS build and release workflow. The macOS UI tests run on a Mac when a change affects what people see or click, when it changes those tests, and before every release.
 
 ## Project docs
 

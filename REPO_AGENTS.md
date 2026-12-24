@@ -61,24 +61,23 @@ automatically; the lists below say what to run or credit beyond that.
 
 #### When the UI tests run
 
-`SwiftRipUITests` runs when a change alters what someone sees, clicks or hears
-from VoiceOver in SwiftRip, and always before a public release. No other change
-needs it. This is the only place that decides it, for every kind of change. Go
-through each file the change touches:
+The shared rules decide this, in section 4 of `AGENTS.md`: `SwiftRipUITests` runs
+when a change affects what people see or click, when it changes those tests, and
+before every public release. For every kind of change, SwiftRip's files fit that
+rule like this:
 
-- **Run them for** `SwiftRip/App/`, `SwiftRip/Views/`,
-  `SwiftRip/Assets.xcassets/`, `SwiftRip/Resources/AppStrings.swift` and
-  `SwiftRip/Resources/Localizable.xcstrings`, unless only comments change.
-- **Don't run them for** documents, `.github/`, `Scripts/`, `SwiftRip-Tools/`,
-  `SwiftRip/Resources/Licenses/`, `SwiftRipTests/` or `SwiftRipUITests/`.
-- **For any other file,** such as one in `SwiftRip/ViewModels/` or
-  `SwiftRip/Services/`, a build setting, or a new Xcode or Sparkle, run them
-  unless it's clear that nothing on screen changes. If you can't tell, run them.
+- **Every change to the code counts,** even a rework meant to alter nothing, in
+  `SwiftRip/App/`, `SwiftRip/Views/` and `SwiftRip/ViewModels/`, which draw
+  SwiftRip's screens or handle their input, and in `SwiftRipUITests/`.
+- **Nothing counts in** documents, `.github/`, `Scripts/`, `SwiftRip-Tools/`,
+  `SwiftRip/Resources/Licenses/` or `SwiftRipTests/`.
+- **Anything else counts only if a screen then shows or does something
+  different,** such as a text, a picture, a service, a build setting, or a new
+  Xcode or Sparkle. If you can't tell, run them.
 
-The PR says which of these applies, and why if a file from the last group didn't
-need them. If it changes UI tests without running them, it says that CI compiled
-them and that they didn't run. A reviewer can still ask for a run by naming what
-could change on screen.
+For a change, run the tests that cover what it affects, and any it adds or
+changes. For a release, run them all. The PR says which ones ran, or why none
+had to. A reviewer can still ask for a run by naming what could change on screen.
 
 #### The fast check
 
@@ -128,7 +127,8 @@ Only when the change touches them, and record each result separately:
   `XCUIApplication()` launches whichever one Xcode is set to. The fast check only
   compiles these tests. To run them in a booked slot, use their own scheme, and
   confirm in the results that the cases ran before claiming UI coverage:
-  `xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRipUITests -destination platform=macOS -derivedDataPath .build/DerivedData`
+  `xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRipUITests -destination platform=macOS -derivedDataPath .build/DerivedData`.
+  To run only some, add `-only-testing:SwiftRipUITests/CLASS/TEST` for each.
 - `Scripts/swiftrip-script signed-sandbox-rip-smoke --app PATH`: signed-app preflight for
   changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
   access, or signing. It needs a signed app; the DVD and output paths are
