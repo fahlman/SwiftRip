@@ -70,6 +70,7 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 
 Before publishing, and before any tag that triggers publishing:
 
+- The first release after 1.8 is the first with a signed appcast. Before it goes live, try its appcast with 1.8 and with the new version.
 - If Sparkle changed, confirm `Package.resolved` points to the exact official Sparkle release tag commit and that `SwiftRip/Resources/Licenses/Sparkle_LICENSE` matches that commit's `LICENSE`.
 - The publisher (`Scripts/swiftrip-script release-sparkle`) expands the final ZIP after notarization and stops before uploading unless `SwiftRip.app/Contents/Resources` holds `LICENSE` (SwiftRip's MIT notice), `Sparkle_LICENSE`, `HandBrake_COPYING`, and `libdvdcss_COPYING`, each byte-for-byte identical to the copy at the release commit. Publication stays blocked whenever that check cannot run or fails; never publish a ZIP by another route around it.
 

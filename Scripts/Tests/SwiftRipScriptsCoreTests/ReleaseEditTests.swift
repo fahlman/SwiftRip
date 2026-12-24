@@ -400,7 +400,9 @@ struct ReleaseCheckTests {
 
 /// Publishes appcasts with real git, to a throwaway local remote.
 struct AppcastFeedTests {
-    private static let signedFeed = "new\n<!-- sparkle-signatures:\nedSignature: example\n-->\n"
+    private static let signedDownload = "<enclosure url=\"example\" sparkle:edSignature=\"example\"/>\n"
+    private static let feedSignature = "<!-- sparkle-signatures:\nedSignature: example\n-->\n"
+    private static let signedFeed = signedDownload + feedSignature
 
     let remote: TemporaryDirectory
     let elsewhere: TemporaryDirectory
@@ -476,7 +478,7 @@ struct AppcastFeedTests {
     }
 
     enum Obstacle: CaseIterable {
-        case unsignedFeed, noPagesBranch, tagInItsPlace, folderNamedLikeTheSecondFeed
+        case unsignedFeed, unsignedDownload, noPagesBranch, tagInItsPlace, folderNamedLikeTheSecondFeed
     }
 
     @Test(arguments: Obstacle.allCases)
@@ -484,7 +486,10 @@ struct AppcastFeedTests {
         switch obstacle {
         case .unsignedFeed:
             try publishPages(["appcast.xml": "old"])
-            try appcast.writeText("new")
+            try appcast.writeText(Self.signedDownload)
+        case .unsignedDownload:
+            try publishPages(["appcast.xml": "old"])
+            try appcast.writeText(Self.feedSignature)
         case .noPagesBranch: break
         case .tagInItsPlace: try publishPages(["appcast.xml": "old"], as: "refs/tags/gh-pages")
         case .folderNamedLikeTheSecondFeed: try publishPages(["appcast.xml": "old", "appcast-arm64.xml/kept.txt": "kept"])
