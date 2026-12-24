@@ -337,10 +337,10 @@ struct ReleaseZip {
         if sparkle.isDirectory {
             try BinaryChecks.verifySignature(sparkle, deep: true)
         }
-        try BinaryChecks.requireArm64(handBrake, label: "Bundled HandBrakeCLI")
-        try BinaryChecks.requireArm64(libdvdcss, label: "Bundled libdvdcss.2.dylib")
-        try BinaryChecks.requireNoMacPortsLinks(handBrake, label: "Bundled HandBrakeCLI")
-        try BinaryChecks.requireNoMacPortsLinks(libdvdcss, label: "Frameworks libdvdcss.2.dylib")
+        try BinaryChecks.requireArm64Only(handBrake, label: "Bundled HandBrakeCLI")
+        try BinaryChecks.requireArm64Only(libdvdcss, label: "Bundled libdvdcss.2.dylib")
+        try BinaryChecks.requireNoPackageManagerLinks(handBrake, label: "Bundled HandBrakeCLI")
+        try BinaryChecks.requireNoPackageManagerLinks(libdvdcss, label: "Frameworks libdvdcss.2.dylib")
     }
 
     private func makeManifest(info: AppInfo, zip: URL, copiedTo copy: URL, notarized: Bool, in workDirectory: URL) throws -> URL {

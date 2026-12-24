@@ -1,14 +1,14 @@
 import Foundation
 import SwiftRipScriptsCore
 
-/// Moves SwiftRip to the latest stable Sparkle release, validates it, bumps
-/// the app version, and pushes a release tag for the release workflow.
+/// Moves SwiftRip to the latest stable Sparkle release and opens a pull request with
+/// the result.
 struct ConsumeSparkleUpdate {
     static let usage = """
     Usage: Scripts/swiftrip-script consume-sparkle-update [options]
 
-    Update SwiftRip to the latest stable Sparkle release, validate it, bump the
-    app version, and push a release tag for the GitHub release workflow.
+    Update SwiftRip to the latest stable Sparkle release and open a pull request,
+    whose CI run tests it. It changes no version number and releases nothing.
 
     With no Sparkle version supplied, the latest stable release is read from the
     official sparkle-project/Sparkle GitHub repository. The tag commit is resolved
@@ -18,8 +18,6 @@ struct ConsumeSparkleUpdate {
       --sparkle-version VERSION   Sparkle release version to consume.
       --sparkle-tag TAG           Exact Sparkle source tag; defaults to VERSION.
       --sparkle-commit SHA        Expected full commit SHA for the source tag.
-      --release-version VERSION   SwiftRip version; defaults to the next release.
-      --skip-tests                Skip the Xcode analyze/test pass.
       --dry-run                   Update and validate without committing or pushing.
     """
 
@@ -29,8 +27,6 @@ struct ConsumeSparkleUpdate {
         var sparkleVersion: String?
         var sparkleTag: String?
         var sparkleCommit: String?
-        var releaseVersion: String?
-        var skipTests = ["1", "true"].contains(environmentValue("SWIFTRIP_SKIP_RELEASE_TESTS") ?? "0")
         var dryRun = false
 
         static func parse(_ arguments: inout Arguments) throws -> Options? {
@@ -40,8 +36,6 @@ struct ConsumeSparkleUpdate {
                 case "--sparkle-version": options.sparkleVersion = try arguments.value(for: argument)
                 case "--sparkle-tag": options.sparkleTag = try arguments.value(for: argument)
                 case "--sparkle-commit": options.sparkleCommit = try arguments.value(for: argument)
-                case "--release-version": options.releaseVersion = try arguments.value(for: argument)
-                case "--skip-tests": options.skipTests = true
                 case "--dry-run": options.dryRun = true
                 case "-h", "--help":
                     print(usage)
@@ -55,7 +49,6 @@ struct ConsumeSparkleUpdate {
 
     let options: Options
     let repository: Repository
-    let targetBranch = environmentValue("SWIFTRIP_RELEASE_BRANCH") ?? "main"
 
     func run() async throws {
         let current = try PackageResolved.sparklePin(in: repository.packageResolved.readText())
@@ -93,9 +86,9 @@ struct ConsumeSparkleUpdate {
             return
         }
 
-        var projectText = try repository.projectFile.readText()
-        let release = try ReleaseVersion(after: projectText, requested: options.releaseVersion, next: \.nextSparkleRelease)
-        let checkout = try ReleaseCheckout(repository, release: release, branch: targetBranch, isDryRun: options.dryRun)
+        guard let checkout = try UpdateCheckout(
+            repository, name: "sparkle-\(versionText)", isDryRun: options.dryRun
+        ) else { return }
 
         let resolved = try PackageResolved.settingSparklePin(
             .init(revision: commit, version: versionText),
@@ -104,38 +97,31 @@ struct ConsumeSparkleUpdate {
         try repository.packageResolved.writeText(resolved)
 
         // A new Sparkle major version needs the package requirement raised too.
+        let projectText = try repository.projectFile.readText()
         if let minimum = ProjectFile.sparkleMinimumVersion(in: projectText).flatMap(DottedVersion.init),
            version.components[0] > minimum.components[0] {
-            projectText = try ProjectFile.settingSparkleMinimumVersion(version, in: projectText)
+            try repository.projectFile.writeText(ProjectFile.settingSparkleMinimumVersion(version, in: projectText))
             say("Updated the Sparkle package requirement for major version \(version.components[0]).")
         }
-        projectText = try ProjectFile.settingVersions(marketing: release.version, project: release.build, in: projectText)
-        try repository.projectFile.writeText(projectText)
 
-        try checkout.writeReleaseNotes(ReleaseNotes.sparkleUpdate(
-            appVersion: release.version, sparkleVersion: versionText, sparkleTag: sparkleTag, sparkleCommit: commit, build: release.build
-        ))
-
-        // Refresh the bundled notice before validation and tests, so a dry run
-        // and the tests both see the exact bytes that would be committed.
         try await refreshSparkleLicense(commit: commit)
-        try requirePinMatchesNotice(commit)
 
         say("Validating SwiftRip Sparkle update...")
         try RepositoryValidation.run(repository)
-        if !options.skipTests {
-            try FastCheck.run(repository)
-        }
 
-        // Xcode may re-resolve Package.resolved during analyze or test; both
-        // the dry run and the live update must end with the pin still
-        // matching the notice.
-        try requirePinMatchesNotice(commit)
-
-        try checkout.release(
+        try checkout.propose(
             files: [repository.packageResolved, repository.projectFile, repository.sparkleLicense],
-            message: "Update Sparkle to \(versionText)",
-            author: "SwiftRip Sparkle release automation"
+            title: "Update Sparkle to \(versionText)",
+            description: """
+            Updates Sparkle to its latest stable release.
+
+            - Sparkle: \(versionText)
+            - Sparkle source tag: \(sparkleTag)
+            - Sparkle source commit: \(commit)
+
+            Its license notice is from the same commit.
+            """,
+            author: "SwiftRip Sparkle update"
         )
     }
 
@@ -176,13 +162,5 @@ struct ConsumeSparkleUpdate {
             throw ScriptFailure("ERROR: Could not fetch a non-empty Sparkle LICENSE for \(commit).")
         }
         try data.write(to: repository.sparkleLicense, options: .atomic)
-    }
-
-    /// The resolved pin must still be the commit the notice came from.
-    private func requirePinMatchesNotice(_ noticeCommit: String) throws {
-        let pinned = try PackageResolved.sparklePin(in: repository.packageResolved.readText()).revision
-        if pinned != noticeCommit {
-            throw ScriptFailure("ERROR: Sparkle pin \(pinned) does not match the notice source \(noticeCommit).")
-        }
     }
 }

@@ -69,6 +69,14 @@ public enum ProvenanceDocuments {
         return updated
     }
 
+    /// Refuses a list of HandBrakeCLI's libraries that was made from another HandBrake
+    /// commit than the tools were, since it could leave out a library they contain.
+    public static func requireLibraryLicenses(_ text: String, madeFrom handBrakeCommit: String) throws {
+        guard text.contains("SwiftRip-HandBrake commit `\(handBrakeCommit)`") else {
+            throw ScriptFailure("ERROR: LIBRARY_LICENSES.md isn't for SwiftRip-HandBrake commit \(handBrakeCommit).")
+        }
+    }
+
     /// Sets one component's "Current SwiftRip-Tools target version" line,
     /// looking only inside that component's `## ` section so one component's
     /// version can never land on another's line.

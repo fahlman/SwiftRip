@@ -26,40 +26,42 @@ Scripts/swiftrip-script validate-repo
 
 ## 3. Run Local Tests
 
-- Restore bundled tool artifacts for Apple Silicon:
+- Restore the bundled tools for Apple silicon, analyze the app and run its unit tests:
 
 ```sh
-SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
+Scripts/swiftrip-script fast-check
 ```
 
-- Run the unit test suite:
-
-```sh
-SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
-```
-
+- Confirm that its last line says it passed with the bundled tools.
 
 ## 4. Run the Real App Smoke Test
 
 Run this against a signed release build whenever changes touch ripping, bundled tools, sandbox access, signing, Sparkle, or app lifecycle behavior.
 
 - Launch SwiftRip from a clean install with no saved output folder bookmark.
+- Confirm "Use SwiftRip Responsibly" appears first, and that **I Understand** goes on to the output folder.
 - Choose an output folder when prompted and confirm Settings shows the same folder.
 - Relaunch SwiftRip and confirm the output folder bookmark is reused without a new prompt.
+- With a disc selected, change the output folder in Settings and confirm the next rip saves there.
+- Choose a folder on an external drive, disconnect the drive and press Rip. Confirm SwiftRip asks for a folder and starts nothing. Cancel, reconnect the drive and confirm the next rip saves there without asking.
 - Select a mounted DVD and confirm macOS asks for removable volume access when expected.
 - Rip an encrypted DVD and confirm the output appears in the selected folder.
 - Rip a non-encrypted DVD and confirm the output appears in the selected folder.
 - During an active rip, reveal the log and confirm HandBrake output is being written live.
-- Cancel an active rip and confirm the incomplete output file is deleted.
-- Force a rip failure and confirm the failed output and log are preserved for inspection.
+- During an active rip, confirm the unfinished movie is in a folder named `SwiftRip-…` in the output folder. After the rip, confirm the movie is in the output folder and that folder is gone.
+- Stop an active rip and confirm the incomplete movie and its `SwiftRip-…` folder are deleted, and that Activity Monitor shows no HandBrakeCLI.
+- Quit and close the window during an active rip. Confirm SwiftRip asks first both times, and that no HandBrakeCLI is left running once you confirm.
+- Force a rip failure. Confirm an alert says why, and that the failed output and log are preserved for inspection.
 - Confirm Reveal Output and Reveal Log work after success and failure.
 - Confirm auto-eject runs after a successful rip when enabled, and does not run after failure.
+- Eject a disc that another app has a file open on, and confirm SwiftRip says why it couldn't.
 - Confirm the app does not require Homebrew, MacPorts, `/usr/local`, or `/opt/local` runtime libraries.
 
 ## 5. Version the Release
 
 - Update `MARKETING_VERSION` for the public version.
 - Increment `CURRENT_PROJECT_VERSION` for Sparkle. Never reuse a Sparkle build number.
+- Write `ReleaseNotes/vVERSION.md`. The release workflow publishes it with the release, and fails without it. If the bundled tools changed, name their SwiftRip-Tools commit there.
 - Commit and push the version bump.
 - Wait for GitHub Actions to pass on the exact release commit.
 
@@ -68,7 +70,7 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 Before publishing, and before any tag that triggers publishing:
 
 - If Sparkle changed, confirm `Package.resolved` points to the exact official Sparkle release tag commit and that `SwiftRip/Resources/Licenses/Sparkle_LICENSE` matches that commit's `LICENSE`.
-- The publisher (`Scripts/swiftrip-script release-sparkle`) expands the final ZIP after notarization and stops before uploading unless `SwiftRip.app/Contents/Resources` holds `LICENSE` (SwiftRip's MIT notice), `Sparkle_LICENSE`, `HandBrake_COPYING`, and `libdvdcss_COPYING`, each byte-for-byte identical to the copy at the release commit. Publication stays blocked whenever that check cannot run or fails; never publish a ZIP by another route around it.
+- The publisher (`Scripts/swiftrip-script release-sparkle`) expands the final ZIP after notarization and stops before uploading unless `SwiftRip.app/Contents/Resources` holds `LICENSE` (SwiftRip's MIT notice), `Sparkle_LICENSE`, `HandBrake_COPYING`, `HandBrake_LIBRARY_LICENSES`, and `libdvdcss_COPYING`, each byte-for-byte identical to the copy at the release commit. Publication stays blocked whenever that check cannot run or fails; never publish a ZIP by another route around it.
 
 Prerequisites:
 
@@ -77,7 +79,7 @@ Prerequisites:
 - Sparkle `generate_appcast` available from Xcode's resolved package artifacts.
 - The Apple silicon SwiftRip-Tools package available from the pinned manifest.
 
-GitHub Actions release publishing is documented in [`Docs/GitHubActionsRelease.md`](Docs/GitHubActionsRelease.md). Official releases should use the dedicated GitHub Actions tag workflow. Publishing locally is only a fallback for a release Ryan has approved. No workflow switch stops it, and it publishes even with `--skip-notarization`; for a packaging check that publishes nothing, use `Scripts/swiftrip-script release-zip --skip-notarization`. The fallback command does it all: package, notarize, staple, upload the Apple silicon ZIP, generate the Sparkle appcast, and publish it to GitHub Pages:
+GitHub Actions release publishing is documented in [`Docs/GitHubActionsRelease.md`](Docs/GitHubActionsRelease.md). Official releases should use the dedicated GitHub Actions tag workflow. It's switched off between releases, and a tag pushed while it's off publishes nothing: switch it on before pushing the tag, and off again once its run has finished. Publishing locally is only a fallback for a release Ryan has approved. No workflow switch stops it, and it publishes even with `--skip-notarization`; for a packaging check that publishes nothing, use `Scripts/swiftrip-script release-zip --skip-notarization`. The fallback command does it all: package, notarize, staple, upload the Apple silicon ZIP, generate the Sparkle appcast, and publish it to GitHub Pages:
 
 ```sh
 Scripts/swiftrip-script release-sparkle --notary-profile "SwiftRip Notary"
@@ -94,7 +96,7 @@ The expected public artifacts are:
 
 - Confirm the GitHub release points at the intended commit.
 - Confirm the Apple silicon ZIP is attached to the release.
-- Confirm the generated release manifest exists in `dist/VERSION/`.
+- If the release was published locally, confirm its manifest exists in `dist/VERSION/`. The workflow doesn't keep one.
 - Confirm the appcast references the new version and ZIP.
 - Download the published ZIP from GitHub, expand it, and launch the app.
 - Confirm Gatekeeper accepts the downloaded app on a clean machine or clean user account.
@@ -105,7 +107,7 @@ The expected public artifacts are:
 
 - If HandBrakeCLI or libdvdcss changed, follow [`Docs/BundledTools.md`](Docs/BundledTools.md).
 - If Sparkle changed, confirm the release workflow can access the Sparkle signing key.
-- Confirm the published ZIP still contains the four license notices that step 6 checked before upload.
+- Confirm the published ZIP still contains the license notices that step 6 checked before upload.
 - Confirm `THIRD_PARTY_NOTICES.md` lists the exact HandBrake and libdvdcss versions shipped.
 - Confirm `SOURCE_OFFER.md` points to the matching SwiftRip, SwiftRip-Tools, SwiftRip-HandBrake, and SwiftRip-libdvdcss sources.
 - Confirm SwiftRip-Tools release assets and checksums match the manifests consumed by this repository.

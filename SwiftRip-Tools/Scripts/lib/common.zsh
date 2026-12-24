@@ -1,3 +1,21 @@
+# Every SwiftRip tool artifact targets the newest macOS, which runs only on
+# Apple silicon, so arm64 is the only architecture (see the shared rules).
+SWIFTRIP_TOOLS_MIN_MACOS="27.0"
+
+# A package's name includes its minimum macOS, so rebuilding the same HandBrake
+# and libdvdcss for a newer macOS publishes a new release instead of replacing
+# a package that SwiftRip pins by checksum.
+swiftrip_tools_package_version() {
+    local handbrake_version="$1"
+    local libdvdcss_version="$2"
+
+    print -r -- "handbrake-${handbrake_version}-libdvdcss-${libdvdcss_version}-macos-${SWIFTRIP_TOOLS_MIN_MACOS}"
+}
+
+# How fetch-swiftrip-tools.zsh exits when the pinned package could not be downloaded.
+# Any other failure means that a package is there but cannot be trusted or used.
+PACKAGE_UNAVAILABLE_STATUS=69
+
 require_command() {
     local command_name="$1"
 
@@ -14,6 +32,36 @@ require_command() {
         echo "ERROR: Required command not found: $command_name" >&2
         exit 1
     fi
+}
+
+videolan_git() {
+    GIT_TERMINAL_PROMPT=0 git \
+        -c http.connectTimeout=20 \
+        -c http.lowSpeedLimit=1 \
+        -c http.lowSpeedTime=20 \
+        "$@"
+}
+
+videolan_git_retry() {
+    local attempt
+    local delay
+    local output
+
+    for attempt in 1 2 3; do
+        if output="$(videolan_git "$@")"; then
+            print -r -- "$output"
+            return 0
+        fi
+
+        if (( attempt < 3 )); then
+            delay=$((attempt * 5))
+            echo "VideoLAN Git request failed; retrying in ${delay}s (attempt $((attempt + 1))/3)." >&2
+            sleep "$delay"
+        fi
+    done
+
+    echo "ERROR: VideoLAN Git request failed after 3 attempts." >&2
+    return 1
 }
 
 require_file() {
@@ -56,7 +104,7 @@ assert_supported_tools_arch() {
             ;;
         *)
             echo "ERROR: Unsupported $label architecture: $arch" >&2
-            echo "Supported architecture: arm64 (SwiftRip requires macOS 27, which runs only on Apple silicon)." >&2
+            echo "Supported architecture: arm64. Intel builds were retired: macOS $SWIFTRIP_TOOLS_MIN_MACOS runs only on Apple silicon." >&2
             exit 64
             ;;
     esac
