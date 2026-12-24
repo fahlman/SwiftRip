@@ -33,6 +33,8 @@ Scripts/swiftrip-script fast-check
 ```
 
 - Confirm that its last line says it passed with the bundled tools.
+- Run all of SwiftRip's UI tests on the code being released, even if nothing on screen changed. `REPO_AGENTS.md` has the command, under "Screen and hands-on checks". They need a booked slot, with nobody using the Mac.
+- Confirm in the results that every UI test ran and passed, with none skipped.
 
 ## 4. Run the Real App Smoke Test
 
