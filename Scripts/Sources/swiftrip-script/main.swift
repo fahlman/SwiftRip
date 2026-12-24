@@ -6,10 +6,10 @@ Usage: Scripts/swiftrip-script COMMAND [options]
 
 Commands:
   validate-repo              Check whitespace, tracked files, shell syntax and JSON.
+  fast-check                 Fetch the bundled tools, analyze and run the unit tests.
   release-zip                Build, sign, notarize and package SwiftRip.app as a ZIP.
   release-sparkle            Package, publish a GitHub release and the Sparkle appcast.
-  consume-sparkle-update     Move to the latest Sparkle release and tag a SwiftRip release.
-  consume-tools-update       Consume a SwiftRip-Tools package and tag a SwiftRip release.
+  consume-tools-update       Open a pull request that takes a SwiftRip-Tools package.
   signed-sandbox-rip-smoke   Preflight a signed app before a manual DVD rip.
 
 Run a command with --help for its options.
@@ -22,6 +22,9 @@ do {
     switch arguments.next() {
     case "validate-repo":
         try RepositoryValidation.run(repository)
+    case "fast-check":
+        guard let options = try FastCheckCommand.Options.parse(&arguments) else { break }
+        try await FastCheck.run(repository, derivedDataPath: options.derivedDataPath)
     case "release-zip":
         guard let options = try ReleaseZip.Options.parse(&arguments) else { break }
         _ = try withTemporaryDirectory(prefix: "swiftrip-release") {
@@ -30,9 +33,6 @@ do {
     case "release-sparkle":
         guard let options = try ReleaseSparkle.Options.parse(&arguments) else { break }
         try ReleaseSparkle(options: options, repository: repository).run()
-    case "consume-sparkle-update":
-        guard let options = try ConsumeSparkleUpdate.Options.parse(&arguments) else { break }
-        try await ConsumeSparkleUpdate(options: options, repository: repository).run()
     case "consume-tools-update":
         guard let options = try ConsumeToolsUpdate.Options.parse(&arguments) else { break }
         try await ConsumeToolsUpdate(options: options, repository: repository).run()

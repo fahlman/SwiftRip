@@ -14,6 +14,16 @@ nonisolated struct OutputURLResolver {
         candidateURLs(for: url).first { !fileManager.fileExists(atPath: $0.path) } ?? url
     }
 
+    /// Where the movie of a rip that failed goes, so nobody takes it for a whole one.
+    static func incompleteURL(for url: URL) -> URL {
+        let baseName = url.deletingPathExtension().lastPathComponent
+
+        return url
+            .deletingLastPathComponent()
+            .appendingPathComponent(AppStrings.incompleteMovieName(baseName))
+            .appendingPathExtension(url.pathExtension)
+    }
+
     /// The URL itself, then numbered names, then one that nothing else can have.
     func candidateURLs(for url: URL) -> some Sequence<URL> {
         let directoryURL = url.deletingLastPathComponent()

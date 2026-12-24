@@ -61,6 +61,11 @@ nonisolated struct RipWorkingFolder {
         try fileManager.createDirectory(at: folderURL, withIntermediateDirectories: false)
     }
 
+    /// False if there's no movie, or if its size can't be read.
+    var hasEmptyMovie: Bool {
+        (try? movieURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize == 0
+    }
+
     /// Moves the movie to `outputURL`, or to the next free name if that one is taken.
     func moveMovie(to outputURL: URL) -> RipPlacement {
         do {

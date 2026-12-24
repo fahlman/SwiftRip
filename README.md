@@ -14,14 +14,14 @@ It bundles the required ripping tools, checks that they are present before start
 - Stops an active rip and deletes incomplete output.
 - Preserves completed and failed output files.
 - Writes rip logs.
-- Includes the bundled tools' licenses. **Help → Show Licenses** opens the folder they're in.
+- Includes the licenses of the bundled tools and of the libraries inside HandBrakeCLI. **Help → Show Licenses** opens the folder they're in.
 - Ships a signed/notarized Apple silicon app ZIP with Sparkle updates.
 - Is translated into Dutch, French, German, Italian, Japanese, Korean, Brazilian Portuguese, Russian, Spanish, and Simplified and Traditional Chinese.
 - Follows the Mac's light or dark appearance.
 
 ## Tests
 
-The unit test suite covers DVD selection, HandBrake arguments, progress parsing, preflight checks, rip lifecycle behavior, cancellation cleanup, logging, and localization formatting. GitHub Actions handles the automated macOS build and release workflow; macOS UI tests remain available for local interactive checks.
+The unit test suite covers DVD selection, HandBrake arguments, progress parsing, preflight checks, rip lifecycle behavior, cancellation cleanup, logging, and localization formatting. GitHub Actions handles the automated macOS build and release workflow. The macOS UI tests run on a Mac when a change affects what people see or click, when it changes those tests, and before every release.
 
 ## Project docs
 
