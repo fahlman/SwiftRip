@@ -21,6 +21,12 @@ public enum AppcastFeeds {
         environment: [String: String] = [:],
         publishRelease: () throws -> Void
     ) throws {
+        // SwiftRip refuses a feed that isn't signed. Without the key, Sparkle's tool makes
+        // one anyway and only warns.
+        guard try appcast.readText().contains("<!-- sparkle-signatures:") else {
+            throw ScriptFailure("ERROR: The appcast isn't signed. Nothing was published.")
+        }
+
         try withTemporaryDirectory(prefix: "swiftrip-pages") { folder in
             let pages = folder.appending(path: branch)
             do {

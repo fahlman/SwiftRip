@@ -1468,7 +1468,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nach Updates suchen…"
+            "value": "Nach Updates suchen …"
           }
         },
         "ja": {
@@ -1486,7 +1486,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar atualizações…"
+            "value": "Buscar Atualizações…"
           }
         },
         "nl": {
@@ -1516,7 +1516,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檢查更新項目…"
+            "value": "檢查更新項目⋯"
           }
         }
       }
@@ -4557,6 +4557,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "記錄已儲存至 %@。"
+          }
+        }
+      }
+    },
+    "Look for a new version of %@ once a day.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look for a new version of %@ once a day."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar una nueva versión de %@ una vez al día."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher une nouvelle version de %@ une fois par jour."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einmal am Tag nach einer neuen Version von %@ suchen."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1日に1回、%@の新しいバージョンを探します。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca una nuova versione di %@ una volta al giorno."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar uma nova versão do app %@ uma vez por dia."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek één keer per dag naar een nieuwe versie van %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天查找一次%@的新版本。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "하루에 한 번 %@의 새로운 버전을 찾습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Искать новую версию %@ раз в день."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天尋找一次%@的新版本。"
           }
         }
       }

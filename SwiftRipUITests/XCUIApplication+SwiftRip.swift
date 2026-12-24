@@ -35,6 +35,16 @@ extension XCUIApplication {
         return app
     }
 
+    /// Shows a page of Settings, and opens Settings first if it's closed. macOS opens it at
+    /// the page that was used last, even by another test.
+    func showSettings(_ page: String) {
+        typeKey(",", modifierFlags: .command)
+        // The open page's name is in the window's title too.
+        let tab = toolbars.descendants(matching: .any)[page].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 5), page)
+        tab.click()
+    }
+
     /// The element with this accessibility identifier or label, whatever kind it is.
     func element(_ identifier: String) -> XCUIElement {
         descendants(matching: .any)[identifier]

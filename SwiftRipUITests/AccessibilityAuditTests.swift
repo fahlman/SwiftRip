@@ -9,7 +9,7 @@ import XCTest
 /// without a label, a role or an action.
 ///
 /// It leaves out contrast. SwiftRip has only macOS's own colors, which `ColorUsageTests`
-/// makes sure of, and the check fails even macOS's own window title and sidebar. Without
+/// makes sure of, and the check fails even macOS's own window title. Without
 /// it, nothing here depends on light or dark, or on the language, so one run is enough.
 final class AccessibilityAuditTests: XCTestCase {
     @MainActor
@@ -23,17 +23,17 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testSettings() throws {
         let app = try XCUIApplication.launchSwiftRip()
-        app.typeKey(",", modifierFlags: .command)
+        app.showSettings("Files")
         XCTAssertTrue(app.element("outputDirectoryPathControl").waitForExistence(timeout: 5))
 
         try audit(app)
 
-        app.staticTexts["Completion"].firstMatch.click()
+        app.showSettings("Completion")
         XCTAssertTrue(app.element("completionSoundPicker").waitForExistence(timeout: 5))
 
         try audit(app)
 
-        app.staticTexts["Updates"].firstMatch.click()
+        app.showSettings("Updates")
         XCTAssertTrue(app.element("automaticUpdateChecksToggle").waitForExistence(timeout: 5))
 
         try audit(app)
@@ -46,7 +46,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
             switch issue.auditType {
             case .sufficientElementDescription:
-                // The containers macOS makes for a window and its columns.
+                // The containers macOS makes for a window.
                 return element.elementType == .group && element.identifier.isEmpty
             case .action:
                 // SwiftUI's pop-up buttons, which open without the action it looks for.

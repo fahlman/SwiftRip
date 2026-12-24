@@ -18,15 +18,24 @@ struct BundleIntegrityTests {
         #expect(configuration.presetURL.lastPathComponent == "\(RipConfiguration.presetResourceName).\(RipConfiguration.presetFileExtension)")
     }
 
+    /// The shared rules for Sparkle ask for these settings and no others. With them, Sparkle
+    /// asks before it checks by itself and before it installs anything, and it trusts only a
+    /// feed signed for SwiftRip.
     @Test func appBundleContainsSparkleConfiguration() throws {
         let infoDictionary = try #require(Bundle.main.infoDictionary)
+        let expectedSettings: NSDictionary = [
+            "SUAllowsAutomaticUpdates": false,
+            "SUAllowsPackageUpdates": false,
+            "SUEnableInstallerLauncherService": true,
+            "SUFeedURL": "https://fahlman.github.io/SwiftRip/appcast.xml",
+            "SUPublicEDKey": "sMmU/N+9HqwHhHkwmkXaB7tNNggc7oVVSDand45m760=",
+            "SURequireFeedBundleIdentifier": true,
+            "SURequireSignedFeed": true,
+            "SUVerifyUpdateBeforeExtraction": true
+        ]
 
-        // Sparkle asks before it installs anything, and before it checks by itself.
-        #expect(infoDictionary["SUAllowsAutomaticUpdates"] as? Bool == false)
-        #expect(infoDictionary["SUEnableAutomaticChecks"] == nil)
-        #expect(infoDictionary["SUEnableInstallerLauncherService"] as? Bool == true)
-        #expect(infoDictionary["SUPublicEDKey"] as? String == "sMmU/N+9HqwHhHkwmkXaB7tNNggc7oVVSDand45m760=")
-        #expect(infoDictionary["SUFeedURL"] as? String == "https://fahlman.github.io/SwiftRip/appcast.xml")
+        let sparkleSettings = infoDictionary.filter { $0.key.hasPrefix("SU") } as NSDictionary
+        #expect(sparkleSettings == expectedSettings)
     }
 
     @Test func appBundleDeclaresMacAppCategory() throws {

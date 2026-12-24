@@ -23,20 +23,19 @@ final class SwiftRipUITests: XCTestCase {
         XCTAssertTrue(app.element("dvdStatus").exists)
         XCTAssertTrue(app.element("dvdName").exists)
 
-        app.typeKey(",", modifierFlags: .command)
-
+        app.showSettings("Files")
         XCTAssertTrue(app.element("Output Location:").waitForExistence(timeout: 5))
         XCTAssertTrue(app.element("Filename Format:").exists)
         XCTAssertTrue(app.buttons["Change…"].exists)
 
-        app.staticTexts["Completion"].firstMatch.click()
+        app.showSettings("Completion")
         XCTAssertTrue(app.element("Sound:").waitForExistence(timeout: 5))
         XCTAssertTrue(app.element("Show notification when finished").exists)
         XCTAssertTrue(app.element("Reveal completed file in Finder").exists)
         XCTAssertTrue(app.element("Eject DVD after successful rip").exists)
 
-        app.staticTexts["Updates"].firstMatch.click()
-        XCTAssertTrue(app.element("Check for updates automatically").waitForExistence(timeout: 5))
+        app.showSettings("Updates")
+        XCTAssertTrue(app.element("automaticUpdateChecksToggle").waitForExistence(timeout: 5))
 
         app.typeKey("w", modifierFlags: .command)
 

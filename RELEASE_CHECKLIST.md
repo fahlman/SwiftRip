@@ -125,7 +125,7 @@ The expected public artifacts are:
 If a published update should no longer be offered:
 
 - Preserve the released source, tags, and license trail.
-- Remove or replace the bad entry from the published Sparkle appcast.
+- Remove or replace the bad entry from the published Sparkle appcast, then sign it again with Sparkle's `sign_update`. SwiftRip refuses a feed that was changed after it was signed.
 - Mark the GitHub release as a prerelease or add a warning to the release notes if users should avoid it.
 - Publish a fixed build with a higher `CURRENT_PROJECT_VERSION` as soon as practical.
 - Do not silently replace a public binary unless the replacement has the same source, same version, and same intended behavior.

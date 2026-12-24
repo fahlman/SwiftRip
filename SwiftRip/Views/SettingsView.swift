@@ -13,47 +13,36 @@ struct SettingsView: View {
     @State private var settings = AppSettings.shared
     @State private var outputDirectoryErrorMessage: String?
     @State private var isOutputDirectoryPickerPresented = false
-    @State private var selection: SettingsPane? = .files
 
     var body: some View {
-        NavigationSplitView {
-            List(SettingsPane.allCases, selection: $selection) { pane in
-                Label(pane.title, systemImage: pane.systemImage)
-                    .tag(pane)
+        TabView {
+            Tab(AppStrings.settingsFilesTitle, systemImage: SwiftRipSymbols.folder) {
+                filesPage
             }
-            .navigationSplitViewColumnWidth(
-                min: SwiftRipLayout.SettingsWindow.sidebarMinWidth,
-                ideal: SwiftRipLayout.SettingsWindow.sidebarIdealWidth,
-                max: SwiftRipLayout.SettingsWindow.sidebarMaxWidth
-            )
-        } detail: {
-            Form {
-                switch selection ?? .files {
-                case .files:
-                    Section {
-                        filesSection
-                    }
 
-                case .completion:
-                    Section {
-                        completionSection
-                    }
-
-                case .updates:
-                    Section {
-                        Toggle(AppStrings.settingsAutomaticUpdateChecksTitle, isOn: $updater.checksAutomatically)
-                            .accessibilityIdentifier("automaticUpdateChecksToggle")
-                    }
-                }
+            Tab(AppStrings.settingsCompletionTitle, systemImage: SwiftRipSymbols.completion) {
+                completionPage
             }
-            .formStyle(.grouped)
-            .padding()
-            .navigationTitle((selection ?? .files).title)
+
+            Tab(AppStrings.settingsUpdatesTitle, systemImage: SwiftRipSymbols.updates) {
+                UpdatesPage(checksAutomatically: $updater.checksAutomatically)
+            }
         }
-        .frame(
-            minWidth: SwiftRipLayout.SettingsWindow.minWidth,
-            minHeight: SwiftRipLayout.SettingsWindow.minHeight
-        )
+    }
+
+    private var filesPage: some View {
+        Form {
+            outputLocationRow
+            outputLocationControls
+            filenameFormatRow
+
+            if let outputDirectoryErrorMessage {
+                Text(outputDirectoryErrorMessage)
+                    .foregroundStyle(SwiftRipColors.errorText)
+                    .accessibilityIdentifier("outputDirectoryErrorMessage")
+            }
+        }
+        .settingsPage()
         .fileImporter(
             isPresented: $isOutputDirectoryPickerPresented,
             allowedContentTypes: [.folder],
@@ -65,22 +54,8 @@ struct SettingsView: View {
         .fileDialogConfirmationLabel(AppStrings.settingsChangePrompt)
     }
 
-    private var filesSection: some View {
-        Group {
-            outputLocationRow
-            outputLocationControls
-            filenameFormatRow
-
-            if let outputDirectoryErrorMessage {
-                Text(outputDirectoryErrorMessage)
-                    .foregroundStyle(SwiftRipColors.errorText)
-                    .accessibilityIdentifier("outputDirectoryErrorMessage")
-            }
-        }
-    }
-
-    private var completionSection: some View {
-        Group {
+    private var completionPage: some View {
+        Form {
             completionSoundRow
 
             Toggle(AppStrings.settingsNotificationTitle, isOn: $settings.isCompletionNotificationEnabled)
@@ -92,6 +67,7 @@ struct SettingsView: View {
             Toggle(AppStrings.settingsAutoEjectTitle, isOn: $settings.shouldAutoEjectAfterSuccessfulRip)
                 .accessibilityIdentifier("autoEjectToggle")
         }
+        .settingsPage()
     }
 
     private var outputLocationRow: some View {
@@ -169,36 +145,6 @@ struct SettingsView: View {
         updaterDelegate: nil,
         userDriverDelegate: nil
     ).updater))
-}
-
-private enum SettingsPane: String, CaseIterable, Identifiable {
-    case files
-    case completion
-    case updates
-
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .files:
-            AppStrings.settingsFilesTitle
-        case .completion:
-            AppStrings.settingsCompletionTitle
-        case .updates:
-            AppStrings.settingsUpdatesTitle
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .files:
-            SwiftRipSymbols.folder
-        case .completion:
-            SwiftRipSymbols.completion
-        case .updates:
-            SwiftRipSymbols.updates
-        }
-    }
 }
 
 private struct OutputDirectoryLocationView: View {

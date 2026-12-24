@@ -63,6 +63,7 @@ enum AppStrings {
     nonisolated static let settingsAutoEjectTitle = String(localized: "Eject DVD after successful rip")
     nonisolated static let settingsUpdatesTitle = String(localized: "Updates")
     nonisolated static let settingsAutomaticUpdateChecksTitle = String(localized: "Check for updates automatically")
+    nonisolated static let settingsAutomaticUpdateChecksDetail = String(localized: "Look for a new version of \(RipConfiguration.appName) once a day.")
     nonisolated static let settingsFilenameFormatTitle = String(localized: "Filename Format:")
     nonisolated static let completionSoundGlassTitle = String(localized: "Glass")
     nonisolated static let completionSoundPingTitle = String(localized: "Ping")

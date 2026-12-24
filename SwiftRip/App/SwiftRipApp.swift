@@ -40,11 +40,6 @@ struct SwiftRipApp: App {
         Settings {
             SettingsView(updater: updater)
         }
-        .defaultSize(
-            width: SwiftRipLayout.SettingsWindow.defaultWidth,
-            height: SwiftRipLayout.SettingsWindow.defaultHeight
-        )
-        .windowResizability(.contentMinSize)
     }
 }
 
