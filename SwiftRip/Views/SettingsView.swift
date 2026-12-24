@@ -55,7 +55,6 @@ struct SettingsView: View {
         }
         .fileDialogDefaultDirectory(settings.outputDirectoryURL)
         .fileDialogConfirmationLabel(AppStrings.settingsChangePrompt)
-        .accessibilityIdentifier("settingsWindow")
     }
 
     private var filesSection: some View {
@@ -188,17 +187,11 @@ private struct OutputDirectoryLocationView: View {
     let url: URL
 
     var body: some View {
-        HStack {
-            Text(fullPath)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-
-            Image(systemName: "arrow.right")
-                .foregroundStyle(.tint)
-        }
-        .help(fullPath)
+        Text(fullPath)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .foregroundStyle(.secondary)
+            .help(fullPath)
     }
 
     private var fullPath: String {

@@ -10,6 +10,7 @@ extension RipTestSupport {
     struct NoOpRipNotifier: RipNotifying {
         func notifyRipCompleted(
             outputURL: URL,
+            hasMissingParts: Bool,
             sound: CompletionSound,
             isNotificationEnabled: Bool,
             logError: @escaping @Sendable (String) async -> Void
@@ -25,6 +26,7 @@ extension RipTestSupport {
     @MainActor
     final class RecordingRipNotifier: RipNotifying {
         private(set) var completedOutputURLs: [URL] = []
+        private(set) var missingPartsValues: [Bool] = []
         private(set) var completionSounds: [CompletionSound] = []
         private(set) var notificationEnabledValues: [Bool] = []
         private(set) var failureMessages: [String] = []
@@ -34,11 +36,13 @@ extension RipTestSupport {
 
         func notifyRipCompleted(
             outputURL: URL,
+            hasMissingParts: Bool,
             sound: CompletionSound,
             isNotificationEnabled: Bool,
             logError: @escaping @Sendable (String) async -> Void
         ) {
             completedOutputURLs.append(outputURL)
+            missingPartsValues.append(hasMissingParts)
             completionSounds.append(sound)
             notificationEnabledValues.append(isNotificationEnabled)
         }
