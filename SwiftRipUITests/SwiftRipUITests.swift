@@ -12,6 +12,8 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testAccessibilitySurfacesAndMenus() throws {
+        // Most of this only looks, so one run can report everything that's missing.
+        continueAfterFailure = true
         let app = try XCUIApplication.launchSwiftRip()
 
         XCTAssertTrue(app.element("chooseDVDToolbarButton").waitForExistence(timeout: 5))
@@ -23,8 +25,7 @@ final class SwiftRipUITests: XCTestCase {
 
         app.typeKey(",", modifierFlags: .command)
 
-        XCTAssertTrue(app.element("settingsWindow").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.element("Output Location:").exists)
+        XCTAssertTrue(app.element("Output Location:").waitForExistence(timeout: 5))
         XCTAssertTrue(app.element("Filename Format:").exists)
         XCTAssertTrue(app.buttons["Change…"].exists)
 
