@@ -63,7 +63,6 @@ struct SettingsView: View {
         }
         .fileDialogDefaultDirectory(settings.outputDirectoryURL)
         .fileDialogConfirmationLabel(AppStrings.settingsChangePrompt)
-        .accessibilityIdentifier("settingsWindow")
     }
 
     private var filesSection: some View {
