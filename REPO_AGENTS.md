@@ -129,6 +129,12 @@ Only when the change touches them, and record each result separately:
   confirm in the results that the cases ran before claiming UI coverage:
   `xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRipUITests -destination platform=macOS -derivedDataPath .build/DerivedData`.
   To run only some, add `-only-testing:SwiftRipUITests/CLASS/TEST` for each.
+- `.github/workflows/screen-tests.yml` runs all of `SwiftRipUITests` on GitHub's
+  Mac, for a pull request that changes the code that always counts, or when it's
+  started by hand. It keeps the results and pictures for 30 days, and prints each
+  rip's log if a test fails. Its SwiftRip is signed for that machine only, without
+  the hardened runtime, and disk images stand in for discs and drives. So it says
+  nothing about the released app's signing or a real DVD drive.
 - `Scripts/swiftrip-script signed-sandbox-rip-smoke --app PATH`: signed-app preflight for
   changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
   access, or signing. It needs a signed app; the DVD and output paths are
