@@ -1,8 +1,8 @@
 name: Screen Tests
 
-# When a change needs these, "When the UI tests run" in REPO_AGENTS.md says. The paths
-# here are the ones it lists as always counting. For any other change that a screen then
-# shows, start this by hand.
+# Section 4 of the shared rules, AGENTS.md, says when a change needs these. The paths here
+# draw SwiftRip's screens, handle their input, or are the tests. For any other change that
+# a screen then shows, start this by hand.
 on:
   pull_request:
     branches:
