@@ -141,11 +141,7 @@ final class SwiftRipUITests: RipTestCase {
         XCTAssertTrue(app.sheets["open-panel"].waitForNonExistence(timeout: 5))
         app.element("ripToolbarButton").click()
 
-        let ripCompletes = expectation(
-            for: NSPredicate(format: "value == %@", "Rip Complete"),
-            evaluatedWith: app.element("dvdStatus")
-        )
-        wait(for: [ripCompletes], timeout: 60)
+        waitForStatus("Rip Complete", in: app, timeout: 60)
         let movies = try FileManager.default.contentsOfDirectory(at: moviesFolder, includingPropertiesForKeys: nil)
         XCTAssertEqual(movies.map(\.lastPathComponent), ["Disc.m4v"])
     }

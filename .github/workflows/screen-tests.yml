@@ -48,6 +48,17 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/ScreenTests.xcresult" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO
 
+      - name: Show SwiftRip's logs
+        if: failure()
+        timeout-minutes: 3
+        # Each has all that HandBrake said during one rip.
+        run: |
+          for log in ~/Library/Containers/fahlsing.com.SwiftRip.debug/Data/Library/Logs/SwiftRip/*.log(N); do
+            print -r -- "== ${log:t}"
+            tail -n 40 "$log"
+          done
+        shell: zsh {0}
+
       - name: Collect the results and pictures
         if: always()
         run: |

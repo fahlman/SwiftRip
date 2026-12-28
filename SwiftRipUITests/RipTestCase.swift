@@ -68,8 +68,18 @@ class RipTestCase: XCTestCase {
     /// Waits until VoiceOver would say this about the disc.
     @MainActor
     func waitForStatus(_ status: String, in app: XCUIApplication, timeout: TimeInterval = 10) {
-        let isShown = expectation(for: NSPredicate(format: "value == %@", status), evaluatedWith: app.element("dvdStatus"))
-        wait(for: [isShown], timeout: timeout)
+        let shown = app.element("dvdStatus")
+        let isShown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", status), object: shown)
+        let result = XCTWaiter().wait(for: [isShown], timeout: timeout)
+        XCTAssertEqual(result, .completed, "Not \(status) but \(shown.value ?? "nothing"). Alert: \(alertText(in: app))")
+    }
+
+    /// All that an alert says, so that a failed test tells why.
+    @MainActor
+    private func alertText(in app: XCUIApplication) -> String {
+        app.sheets.staticTexts.allElementsBoundByIndex
+            .map { $0.value as? String ?? $0.label }
+            .joined(separator: " ")
     }
 
     /// Waits for an alert with this title whose message has all these parts, and closes it.
@@ -78,7 +88,7 @@ class RipTestCase: XCTestCase {
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: timeout))
         for part in parts {
             let text = app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", part, part))
-            XCTAssertTrue(text.firstMatch.exists, part)
+            XCTAssertTrue(text.firstMatch.exists, "\(part) isn't in: \(alertText(in: app))")
         }
         app.buttons["OK"].click()
         XCTAssertTrue(app.staticTexts[title].waitForNonExistence(timeout: 5))

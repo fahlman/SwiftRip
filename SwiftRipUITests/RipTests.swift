@@ -122,10 +122,11 @@ final class RipTests: RipTestCase {
         )
         app.element("ripToolbarButton").click()
 
+        waitForStatus("Rip Complete", in: app, timeout: 60)
+
         // Once by itself, as chosen in Settings, and once from the menu.
-        closeFinderWindow(moviesFolder.lastPathComponent, showing: "Disc.m4v", timeout: 60)
+        closeFinderWindow(moviesFolder.lastPathComponent, showing: "Disc.m4v")
         app.activate()
-        waitForStatus("Rip Complete", in: app)
         openMenu("Rip", in: app)
         app.menuItems["Reveal Output in Finder"].click()
         closeFinderWindow(moviesFolder.lastPathComponent, showing: "Disc.m4v")
