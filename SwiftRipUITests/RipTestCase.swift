@@ -158,6 +158,10 @@ class RipTestCase: XCTestCase {
     /// HandBrake writes the movie 256 KB at a time, and notices only then that a drive is full
     /// or gone. The noise stays in the top ten rows, which HandBrake ignores when it looks for
     /// black borders to cut off.
+    ///
+    /// The file has its full size before any frame is written. When it grew with each frame,
+    /// that took most of a minute on GitHub's Mac, and so much of the disk for a while that
+    /// macOS cleared caches and stopped the program that runs the tests.
     private func writeLongVideo(to url: URL) throws {
         let frameStart = Data("FRAME\n".utf8)
         let pictureLength = UInt64(1920 * 1080 * 3 / 2)
@@ -167,14 +171,15 @@ class RipTestCase: XCTestCase {
         defer { try? noise.close() }
         let file = try FileHandle(forWritingTo: url)
         defer { try? file.close() }
-        var end = try file.seekToEnd()
-        for _ in 0..<30_000 {
+        let firstFrame = try file.seekToEnd()
+        let frameLength = UInt64(frameStart.count) + pictureLength
+        let frameCount: UInt64 = 30_000
+        try file.truncate(atOffset: firstFrame + frameCount * frameLength)
+        for frame in 0..<frameCount {
             let frameNoise = try XCTUnwrap(try noise.read(upToCount: 8_000))
-            try file.seek(toOffset: end)
+            try file.seek(toOffset: firstFrame + frame * frameLength)
             try file.write(contentsOf: frameStart + frameNoise)
-            end += UInt64(frameStart.count) + pictureLength
         }
-        try file.truncate(atOffset: end)
     }
 
     @MainActor
