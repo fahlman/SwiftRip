@@ -11,6 +11,7 @@ Commands:
   release-sparkle            Package, publish a GitHub release and the Sparkle appcast.
   consume-tools-update       Open a pull request that takes a SwiftRip-Tools package.
   signed-sandbox-rip-smoke   Preflight a signed app before a manual DVD rip.
+  check-pop-up-menus         Open the pop-up menus in Settings the way VoiceOver does.
 
 Run a command with --help for its options.
 """
@@ -39,6 +40,9 @@ do {
     case "signed-sandbox-rip-smoke":
         guard let options = try SignedSandboxRipSmoke.Options.parse(&arguments) else { break }
         try SignedSandboxRipSmoke(options: options).run()
+    case "check-pop-up-menus":
+        guard let options = try CheckPopUpMenus.Options.parse(&arguments) else { break }
+        try CheckPopUpMenus(options: options).run()
     case "-h", "--help", "help":
         print(usage)
     case let command?:

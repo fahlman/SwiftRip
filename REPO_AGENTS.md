@@ -132,7 +132,10 @@ Only when the change touches them, and record each result separately:
 - `.github/workflows/screen-tests.yml` runs all of `SwiftRipUITests` on GitHub's
   Mac, for a pull request that changes the code that always counts, or when it's
   started by hand. It keeps the results and pictures for 30 days, and prints each
-  rip's log if a test fails. Its SwiftRip is signed for that machine only, without
+  rip's log if a test fails. Then `Scripts/swiftrip-script check-pop-up-menus`
+  opens the pop-up menus in Settings the way VoiceOver does. It uses the
+  Accessibility permission that GitHub's Mac already gives its shell, and never
+  asks for one. The workflow's SwiftRip is signed for that machine only, without
   the hardened runtime, and disk images stand in for discs and drives. So it says
   nothing about the released app's signing or a real DVD drive.
 - `Scripts/swiftrip-script signed-sandbox-rip-smoke --app PATH`: signed-app preflight for
