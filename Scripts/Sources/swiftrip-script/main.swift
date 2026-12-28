@@ -6,7 +6,7 @@ Usage: Scripts/swiftrip-script COMMAND [options]
 
 Commands:
   validate-repo              Check whitespace, tracked files, shell syntax and JSON.
-  fast-check                 Fetch the bundled tools, analyze and run the unit tests.
+  fast-check                 Run the checks that CI runs on the app.
   release-zip                Build, sign, notarize and package SwiftRip.app as a ZIP.
   release-sparkle            Package, publish a GitHub release and the Sparkle appcast.
   consume-tools-update       Open a pull request that takes a SwiftRip-Tools package.

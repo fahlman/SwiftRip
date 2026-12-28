@@ -8,7 +8,8 @@ import Testing
 @testable import SwiftRip
 
 /// Settings storage of a test's own. It's removed once nothing uses it.
-/// `@unchecked Sendable` only repeats what `UserDefaults` declares.
+/// `UserDefaults` is safe to use from any thread, but isn't marked `Sendable`. This adds
+/// only a constant, so it's safe too.
 nonisolated final class TestUserDefaults: UserDefaults, @unchecked Sendable {
     /// Where they're saved. An app with this bundle ID would find them there.
     let suiteName: String

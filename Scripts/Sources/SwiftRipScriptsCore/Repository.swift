@@ -151,12 +151,8 @@ public final class TemporaryDirectory {
 }
 
 /// Downloads a URL's bytes, failing on any HTTP error, like `curl -fsSL`.
-public func download(_ url: URL, headers: [String: String] = [:]) async throws -> Data {
-    var request = URLRequest(url: url)
-    for (name, value) in headers {
-        request.setValue(value, forHTTPHeaderField: name)
-    }
-    let (data, response) = try await URLSession.shared.data(for: request)
+public func download(_ url: URL) async throws -> Data {
+    let (data, response) = try await URLSession.shared.data(from: url)
     guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         throw ScriptFailure("ERROR: Download failed with HTTP \(status): \(url.absoluteString)")
