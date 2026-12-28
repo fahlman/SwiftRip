@@ -108,7 +108,7 @@ final class DriveTests: RipTestCase {
         XCTAssertTrue((location.value as? String ?? "").hasPrefix(drive.volume.path))
     }
 
-    /// The movie is a few times as big as the drive.
+    /// The movie is many times as big as the drive.
     @MainActor
     func testAFullDriveIsNamedAndTheMovieIsKept() throws {
         let testFolder = try makeTestFolder()

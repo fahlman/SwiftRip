@@ -83,15 +83,20 @@ class RipTestCase: XCTestCase {
     }
 
     /// Waits for an alert with this title whose message has all these parts, and closes it.
+    /// It looks only in the alert, because the main window's status can say the same words.
     @MainActor
     func dismissAlert(_ title: String, saying parts: [String], in app: XCUIApplication, timeout: TimeInterval = 30) {
-        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: timeout))
+        let alertTitle = app.sheets.staticTexts[title]
+        XCTAssertTrue(
+            alertTitle.waitForExistence(timeout: timeout),
+            "No alert. The status is \(app.element("dvdStatus").value ?? "nothing")."
+        )
         for part in parts {
-            let text = app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", part, part))
+            let text = app.sheets.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", part, part))
             XCTAssertTrue(text.firstMatch.exists, "\(part) isn't in: \(alertText(in: app))")
         }
-        app.buttons["OK"].click()
-        XCTAssertTrue(app.staticTexts[title].waitForNonExistence(timeout: 5))
+        app.sheets.buttons["OK"].click()
+        XCTAssertTrue(alertTitle.waitForNonExistence(timeout: 5))
     }
 
     /// Keeps a picture of a window with the results, even if the test passes, so that
@@ -145,20 +150,28 @@ class RipTestCase: XCTestCase {
         return dvdFolder
     }
 
-    /// Nearly 17 minutes of video, so a test has time to act during the rip. Only each
-    /// frame's first bytes are written. The rest are gaps in the file that take no space
-    /// and read as zeros, a plain green.
+    /// Nearly 17 minutes of video, so a test has time to act during the rip. Only the start
+    /// of each frame is written. The rest are gaps in the file that take no space and read
+    /// as zeros, a plain green.
+    ///
+    /// The start is noise that's different in every frame, so that the movie grows steadily.
+    /// HandBrake writes the movie 256 KB at a time, and notices only then that a drive is full
+    /// or gone. The noise stays in the top ten rows, which HandBrake ignores when it looks for
+    /// black borders to cut off.
     private func writeLongVideo(to url: URL) throws {
         let frameStart = Data("FRAME\n".utf8)
         let pictureLength = UInt64(1920 * 1080 * 3 / 2)
         try Data("YUV4MPEG2 W1920 H1080 F30:1 Ip A1:1 C420jpeg\n".utf8).write(to: url)
 
+        let noise = try FileHandle(forReadingFrom: URL(filePath: "/dev/urandom"))
+        defer { try? noise.close() }
         let file = try FileHandle(forWritingTo: url)
         defer { try? file.close() }
         var end = try file.seekToEnd()
         for _ in 0..<30_000 {
+            let frameNoise = try XCTUnwrap(try noise.read(upToCount: 8_000))
             try file.seek(toOffset: end)
-            try file.write(contentsOf: frameStart)
+            try file.write(contentsOf: frameStart + frameNoise)
             end += UInt64(frameStart.count) + pictureLength
         }
         try file.truncate(atOffset: end)
