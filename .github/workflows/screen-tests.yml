@@ -1,0 +1,76 @@
+name: Screen Tests
+
+# Section 4 of the shared rules, AGENTS.md, says when a change needs these. The paths here
+# draw SwiftRip's screens, handle their input, or are the tests. For any other change that
+# a screen then shows, start this by hand.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/screen-tests.yml
+      - SwiftRip/App/**
+      - SwiftRip/ViewModels/**
+      - SwiftRip/Views/**
+      - SwiftRipUITests/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screen-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Run the Screen Tests
+    runs-on: xcode-27
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Select Xcode
+        uses: ./.github/actions/select-xcode
+
+      - name: Fetch bundled tools
+        run: SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
+
+      - name: Run the screen tests
+        timeout-minutes: 45
+        # Signed for this machine only, which needs no key. Without a signature macOS wouldn't
+        # put SwiftRip in its sandbox. Without a team, the hardened runtime wouldn't let it
+        # load Sparkle.
+        run: |
+          xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRipUITests \
+            -destination platform=macOS -derivedDataPath .build/DerivedData \
+            -resultBundlePath "$RUNNER_TEMP/ScreenTests.xcresult" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO
+
+      - name: Show SwiftRip's logs
+        if: failure()
+        timeout-minutes: 3
+        # Each has all that HandBrake said during one rip.
+        run: |
+          for log in ~/Library/Containers/fahlsing.com.SwiftRip.debug/Data/Library/Logs/SwiftRip/*.log(N); do
+            print -r -- "== ${log:t}"
+            tail -n 40 "$log"
+          done
+        shell: zsh {0}
+
+      - name: Collect the results and pictures
+        if: always()
+        run: |
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ScreenTests.xcresult"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ScreenTests.xcresult" \
+            --output-path "$RUNNER_TEMP/ScreenTests/Pictures"
+          ditto "$RUNNER_TEMP/ScreenTests.xcresult" "$RUNNER_TEMP/ScreenTests/ScreenTests.xcresult"
+
+      - name: Keep the results and pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen-tests
+          path: ${{ runner.temp }}/ScreenTests
+          retention-days: 30
