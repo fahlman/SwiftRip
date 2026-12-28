@@ -14,8 +14,15 @@ nonisolated protocol DirectoryBookmarking: Sendable {
 }
 
 nonisolated struct SecurityScopedBookmarks: DirectoryBookmarking {
+    /// Apple requires a folder from SwiftUI's file dialog to be opened before it's bookmarked.
     func bookmarkData(for url: URL) throws -> Data {
-        try url.bookmarkData(
+        let isAccessing = url.startAccessingSecurityScopedResource()
+        defer {
+            if isAccessing {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        return try url.bookmarkData(
             options: [.withSecurityScope],
             includingResourceValuesForKeys: nil,
             relativeTo: nil
