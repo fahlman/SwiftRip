@@ -11,7 +11,9 @@ import SwiftUI
 struct SwiftRipApp: App {
 
     @NSApplicationDelegateAdaptor(SwiftRipAppDelegate.self) private var appDelegate
+    /// Runs Sparkle, and says so if it can't start.
     private let updaterController: SPUStandardUpdaterController
+    private let updater: AppUpdater
 
     init() {
         updaterController = SPUStandardUpdaterController(
@@ -19,6 +21,7 @@ struct SwiftRipApp: App {
             updaterDelegate: nil,
             userDriverDelegate: nil
         )
+        updater = AppUpdater(updaterController.updater)
     }
 
     var body: some Scene {
@@ -31,17 +34,12 @@ struct SwiftRipApp: App {
         )
         .defaultPosition(.center)
         .commands {
-            SwiftRipCommands(updaterController: updaterController)
+            SwiftRipCommands(updater: updater)
         }
 
         Settings {
-            SettingsView()
+            SettingsView(updater: updater)
         }
-        .defaultSize(
-            width: SwiftRipLayout.SettingsWindow.defaultWidth,
-            height: SwiftRipLayout.SettingsWindow.defaultHeight
-        )
-        .windowResizability(.contentMinSize)
     }
 }
 

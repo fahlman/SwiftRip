@@ -72,7 +72,9 @@ struct RipViewModelCancellationTests {
         await ripTask.value
     }
 
-    @Test func doubleStartDoesNotLaunchSecondRip() async throws {
+    /// A second rip would wait for good, so this has a time limit.
+    @Test(.timeLimit(.minutes(1)))
+    func doubleStartDoesNotLaunchSecondRip() async throws {
         let testEnvironment = try RipTestSupport.makeRunnableTestEnvironment()
         defer { testEnvironment.cleanup() }
 

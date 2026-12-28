@@ -11,7 +11,7 @@ import Testing
 struct RipLifecycleStateTests {
 
     @Test func availableActionsFollowPhase() {
-        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
+        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE", isEjectable: true)
         var state = RipLifecycleState()
 
         #expect(!state.hasSelectedDVD)
@@ -39,7 +39,7 @@ struct RipLifecycleStateTests {
         state.beginStopping()
         #expect(!state.isStopping)
 
-        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE", isEjectable: true))
         state.beginPreflight()
         state.beginStopping()
         state.beginEncoding()
@@ -69,7 +69,7 @@ struct RipLifecycleStateTests {
         var state = RipLifecycleState()
         #expect(state.spokenStatus == "No DVD selected")
 
-        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE", isEjectable: true))
         #expect(state.spokenStatus == "Ready to rip")
         state.beginPreflight()
         #expect(state.spokenStatus == "Starting")
@@ -101,7 +101,7 @@ struct RipLifecycleStateTests {
     }
 
     @Test func onlyAFailedRipHasAFailureMessage() {
-        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
+        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE", isEjectable: true)
         var state = RipLifecycleState()
         #expect(state.failureMessage == nil)
 
@@ -123,7 +123,7 @@ struct RipLifecycleStateTests {
 
     @Test func onlyADiscThatStayedInHasAnEjectFailureMessage() {
         var state = RipLifecycleState()
-        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE", isEjectable: true))
         state.beginPreflight()
         state.markCompleted(hasMissingParts: false)
         #expect(state.ejectFailureMessage == nil)
@@ -140,7 +140,7 @@ struct RipLifecycleStateTests {
 
     /// What went wrong stays readable, or its alert would never be shown.
     @Test func aDiscThatGoesAwayInUseIsLetGoWhenThatEnds() {
-        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
+        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE", isEjectable: true)
         var state = RipLifecycleState()
         state.selectDVD(dvd)
         let stateBefore = state
@@ -170,7 +170,7 @@ struct RipLifecycleStateTests {
 
     @Test func aDiscThatGoesAwayWhileItIsEjectedCannotBeEjectedAgain() {
         var state = RipLifecycleState()
-        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE"))
+        state.selectDVD(DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE", isEjectable: true))
         state.beginPreflight()
         state.markCompleted(hasMissingParts: false)
         state.beginEjecting()
@@ -183,7 +183,7 @@ struct RipLifecycleStateTests {
     }
 
     @Test func missingPartsAreForgottenWithTheMovieTheyAreMissingFrom() {
-        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
+        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE", isEjectable: true)
         var state = RipLifecycleState()
         state.selectDVD(dvd)
         state.beginPreflight()
@@ -207,7 +207,7 @@ struct RipLifecycleStateTests {
     }
 
     @Test func commandAvailabilityFollowsPhaseAndURLs() {
-        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE")
+        let dvd = DVDVolume(id: "/Volumes/MOVIE", name: "MOVIE", path: "/Volumes/MOVIE", isEjectable: true)
         var state = RipLifecycleState()
 
         #expect(state.commandAvailability == RipCommandAvailability(

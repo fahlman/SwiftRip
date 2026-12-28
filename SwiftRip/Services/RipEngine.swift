@@ -79,8 +79,8 @@ nonisolated struct RipEngine: Sendable {
     let handBrakeRunner: HandBrakeRunning
 
     @concurrent
-    func isAvailable(_ dvd: DVDVolume) async -> Bool {
-        dvd.isAvailable(using: fileManager)
+    func findDVD(at url: URL) async -> DVDVolume? {
+        DVDVolume.find(at: url, using: fileManager)
     }
 
     @concurrent

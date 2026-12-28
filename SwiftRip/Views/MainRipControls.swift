@@ -28,7 +28,8 @@ struct DVDStatusView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isStaticText)
                 .accessibilityLabel(AppStrings.dvdStatusAccessibilityLabel)
                 .accessibilityValue(spokenStatus)
                 .accessibilityIdentifier("dvdStatus")

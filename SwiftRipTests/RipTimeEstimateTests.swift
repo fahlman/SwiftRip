@@ -31,7 +31,7 @@ struct RipTimeEstimateTests {
         defer { testEnvironment.cleanup() }
 
         let clock = SettableClock()
-        let runner = RipTestSupport.PromptedHandBrakeRunner()
+        let runner = RipTestSupport.ScriptedHandBrakeRunner()
         let viewModel = RipTestSupport.makeRunnableViewModel(
             environment: testEnvironment,
             runner: runner,
@@ -44,12 +44,12 @@ struct RipTimeEstimateTests {
             if case .ripping = viewModel.phase { true } else { false }
         }
         clock.advance(by: report.secondsIn)
-        runner.say("Encoding: task 1 of 1, \(report.output)\n")
+        runner.print("Encoding: task 1 of 1, \(report.output)\n")
         await RipTestSupport.waitUntil { viewModel.progress.value > 0 }
 
         #expect(viewModel.progress.remainingTime == report.remainingTime)
 
-        runner.exit()
+        runner.exit(code: 0)
         _ = await rip.value
     }
 }

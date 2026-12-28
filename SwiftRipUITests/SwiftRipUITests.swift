@@ -12,6 +12,8 @@ final class SwiftRipUITests: XCTestCase {
 
     @MainActor
     func testAccessibilitySurfacesAndMenus() throws {
+        // Most of this only looks, so one run can report everything that's missing.
+        continueAfterFailure = true
         let app = try XCUIApplication.launchSwiftRip()
 
         XCTAssertTrue(app.element("chooseDVDToolbarButton").waitForExistence(timeout: 5))
@@ -21,22 +23,24 @@ final class SwiftRipUITests: XCTestCase {
         XCTAssertTrue(app.element("dvdStatus").exists)
         XCTAssertTrue(app.element("dvdName").exists)
 
-        app.typeKey(",", modifierFlags: .command)
-
-        XCTAssertTrue(app.element("settingsWindow").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.element("Output Location:").exists)
+        app.showSettings("Files")
+        XCTAssertTrue(app.element("Output Location:").waitForExistence(timeout: 5))
         XCTAssertTrue(app.element("Filename Format:").exists)
         XCTAssertTrue(app.buttons["Change…"].exists)
 
-        app.staticTexts["Completion"].firstMatch.click()
+        app.showSettings("Completion")
         XCTAssertTrue(app.element("Sound:").waitForExistence(timeout: 5))
         XCTAssertTrue(app.element("Show notification when finished").exists)
         XCTAssertTrue(app.element("Reveal completed file in Finder").exists)
         XCTAssertTrue(app.element("Eject DVD after successful rip").exists)
 
+        app.showSettings("Updates")
+        XCTAssertTrue(app.element("automaticUpdateChecksToggle").waitForExistence(timeout: 5))
+
         app.typeKey("w", modifierFlags: .command)
 
         assertAppMenuExposesItem("About SwiftRip", in: app)
+        XCTAssertTrue(app.menuItems["Check for Updates…"].isEnabled)
         app.typeKey(.escape, modifierFlags: [])
 
         openMenu("File", in: app)
@@ -97,7 +101,7 @@ final class SwiftRipUITests: XCTestCase {
         let invalidDVDURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("SwiftRipUITests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: invalidDVDURL, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: invalidDVDURL) }
+        removeAfterTest(invalidDVDURL)
 
         let app = try XCUIApplication.launchSwiftRip()
 
@@ -114,7 +118,7 @@ final class SwiftRipUITests: XCTestCase {
     func testRipsIntoTheChosenFolderAfterReopening() throws {
         let testFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("SwiftRipUITests-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: testFolder) }
+        removeAfterTest(testFolder)
         let moviesFolder = testFolder.appendingPathComponent("Movies", isDirectory: true)
         try FileManager.default.createDirectory(at: moviesFolder, withIntermediateDirectories: true)
         let dvdFolder = try makeDVDFolder(in: testFolder)
@@ -164,7 +168,7 @@ final class SwiftRipUITests: XCTestCase {
     func testClosingTheWindowDuringARipAsksFirst() throws {
         let testFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("SwiftRipUITests-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: testFolder) }
+        removeAfterTest(testFolder)
         let moviesFolder = testFolder.appendingPathComponent("Movies", isDirectory: true)
         try FileManager.default.createDirectory(at: moviesFolder, withIntermediateDirectories: true)
         let dvdFolder = try makeDVDFolder(in: testFolder, withLongVideo: true)
@@ -195,6 +199,11 @@ final class SwiftRipUITests: XCTestCase {
         app.sheets.buttons["Stop"].click()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: moviesFolder.path), [])
+    }
+
+    /// A failure can end a test on the spot, without running its `defer`.
+    private func removeAfterTest(_ url: URL) {
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
     }
 
     /// Stands in for a DVD. HandBrake finds no DVD in it, so it rips the video beside `VIDEO_TS`.

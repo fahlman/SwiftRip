@@ -135,15 +135,19 @@ struct RipLifecycleState: Sendable {
         }
     }
 
-    var canEjectCompletedDVD: Bool {
+    private var hasRippedDVD: Bool {
         guard hasSelectedDVD, case .completed = phase else { return false }
         return true
+    }
+
+    var canEjectCompletedDVD: Bool {
+        hasRippedDVD && selectedDVD?.isEjectable == true
     }
 
     var commandAvailability: RipCommandAvailability {
         RipCommandAvailability(
             canChooseDVD: !isUsingDVD,
-            canRip: hasSelectedDVD && !isUsingDVD && !canEjectCompletedDVD,
+            canRip: hasSelectedDVD && !isUsingDVD && !hasRippedDVD,
             canStop: isEncoding && !isStopping,
             canEject: canEjectCompletedDVD,
             canRevealOutput: movieURL != nil,

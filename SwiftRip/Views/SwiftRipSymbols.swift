@@ -14,4 +14,5 @@ enum SwiftRipSymbols {
     static let missingBadge = "questionmark.circle.fill"
     static let folder = "folder"
     static let completion = "checkmark.circle"
+    static let updates = "arrow.down.circle"
 }

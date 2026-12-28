@@ -31,6 +31,16 @@ struct HandBrakeDiagnosticsTests {
         #expect(!diagnostics(after: [Self.readError, Self.start, "Encode done!\n"]).hasMissingParts)
     }
 
+    /// HandBrake prints an error it held back right before the next one.
+    @Test func anErrorHeldBackFromLookingThroughTheTitlesDoesNot() {
+        let another = "ERROR: dvdnav: Another problem\n"
+        let heldBack = [Self.readError, Self.start, Self.readError]
+        #expect(!diagnostics(after: heldBack + [another]).hasMissingParts)
+        #expect(diagnostics(after: heldBack + [Self.readError]).hasMissingParts)
+        #expect(diagnostics(after: heldBack + [another, Self.readError]).hasMissingParts)
+        #expect(diagnostics(after: [Self.readError, Self.start, another, Self.readError]).hasMissingParts)
+    }
+
     /// HandBrake prints the paths of the disc and the movie as it starts.
     @Test func aPathThatReadsLikeAMessageIsNotOne() {
         #expect(!diagnostics(after: [

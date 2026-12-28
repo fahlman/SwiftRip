@@ -156,36 +156,6 @@ extension RipTestSupport {
         }
     }
 
-    /// Prints what a test gives it, when the test gives it.
-    @MainActor
-    final class PromptedHandBrakeRunner: HandBrakeRunning {
-        private let output = AsyncStream<String>.makeStream()
-
-        func say(_ text: String) {
-            output.continuation.yield(text)
-        }
-
-        func exit() {
-            output.continuation.finish()
-        }
-
-        nonisolated func events(
-            executablePath: String,
-            arguments: [String],
-            stopRequest: RipStopRequest
-        ) -> AsyncStream<HandBrakeEvent> {
-            AsyncStream { continuation in
-                Task { @MainActor in
-                    for await text in output.stream {
-                        continuation.yield(.output(HandBrakeOutput(channel: .standardOutput, text: text)))
-                    }
-                    continuation.yield(.ended(.exited(code: 0)))
-                    continuation.finish()
-                }
-            }
-        }
-    }
-
     /// Stands in for a HandBrake that is slow to end. Asked to stop, it waits for
     /// `finishExiting()`, and only then writes its output file and exits. Without
     /// `writesOutput`, it was still scanning the disc and never wrote one.

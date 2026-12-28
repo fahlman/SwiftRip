@@ -128,6 +128,15 @@ struct RipViewModelSelectionTests {
         #expect(fileManager.mainThreadCallCount == 0)
     }
 
+    /// A disc and a disc image are each a volume of their own.
+    @Test(arguments: [("/", true), ("/System/Library", false)])
+    func onlyAWholeVolumeCanBeEjected(path: String, isEjectable: Bool) throws {
+        let url = URL(fileURLWithPath: path, isDirectory: true)
+        let dvd = try #require(DVDVolume.find(at: url, using: DVDEverywhereFileManager()))
+
+        #expect(dvd.isEjectable == isEjectable)
+    }
+
     @Test func aRemovedDiscIsNoLongerOffered() async throws {
         let driveURL = try RipTestSupport.makeDVDDirectory(named: "MOVIE").deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: driveURL) }
@@ -155,5 +164,13 @@ struct RipViewModelSelectionTests {
             .appendingPathComponent("SwiftRip", isDirectory: true)
 
         #expect(RipEnvironment.production.logDirectoryURL.path == expectedURL.path)
+    }
+}
+
+/// Finds a movie wherever it's asked to look.
+private nonisolated final class DVDEverywhereFileManager: FileManager {
+    override func fileExists(atPath path: String, isDirectory: UnsafeMutablePointer<ObjCBool>?) -> Bool {
+        isDirectory?.pointee = true
+        return true
     }
 }
