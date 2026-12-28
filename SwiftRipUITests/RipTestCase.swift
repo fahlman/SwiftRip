@@ -150,14 +150,13 @@ class RipTestCase: XCTestCase {
         return dvdFolder
     }
 
-    /// Nearly 17 minutes of video, so a test has time to act during the rip. Only the start
-    /// of each frame is written. The rest are gaps in the file that take no space and read
-    /// as zeros, a plain green.
+    /// Nearly 17 minutes of video, so a test has time to act during the rip. Most of it is
+    /// gaps in the file, which take no space and read as zeros, a plain green.
     ///
-    /// The start is noise that's different in every frame, so that the movie grows steadily.
-    /// HandBrake writes the movie 256 KB at a time, and notices only then that a drive is full
-    /// or gone. The noise stays in the top ten rows, which HandBrake ignores when it looks for
-    /// black borders to cut off.
+    /// HandBrake holds back the last 10 MB of the movie, so it can't notice a full or missing
+    /// drive before the movie is bigger than that. Plain green hardly adds to it, so the first
+    /// 1,500 frames have a band of noise at the top. Each row of noise is there twice, or
+    /// HandBrake would take it for interlacing and smooth it out.
     ///
     /// The file has its full size before any frame is written. When it grew with each frame,
     /// that took most of a minute on GitHub's Mac, and so much of the disk for a while that
@@ -176,9 +175,16 @@ class RipTestCase: XCTestCase {
         let frameCount: UInt64 = 30_000
         try file.truncate(atOffset: firstFrame + frameCount * frameLength)
         for frame in 0..<frameCount {
-            let frameNoise = try XCTUnwrap(try noise.read(upToCount: 8_000))
+            var frameData = frameStart
+            if frame < 1_500 {
+                for _ in 0..<130 {
+                    let row = try XCTUnwrap(try noise.read(upToCount: 1920))
+                    frameData.append(row)
+                    frameData.append(row)
+                }
+            }
             try file.seek(toOffset: firstFrame + frame * frameLength)
-            try file.write(contentsOf: frameStart + frameNoise)
+            try file.write(contentsOf: frameData)
         }
     }
 
