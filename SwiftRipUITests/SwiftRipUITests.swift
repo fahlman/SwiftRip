@@ -233,6 +233,10 @@ final class SwiftRipUITests: XCTestCase {
     /// Nearly 17 minutes of video, so a test has time to act during the rip. Only each
     /// frame's first bytes are written. The rest are gaps in the file that take no space
     /// and read as zeros, a plain green.
+    ///
+    /// The file has its full size before any frame is written. When it grew with each frame,
+    /// that took most of a minute on GitHub's Mac, and so much of the disk for a while that
+    /// macOS cleared caches and stopped the program that runs the tests.
     private func writeLongVideo(to url: URL) throws {
         let frameStart = Data("FRAME\n".utf8)
         let pictureLength = UInt64(1920 * 1080 * 3 / 2)
@@ -240,13 +244,14 @@ final class SwiftRipUITests: XCTestCase {
 
         let file = try FileHandle(forWritingTo: url)
         defer { try? file.close() }
-        var end = try file.seekToEnd()
-        for _ in 0..<30_000 {
-            try file.seek(toOffset: end)
+        let firstFrame = try file.seekToEnd()
+        let frameLength = UInt64(frameStart.count) + pictureLength
+        let frameCount: UInt64 = 30_000
+        try file.truncate(atOffset: firstFrame + frameCount * frameLength)
+        for frame in 0..<frameCount {
+            try file.seek(toOffset: firstFrame + frame * frameLength)
             try file.write(contentsOf: frameStart)
-            end += UInt64(frameStart.count) + pictureLength
         }
-        try file.truncate(atOffset: end)
     }
 
     @MainActor
