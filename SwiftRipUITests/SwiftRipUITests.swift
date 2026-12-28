@@ -5,11 +5,7 @@
 
 import XCTest
 
-final class SwiftRipUITests: XCTestCase {
-    override func setUpWithError() throws {
-        continueAfterFailure = false
-    }
-
+final class SwiftRipUITests: RipTestCase {
     @MainActor
     func testAccessibilitySurfacesAndMenus() throws {
         // Most of this only looks, so one run can report everything that's missing.
@@ -133,9 +129,10 @@ final class SwiftRipUITests: XCTestCase {
         app.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
 
-        // Otherwise a finished rip opens Finder and can ask to send notifications.
+        // Nothing keeps it from asking for a folder again, but it has one. A finished rip would
+        // otherwise open Finder, and could ask to send notifications.
         app = try XCUIApplication.launchSwiftRip(
-            environment: settings,
+            environment: settings.merging(["SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "0"]) { $1 },
             arguments: ["-completionNotificationEnabled", "<false/>", "-revealCompletedFile", "<false/>"]
         )
         app.element("chooseDVDToolbarButton").click()
@@ -163,119 +160,60 @@ final class SwiftRipUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
     }
 
-    /// SwiftRip must not leave HandBrake running, or half a movie behind.
+    /// SwiftUI opens these without the action that Xcode's accessibility check looks for, so
+    /// `AccessibilityAuditTests` leaves them out.
     @MainActor
-    func testClosingTheWindowDuringARipAsksFirst() throws {
-        let testFolder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("SwiftRipUITests-\(UUID().uuidString)", isDirectory: true)
-        removeAfterTest(testFolder)
-        let moviesFolder = testFolder.appendingPathComponent("Movies", isDirectory: true)
-        try FileManager.default.createDirectory(at: moviesFolder, withIntermediateDirectories: true)
-        let dvdFolder = try makeDVDFolder(in: testFolder, withLongVideo: true)
+    func testPopUpMenusInSettingsChangeTheirSettings() throws {
+        let app = try XCUIApplication.launchSwiftRip()
 
-        let app = try XCUIApplication.launchSwiftRip(environment: ["SWIFTRIP_FORCE_FIRST_RUN_OUTPUT_PROMPT": "1"])
-        XCTAssertTrue(app.sheets["open-panel"].waitForExistence(timeout: 5))
-        chooseFolder(moviesFolder, confirmationButton: "Choose Output Folder", in: app)
-        XCTAssertTrue(app.sheets["open-panel"].waitForNonExistence(timeout: 5))
-        app.element("chooseDVDToolbarButton").click()
-        XCTAssertTrue(app.sheets["open-panel"].waitForExistence(timeout: 5))
-        chooseFolder(dvdFolder, confirmationButton: "Choose DVD", in: app)
-        XCTAssertTrue(app.sheets["open-panel"].waitForNonExistence(timeout: 5))
-        app.element("ripToolbarButton").click()
-        let ripIsUnderWay = expectation(
-            for: NSPredicate(format: "value == %@", "Ripping"),
-            evaluatedWith: app.element("dvdStatus")
-        )
-        wait(for: [ripIsUnderWay], timeout: 30)
+        app.showSettings("Files")
+        choose("MOVIE_NAME.m4v", from: "filenameFormatPicker", in: app)
 
-        app.typeKey("w", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["Stop Rip?"].waitForExistence(timeout: 5))
-        app.sheets.buttons["Keep Ripping"].click()
-        XCTAssertTrue(app.staticTexts["Stop Rip?"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.element("stopToolbarButton").isEnabled)
-
-        app.typeKey("w", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["Stop Rip?"].waitForExistence(timeout: 5))
-        app.sheets.buttons["Stop"].click()
-        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: moviesFolder.path), [])
-    }
-
-    /// A failure can end a test on the spot, without running its `defer`.
-    private func removeAfterTest(_ url: URL) {
-        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
-    }
-
-    /// Stands in for a DVD. HandBrake finds no DVD in it, so it rips the video beside `VIDEO_TS`.
-    private func makeDVDFolder(in folder: URL, withLongVideo isLong: Bool = false) throws -> URL {
-        let dvdFolder = folder.appendingPathComponent("DISC", isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: dvdFolder.appendingPathComponent("VIDEO_TS", isDirectory: true),
-            withIntermediateDirectories: true
-        )
-
-        let videoURL = dvdFolder.appendingPathComponent("video.y4m")
-        if isLong {
-            try writeLongVideo(to: videoURL)
-        } else {
-            // Twelve seconds of plain gray, because HandBrake skips anything under ten.
-            let pixelCount = 160 * 120
-            let frame = Data("FRAME\n".utf8) + Data(repeating: 128, count: pixelCount * 3 / 2)
-            var video = Data("YUV4MPEG2 W160 H120 F10:1 Ip A1:1 C420jpeg\n".utf8)
-            for _ in 0..<120 {
-                video.append(frame)
-            }
-            try video.write(to: videoURL)
-        }
-        return dvdFolder
-    }
-
-    /// Nearly 17 minutes of video, so a test has time to act during the rip. Only each
-    /// frame's first bytes are written. The rest are gaps in the file that take no space
-    /// and read as zeros, a plain green.
-    private func writeLongVideo(to url: URL) throws {
-        let frameStart = Data("FRAME\n".utf8)
-        let pictureLength = UInt64(1920 * 1080 * 3 / 2)
-        try Data("YUV4MPEG2 W1920 H1080 F30:1 Ip A1:1 C420jpeg\n".utf8).write(to: url)
-
-        let file = try FileHandle(forWritingTo: url)
-        defer { try? file.close() }
-        var end = try file.seekToEnd()
-        for _ in 0..<30_000 {
-            try file.seek(toOffset: end)
-            try file.write(contentsOf: frameStart)
-            end += UInt64(frameStart.count) + pictureLength
-        }
-        try file.truncate(atOffset: end)
+        app.showSettings("Completion")
+        choose("None", from: "completionSoundPicker", in: app)
     }
 
     @MainActor
-    private func chooseFolder(_ url: URL, confirmationButton: String, in app: XCUIApplication) {
-        app.typeKey("g", modifierFlags: [.command, .shift])
-
-        let goToFolderSheet = app.sheets.firstMatch
-        XCTAssertTrue(goToFolderSheet.waitForExistence(timeout: 5))
-
-        let destinationField = firstExistingTextInput(in: goToFolderSheet)
-        XCTAssertTrue(destinationField.waitForExistence(timeout: 5))
-        destinationField.typeText(url.path)
-        app.typeKey(.return, modifierFlags: [])
-
-        let openPanel = app.sheets["open-panel"]
-        XCTAssertTrue(openPanel.waitForExistence(timeout: 5))
-
-        XCTAssertTrue(openPanel.buttons[confirmationButton].waitForExistence(timeout: 5))
-        openPanel.buttons[confirmationButton].click()
+    private func choose(_ title: String, from identifier: String, in app: XCUIApplication) {
+        let popUp = app.popUpButtons[identifier]
+        XCTAssertTrue(popUp.waitForExistence(timeout: 5), identifier)
+        XCTAssertNotEqual(popUp.value as? String, title)
+        popUp.click()
+        popUp.menuItems[title].click()
+        let hasChanged = expectation(for: NSPredicate(format: "value == %@", title), evaluatedWith: popUp)
+        wait(for: [hasChanged], timeout: 5)
     }
 
+    /// What VoiceOver has to go on. How it sounds is for a person to hear.
     @MainActor
-    private func firstExistingTextInput(in element: XCUIElement) -> XCUIElement {
-        let textField = element.textFields.firstMatch
-        if textField.exists || textField.waitForExistence(timeout: 1) {
-            return textField
+    func testVoiceOverIsToldWhatEachPartIs() throws {
+        continueAfterFailure = true
+        let app = try XCUIApplication.launchSwiftRip()
+
+        let status = app.staticTexts["dvdStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertEqual(status.label, "DVD status")
+        XCTAssertEqual(status.value as? String, "No DVD selected")
+        for (button, name) in [
+            ("chooseDVDToolbarButton", "Choose DVD…"),
+            ("ejectToolbarButton", "Eject"),
+            ("ripToolbarButton", "Rip"),
+            ("stopToolbarButton", "Stop")
+        ] {
+            XCTAssertEqual(app.element(button).label, name)
         }
 
-        return element.comboBoxes.firstMatch
+        app.showSettings("Files")
+        let location = app.element("outputDirectoryPathControl")
+        XCTAssertTrue(location.waitForExistence(timeout: 5))
+        XCTAssertEqual(location.label, "Output Location:")
+        XCTAssertTrue((location.value as? String ?? "").hasPrefix("/"))
+        XCTAssertEqual(app.popUpButtons["filenameFormatPicker"].label, "Filename Format:")
+        XCTAssertEqual(app.popUpButtons["filenameFormatPicker"].value as? String, "Movie Name.m4v")
+
+        app.showSettings("Completion")
+        XCTAssertTrue(app.popUpButtons["completionSoundPicker"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.popUpButtons["completionSoundPicker"].label, "Sound:")
     }
 
     @MainActor
@@ -283,14 +221,5 @@ final class SwiftRipUITests: XCTestCase {
         let menu = openMenu("SwiftRip", in: app)
         let menuItem = menu.menuItems[title]
         XCTAssertTrue(menuItem.waitForExistence(timeout: 5))
-    }
-
-    @MainActor
-    @discardableResult
-    private func openMenu(_ title: String, in app: XCUIApplication) -> XCUIElement {
-        let menu = app.menuBars.menuBarItems[title]
-        XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        menu.click()
-        return menu
     }
 }
