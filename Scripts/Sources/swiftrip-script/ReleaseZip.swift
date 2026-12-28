@@ -255,7 +255,6 @@ struct ReleaseZip {
             "-destination", "generic/platform=macOS",
             "-derivedDataPath", derivedData.path,
             "ARCHS=arm64",
-            "SWIFTRIP_TOOLS_ARCH=arm64",
             "SWIFTRIP_SPARKLE_FEED_URL=\(options.sparkleFeedURL)",
             "ENABLE_USER_SCRIPT_SANDBOXING=NO",
             "CODE_SIGNING_ALLOWED=NO",

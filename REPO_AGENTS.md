@@ -29,10 +29,10 @@ Read the shared `AGENTS.md` first. `README.md` is the product overview;
   (`SwiftRipScriptsCore` holds the file edits and checks; `swiftrip-script`
   holds the commands). Run them as `Scripts/swiftrip-script COMMAND`; the zsh
   launcher only builds and starts the package with the selected Xcode. Test the
-  package with `xcrun swift test --package-path Scripts`. Only two shell
-  scripts remain, each saying why at its top: `Scripts/copy-bundled-tools.zsh`
-  (an Xcode build phase) and the launcher. `SwiftRip-Tools/Scripts/` holds
-  consumer copies owned by the SwiftRip-Tools repository.
+  package with `xcrun swift test --package-path Scripts`. What remains in shell
+  says why at its top: the launcher, the Xcode build phase
+  `Scripts/copy-bundled-tools.zsh`, and `SwiftRip-Tools/Scripts/`, which that
+  phase runs to fetch and check the bundled tools.
 - `Scripts/swiftrip-script validate-repo` is the repository validation command.
   `Scripts/swiftrip-script fast-check` fetches the bundled tools, analyzes the
   app, runs its unit tests, compiles its screen tests and checks that the copy of
@@ -208,7 +208,7 @@ restore.
 | Xcode 27.3 (`27C47`), its Swift and SDK | Shared Mac: `/Applications/Xcode.app` (selected by `xcode-select`). CI: `/Applications/Xcode_27.3.app` on the `xcode-27` image, chosen by `.github/actions/select-xcode` | Mac: Ryan reinstalls the release from the Mac App Store or developer.apple.com, then `sudo xcode-select -s` (needs his password). CI: the action fails closed; wait for an image that has it, or update the action and this file together |
 | Swift scripts (`Scripts/swiftrip-script`) | Built from `Scripts/Package.swift` on each run by the launcher | Rebuilt automatically; delete `Scripts/.build` if the build is stale |
 | `gh` (GitHub CLI) | Shared Mac: MacPorts, `/opt/local/bin/gh`. CI: preinstalled on the runner image | `sudo port install gh` (Ryan's password), then `gh auth login` (Ryan's account) |
-| `git`, `zsh`, `ditto`, `codesign`, `spctl`, `xcrun stapler`/`notarytool`, `shasum`, `otool`, `lipo`, `file` | macOS and Xcode (`/usr/bin`, via `xcrun`) | Come back with macOS or Xcode; reinstall Xcode as above |
+| `git`, `zsh`, `ditto`, `codesign`, `spctl`, `xcrun stapler`/`notarytool`, `shasum`, `otool`, `lipo`, `vtool`, `file`, `plutil`, `tar`, `curl`, `xcrun clang` | macOS and Xcode (`/usr/bin`, via `xcrun`) | Come back with macOS or Xcode; reinstall Xcode as above |
 | HandBrakeCLI and `libdvdcss.2.dylib` | Checksummed packages from SwiftRip-Tools' GitHub releases, pinned in `SwiftRip-Tools/Manifest/` | `SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh` restores and verifies them; the sources and build scripts are in fahlman/SwiftRip-Tools at the pinned tags |
 | Sparkle framework, `generate_appcast` and `sign_update` | Swift package pinned in `Package.resolved`; both tools are in Xcode's resolved package artifacts (`SourcePackages/artifacts/sparkle/Sparkle/bin/`) | `xcodebuild -resolvePackageDependencies -project SwiftRip.xcodeproj`, or pass `--generate-appcast PATH` |
 | Developer ID Application certificate | Shared Mac: Ryan's login keychain. CI: secrets `DEVELOPER_ID_APPLICATION_P12_BASE64` and `DEVELOPER_ID_APPLICATION_P12_PASSWORD`, with `SWIFTRIP_KEYCHAIN_PASSWORD` | Ryan only: export or reissue from his Apple Developer account |

@@ -1,21 +1,19 @@
 #!/bin/zsh
+# Checks HandBrakeCLI and libdvdcss before they can be built into the app.
+# It stays shell because fetch-swiftrip-tools.zsh runs it.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 COMMON_SCRIPT="$SCRIPT_DIR/lib/common.zsh"
-TOOLS_ARCH="${SWIFTRIP_TOOLS_ARCH:-arm64}"
-# A fetched package is checked in another folder before it replaces this one.
-ARTIFACTS_DIR="${1:-$ROOT_DIR/Artifacts/macos-$TOOLS_ARCH}"
-HANDBRAKE_ARTIFACT="$ARTIFACTS_DIR/HandBrakeCLI"
-LIBDVDCSS_ARTIFACT="$ARTIFACTS_DIR/libdvdcss.2.dylib"
-LIBDVDCSS_FRAMEWORKS_PATH="@executable_path/../Frameworks/libdvdcss.2.dylib"
-LEGACY_LIBDVDCSS_PATH="/usr/local/lib/libdvdcss.2.dylib"
 
 # shellcheck source=/dev/null
 source "$COMMON_SCRIPT"
 
-assert_supported_tools_arch "$TOOLS_ARCH"
+# A fetched package is checked in another folder before it replaces this one.
+ARTIFACTS_DIR="${1:-$ROOT_DIR/Artifacts/macos-$TOOLS_ARCH}"
+HANDBRAKE_ARTIFACT="$ARTIFACTS_DIR/HandBrakeCLI"
+LIBDVDCSS_ARTIFACT="$ARTIFACTS_DIR/libdvdcss.2.dylib"
 
 # Compares the binary's own slices. `file` also prints the path, and the folder is
 # named for the architecture.
@@ -30,9 +28,66 @@ require_only_arch() {
     fi
 }
 
+# SwiftRip ships only these two binaries, so each may load nothing but what macOS
+# provides. HandBrakeCLI loads libdvdcss by path at run time, not by linking to it.
+require_system_libraries() {
+    local binary_path="$1"
+    local entries
+    local entry
+    local library
+    local -a unexpected
+
+    # One line for each library the binary names: the kind of entry, then the path.
+    # LC_ID_DYLIB is a dynamic library's own name. Every other kind loads a library.
+    entries="$(/usr/bin/otool -l "$binary_path" | /usr/bin/awk '
+        $1 == "cmd" { kind = $2 }
+        $1 == "name" && kind ~ /_DYLIB$/ {
+            sub(/^ *name /, ""); sub(/ \(offset [0-9]+\)$/, ""); print kind, $0
+        }')"
+    require_value "libraries ${binary_path:t} loads" "$entries"
+
+    for entry in "${(f)entries}"; do
+        library="${entry#* }"
+        case "$library" in
+            */../*|*/..)
+                # It could lead out of the folders below.
+                ;;
+            /usr/lib/*|/System/Library/*)
+                continue
+                ;;
+            @rpath/libdvdcss.2.dylib)
+                if [[ "$entry" == "LC_ID_DYLIB "* ]]; then continue; fi
+                ;;
+        esac
+        unexpected+=("$library")
+    done
+    if (( ${#unexpected} )); then
+        echo "ERROR: ${binary_path:t} loads libraries that macOS does not provide:" >&2
+        print -rl -- "${unexpected[@]}" >&2
+        exit 1
+    fi
+}
+
+# Where HandBrakeCLI looks for libdvdcss: inside the app, and never where upstream
+# HandBrake looks.
+LIBDVDCSS_APP_PATH="@executable_path/../Frameworks/libdvdcss.2.dylib"
+LIBDVDCSS_LEGACY_PATH="/usr/local/lib/libdvdcss.2.dylib"
+
+require_libdvdcss_app_path() {
+    local file_path="$1"
+
+    if ! grep -aFq "$LIBDVDCSS_APP_PATH" "$file_path"; then
+        echo "ERROR: ${file_path:t} does not name the app's libdvdcss: $LIBDVDCSS_APP_PATH" >&2
+        exit 1
+    fi
+    if grep -aFq "$LIBDVDCSS_LEGACY_PATH" "$file_path"; then
+        echo "ERROR: ${file_path:t} still names a libdvdcss outside the app: $LIBDVDCSS_LEGACY_PATH" >&2
+        exit 1
+    fi
+}
+
 echo "SwiftRip-Tools: verify artifacts"
 echo "Artifacts: $ARTIFACTS_DIR"
-echo "Arch:      $TOOLS_ARCH"
 
 require_executable "$HANDBRAKE_ARTIFACT"
 require_file "$LIBDVDCSS_ARTIFACT" "libdvdcss.2.dylib artifact"
@@ -57,22 +112,8 @@ file "$HANDBRAKE_ARTIFACT"
 /usr/bin/vtool -show-build "$HANDBRAKE_ARTIFACT"
 require_only_arch "$HANDBRAKE_ARTIFACT"
 
-if otool -L "$HANDBRAKE_ARTIFACT" | grep -Eq "(/opt/local|/opt/homebrew|/usr/local)"; then
-    echo "ERROR: HandBrakeCLI links against package-manager libraries."
-    exit 1
-fi
-
-if ! grep -aFq "$LIBDVDCSS_FRAMEWORKS_PATH" "$HANDBRAKE_ARTIFACT"; then
-    echo "ERROR: HandBrakeCLI does not contain the app Frameworks libdvdcss loader path:"
-    echo "$LIBDVDCSS_FRAMEWORKS_PATH"
-    exit 1
-fi
-
-if grep -aFq "$LEGACY_LIBDVDCSS_PATH" "$HANDBRAKE_ARTIFACT"; then
-    echo "ERROR: HandBrakeCLI still contains the legacy libdvdcss loader path:"
-    echo "$LEGACY_LIBDVDCSS_PATH"
-    exit 1
-fi
+require_system_libraries "$HANDBRAKE_ARTIFACT"
+require_libdvdcss_app_path "$HANDBRAKE_ARTIFACT"
 
 echo ""
 echo "libdvdcss.2.dylib:"
@@ -81,10 +122,7 @@ file "$LIBDVDCSS_ARTIFACT"
 /usr/bin/vtool -show-build "$LIBDVDCSS_ARTIFACT"
 require_only_arch "$LIBDVDCSS_ARTIFACT"
 
-if otool -L "$LIBDVDCSS_ARTIFACT" | grep -Eq "(/opt/local|/opt/homebrew|/usr/local)"; then
-    echo "ERROR: libdvdcss.2.dylib links against package-manager libraries."
-    exit 1
-fi
+require_system_libraries "$LIBDVDCSS_ARTIFACT"
 
 otool -D "$LIBDVDCSS_ARTIFACT"
 

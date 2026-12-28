@@ -1,4 +1,6 @@
 #!/bin/zsh
+# Puts the pinned package's tools in Artifacts, once they are checked.
+# It stays shell for the reason at the top of Scripts/copy-bundled-tools.zsh, which runs it.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -6,34 +8,19 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 TOOLS_DIR="$ROOT_DIR"
 DOWNLOAD_DIR="$TOOLS_DIR/Packages"
 ARTIFACTS_ROOT="$TOOLS_DIR/Artifacts"
-TOOLS_ARCH="${SWIFTRIP_TOOLS_ARCH:-arm64}"
 VERIFY_SCRIPT="$SCRIPT_DIR/verify-swiftrip-tools.zsh"
 COMMON_SCRIPT="$SCRIPT_DIR/lib/common.zsh"
 
 # shellcheck source=/dev/null
 source "$COMMON_SCRIPT"
 
-while [[ $# -gt 0 ]]; do
-    case "$1" in
-        --arch)
-            TOOLS_ARCH="${2:-}"
-            shift 2
-            ;;
-        *)
-            echo "Usage: $0 [--arch arm64]"
-            exit 64
-            ;;
-    esac
-done
-
-assert_supported_tools_arch "$TOOLS_ARCH"
-
-MANIFEST_FILE="$(manifest_file_for_arch "$TOOLS_DIR" "$TOOLS_ARCH")"
-if [[ ! -f "$MANIFEST_FILE" ]]; then
-    echo "ERROR: Missing SwiftRip-Tools manifest for $TOOLS_ARCH:"
-    echo "$MANIFEST_FILE"
-    exit 1
+if (( $# )); then
+    echo "Usage: $0" >&2
+    exit 64
 fi
+
+MANIFEST_FILE="$TOOLS_DIR/Manifest/swiftrip-tools.json"
+require_file "$MANIFEST_FILE" "package manifest"
 
 VERSION="$(json_value "$MANIFEST_FILE" version)"
 ARTIFACT_NAME="$(json_value "$MANIFEST_FILE" artifactName)"
@@ -46,7 +33,6 @@ echo "Root:     $ROOT_DIR"
 echo "Manifest: $MANIFEST_FILE"
 echo "Version:  $VERSION"
 echo "Package:  $PACKAGE_PATH"
-echo "Arch:     $TOOLS_ARCH"
 
 require_pinned_package() {
     local package_path="$1"
@@ -85,7 +71,11 @@ if [[ -f "$PACKAGE_PATH" ]]; then
     fi
 else
     echo "Downloading SwiftRip-Tools package..."
-    if ! curl -fL "$ARTIFACT_URL" -o "$STAGING_DIR/download"; then
+    # Stops waiting for a server that does not answer, or for a download that stalled, and
+    # tries twice more.
+    if ! curl -fL --connect-timeout 20 --speed-limit 1 --speed-time 20 \
+        --retry 2 --retry-delay 5 --retry-all-errors \
+        "$ARTIFACT_URL" -o "$STAGING_DIR/download"; then
         echo "ERROR: The package could not be downloaded: $ARTIFACT_URL" >&2
         exit "$PACKAGE_UNAVAILABLE_STATUS"
     fi
@@ -99,7 +89,7 @@ echo "Extracting SwiftRip-Tools artifacts..."
 tar -xzf "$PACKAGE_PATH" -C "$STAGING_DIR"
 
 echo ""
-SWIFTRIP_TOOLS_ARCH="$TOOLS_ARCH" "$VERIFY_SCRIPT" "$STAGING_DIR/macos-$TOOLS_ARCH"
+"$VERIFY_SCRIPT" "$STAGING_DIR/macos-$TOOLS_ARCH"
 
 if [[ -e "$INSTALLED_DIR" ]]; then
     mv "$INSTALLED_DIR" "$STAGING_DIR/previous"

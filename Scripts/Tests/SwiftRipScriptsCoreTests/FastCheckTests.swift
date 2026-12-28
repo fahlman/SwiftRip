@@ -41,7 +41,7 @@ struct FastCheckTests {
         }
     }
 
-    /// The fetch script is a copy, so this notices if SwiftRip-Tools picks another status.
+    /// The fetch script is shell, so nothing else would notice if it used another status.
     @Test func theFetchScriptReportsAMissingPackageThisWay() throws {
         let common = try String(contentsOf: Repository.current().path("SwiftRip-Tools/Scripts/lib/common.zsh"), encoding: .utf8)
         #expect(common.contains("\nPACKAGE_UNAVAILABLE_STATUS=\(FastCheck.packageUnavailableStatus)\n"))

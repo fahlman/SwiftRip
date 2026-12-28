@@ -7,20 +7,13 @@ set -euo pipefail
 
 # SwiftRip requires macOS 27, which runs only on Apple silicon, so the app and
 # its bundled tools are arm64 only.
-ARTIFACTS_ARCH="${SWIFTRIP_TOOLS_ARCH:-arm64}"
-if [[ "${ARTIFACTS_ARCH}" != "arm64" ]]; then
-    echo "ERROR: Unsupported SwiftRip-Tools architecture: ${ARTIFACTS_ARCH}"
-    echo "Supported architecture: arm64 (SwiftRip requires macOS 27, which runs only on Apple silicon)."
-    exit 64
-fi
-
 build_archs=(${=${ARCHS:-${CURRENT_ARCH:-arm64}}})
 if [[ "${build_archs[*]}" != "arm64" ]]; then
     echo "ERROR: SwiftRip builds for Apple silicon (arm64) only, but ARCHS is '${build_archs[*]}'."
     exit 64
 fi
 
-ARTIFACTS_DIR="${SRCROOT}/SwiftRip-Tools/Artifacts/macos-${ARTIFACTS_ARCH}"
+ARTIFACTS_DIR="${SRCROOT}/SwiftRip-Tools/Artifacts/macos-arm64"
 FETCH_TOOLS_SCRIPT="${SRCROOT}/SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh"
 APP_MACOS_DIR="${TARGET_BUILD_DIR}/${EXECUTABLE_FOLDER_PATH}"
 APP_FRAMEWORKS_DIR="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}"
@@ -48,7 +41,7 @@ fi
 
 # Unpacks and checks the package the manifest names each time this runs, so a build
 # never keeps an older version's tools. It downloads only a package that isn't here yet.
-"${FETCH_TOOLS_SCRIPT}" --arch "${ARTIFACTS_ARCH}"
+"${FETCH_TOOLS_SCRIPT}"
 
 mkdir -p "${APP_MACOS_DIR}"
 mkdir -p "${APP_FRAMEWORKS_DIR}"
