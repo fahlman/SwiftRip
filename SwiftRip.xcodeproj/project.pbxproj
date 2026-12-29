@@ -57,6 +57,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				DiskImage.swift,
+				OpenWindow.swift,
 				TestedApp.swift,
 			);
 			target = 9412AF102FB95040004E17B6 /* SwiftRipTests */;

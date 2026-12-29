@@ -143,6 +143,9 @@ Only when the change touches them, and record each result separately:
   finds it by its own file, because a name in `/Volumes` or a device can belong
   to someone else's disk. Never eject by either of those in a test. If an image
   can't be taken out, its files stay and the test fails.
+- They close only a Finder window that `OpenWindow` says is surely new. A title or
+  a count of windows doesn't show that: an older window can get a new tab. If it
+  isn't sure, the window stays open.
 - `Scripts/swiftrip-script signed-sandbox-rip-smoke --app PATH`: signed-app preflight for
   changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
   access, or signing. It needs a signed app; the DVD and output paths are

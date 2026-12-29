@@ -3,6 +3,7 @@
 //  SwiftRipUITests
 //
 
+import AppKit
 import XCTest
 
 /// Rips of a folder that stands in for a DVD, with the real HandBrakeCLI.
@@ -131,22 +132,27 @@ final class RipTests: RipTestCase {
             showsMovieInFinder: true
         )
         let logs = FinderFolder(named: "SwiftRip")
-        let movies = FinderFolder(named: moviesFolder.lastPathComponent)
 
         app.element("ripToolbarButton").click()
         let oldLog = try logName(in: dismissAlert("Rip Failed", saying: ["No movie was found on the DVD."], in: app))
         chooseFromRipMenu("Reveal Log in Finder", in: app)
         XCTAssertTrue(logs.selects(discName) { $0 == oldLog }, logs.report)
 
+        let movies = FinderFolder(named: moviesFolder.lastPathComponent)
         app.activate()
         try chooseDVD(makeDVDFolder(named: discName, in: testFolder), in: app)
         app.element("ripToolbarButton").click()
         waitForStatus("Rip Complete", in: app, timeout: 60)
         let movie = try XCTUnwrap(contents(of: moviesFolder).first)
 
-        // Once by itself, as chosen in Settings, and once from the menu.
+        // Once by itself, as chosen in Settings, and once from the menu. In between, the test
+        // selects another file. So the movie is selected again only if the menu did it.
         XCTAssertTrue(movies.selects(movie) { $0 == movie }, movies.report)
-        movies.closeOwnWindow(selecting: movie)
+        let otherFile = moviesFolder.appending(path: "Another file")
+        try Data().write(to: otherFile)
+        NSWorkspace.shared.activateFileViewerSelecting([otherFile])
+        XCTAssertTrue(movies.selects("Another file") { $0 == "Another file" }, movies.report)
+        XCTAssertEqual(movies.selectedFiles(beginningWith: movie), [])
         chooseFromRipMenu("Reveal Output in Finder", in: app)
         XCTAssertTrue(movies.selects(movie) { $0 == movie }, movies.report)
         movies.closeOwnWindow(selecting: movie)
@@ -179,17 +185,20 @@ final class RipTests: RipTestCase {
     }
 }
 
-/// Finder's windows of one folder, and what's selected in them.
+/// Finder's windows of one folder, and what's selected in them. A test makes this before
+/// SwiftRip shows the folder, because it remembers which windows Finder had open by then.
 @MainActor
 private struct FinderFolder {
+    private static let finder = "com.apple.finder"
+
+    private let name: String
     private let windows: XCUIElementQuery
-    /// How many were open before the test made SwiftRip show anything. Those belong to
-    /// whoever uses the Mac, and they stay open.
-    private let otherWindows: Int
+    private let earlierWindows: [OpenWindow]?
 
     init(named name: String) {
-        windows = XCUIApplication(bundleIdentifier: "com.apple.finder").windows.matching(identifier: name)
-        otherWindows = windows.count
+        self.name = name
+        windows = XCUIApplication(bundleIdentifier: Self.finder).windows.matching(identifier: name)
+        earlierWindows = OpenWindow.all(of: Self.finder)
     }
 
     /// Waits until one file is selected whose name begins this way, and it's the right one.
@@ -208,13 +217,20 @@ private struct FinderFolder {
         }
     }
 
-    /// Closes the window that the test made SwiftRip open. If Finder used one that was open
-    /// already, that isn't the test's to close.
-    func closeOwnWindow(selecting beginning: String) {
-        guard windows.count > otherWindows else { return }
-        let window = windows.allElementsBoundByIndex.first { !selectedFiles(beginningWith: beginning, in: $0).isEmpty }
-        // `XCUIIdentifierCloseWindow`, which Swift 6 doesn't let anyone read.
-        window?.buttons["_XCUI:CloseWindow"].click()
+    /// Closes the window that the test made SwiftRip open, if this file is selected in it. If
+    /// there's any doubt that the window is new, it stays open, because it could be anyone's.
+    func closeOwnWindow(selecting file: String) {
+        guard windows.count == 1,
+              let window = try? windows.element.snapshot(),
+              !selectedNames(beginningWith: file, in: window, isInSelection: false).isEmpty,
+              OpenWindow.isNew(at: window.frame, among: OpenWindow.all(of: Self.finder), since: earlierWindows)
+        else {
+            XCTContext.runActivity(named: "Leave \(name) open in Finder, because it may not be this test's window") { _ in }
+            return
+        }
+        // `XCUIIdentifierCloseWindow`, which Swift 6 doesn't let anyone read. If there are two
+        // windows of the folder by now, this fails and closes neither.
+        windows.element.buttons["_XCUI:CloseWindow"].click()
     }
 
     /// All that's in the windows, so that a failed test tells why.
