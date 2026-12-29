@@ -112,11 +112,22 @@ extension RipTestSupport {
                 libdvdcssPath: libdvdcssURL.path,
                 presetURL: presetURL
             ),
-            dvd: DVDVolume(id: dvdURL.path, name: dvdURL.lastPathComponent, path: dvdURL.path),
+            // It stands in for a disc, although it's a folder here.
+            dvd: DVDVolume(id: dvdURL.path, name: dvdURL.lastPathComponent, path: dvdURL.path, isEjectable: true),
             appSettings: appSettings,
             outputURL: outputURL,
             logDirectory: logDirectory
         )
+    }
+
+    /// A folder with a movie to read, in a folder of its own that stands in for a drive.
+    static func makeDVDDirectory(named name: String) throws -> URL {
+        let dvdURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
+        let videoTSURL = dvdURL.appendingPathComponent(DVDVolume.videoTSDirectoryName, isDirectory: true)
+        try FileManager.default.createDirectory(at: videoTSURL, withIntermediateDirectories: true)
+        return dvdURL
     }
 
     /// Can't read a file's attributes the first time it's asked.

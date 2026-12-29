@@ -10,6 +10,12 @@ import Testing
 @MainActor
 struct OutputURLResolverTests {
 
+    @Test func anIncompleteMovieKeepsItsNameAndExtension() {
+        let outputURL = URL(fileURLWithPath: "/Movies/Dr. No.m4v")
+
+        #expect(OutputURLResolver.incompleteURL(for: outputURL).path == "/Movies/Dr. No (incomplete).m4v")
+    }
+
     @Test func availableURLAvoidsExistingFiles() throws {
         let testDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

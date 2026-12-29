@@ -77,7 +77,7 @@ struct AppSettingsTests {
         #expect(settings.outputFilenameFormat == .titleCase)
     }
 
-    @Test func invalidOutputDirectoryBookmarkFallsBackToMovies() throws {
+    @Test func invalidOutputDirectoryBookmarkFallsBackToMovies() async throws {
         let userDefaults = try TestUserDefaults.make()
         userDefaults.set(Data("invalid bookmark data".utf8), forKey: "outputDirectoryBookmark")
 
@@ -86,6 +86,7 @@ struct AppSettingsTests {
             fileManager: .default
         )
         let moviesURL = AppSettings.defaultMoviesDirectory(using: .default)
+        await settings.findOutputDirectory()
 
         #expect(settings.outputDirectoryURL == moviesURL)
         #expect(settings.hasChosenOutputDirectory)

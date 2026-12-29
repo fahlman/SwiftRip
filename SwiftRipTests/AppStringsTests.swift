@@ -10,9 +10,6 @@ import Testing
 struct AppStringsTests {
 
     @Test func formatsCoreStatusMessages() {
-        #expect(AppStrings.initialStatusMessage == "Choose a DVD and output file to begin.")
-        #expect(AppStrings.readyToRip("Movie") == "Ready to rip Movie.")
-        #expect(AppStrings.ripping("Movie") == "Ripping Movie...")
         #expect(AppStrings.ripStopped == "Rip stopped.")
         #expect(AppStrings.ripMenuTitle == "Rip")
         #expect(AppStrings.checkForUpdatesTitle == "Check for Updates…")
@@ -30,9 +27,7 @@ struct AppStringsTests {
 
     @Test func formatsCompletionAndFailureMessages() {
         #expect(AppStrings.ripFailedTitle == "Rip Failed")
-        #expect(AppStrings.ripFailedNotificationBody(fileName: "Movie.m4v", exitCode: 4) == "Movie.m4v failed with exit code 4.")
-        #expect(AppStrings.done(outputPath: "/tmp/Movie.m4v") == "Done. Saved to /tmp/Movie.m4v.")
-        #expect(AppStrings.handBrakeFailed(exitCode: 4) == "HandBrakeCLI failed with exit code 4.")
+        #expect(AppStrings.ripNotCompleted == "The rip could not be completed.")
         #expect(AppStrings.logSaved(to: "/tmp/Movie.log") == "Log saved to /tmp/Movie.log.")
         #expect(AppStrings.couldNotWriteLog("Disk full.") == "Could not write log: Disk full.")
     }
@@ -48,6 +43,7 @@ struct AppStringsTests {
         #expect(AppStrings.settingsResetTitle == "Reset")
         #expect(AppStrings.settingsOKTitle == "OK")
         #expect(AppStrings.chooseOutputFolderPrompt == "Choose Output Folder")
+        #expect(AppStrings.chooseDVDPrompt == "Choose DVD")
         #expect(AppStrings.outputFolderPermissionFailedTitle == "Could Not Use Output Folder")
         #expect(AppStrings.outputDirectoryMissing == "The output folder does not exist.")
         #expect(AppStrings.outputDirectoryNotFolder == "The output location is not a folder.")
@@ -62,6 +58,9 @@ struct AppStringsTests {
         #expect(AppStrings.settingsNotificationTitle == "Show notification when finished")
         #expect(AppStrings.settingsRevealCompletedFileTitle == "Reveal completed file in Finder")
         #expect(AppStrings.settingsAutoEjectTitle == "Eject DVD after successful rip")
+        #expect(AppStrings.settingsUpdatesTitle == "Updates")
+        #expect(AppStrings.settingsAutomaticUpdateChecksTitle == "Check for updates automatically")
+        #expect(AppStrings.settingsAutomaticUpdateChecksDetail == "Look for a new version of SwiftRip once a day.")
         #expect(AppStrings.settingsFilenameFormatTitle == "Filename Format:")
         #expect(AppStrings.completionSoundNoneTitle == "None")
         #expect(AppStrings.filenameFormatDatedTitleCaseTitle == "Movie Name - YYYY-MM-DD.m4v")

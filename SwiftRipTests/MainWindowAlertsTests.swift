@@ -22,7 +22,7 @@ struct MainWindowAlertsTests {
         #expect(await host.nextSheetEvent() == .began("Stop Rip?"))
 
         // The rip fails before the question is answered.
-        await host.alerts.showRipFailure("No output file.") { true }
+        await host.alerts.showFailure(title: "Rip Failed", message: "No output file.") { true }
         #expect(await host.nextSheetEvent() == .ended)
         #expect(await host.nextSheetEvent() == .began("Rip Failed: No output file."))
 
@@ -43,11 +43,11 @@ struct MainWindowAlertsTests {
         let host = await AlertHost.make()
         defer { host.close() }
 
-        await host.alerts.showRipFailure("First.") { true }
+        await host.alerts.showFailure(title: "Rip Failed", message: "First.") { true }
         #expect(await host.nextSheetEvent() == .began("Rip Failed: First."))
 
         // A retry started from the menu bar can fail with the first alert still up.
-        let retry = Task { await host.alerts.showRipFailure("Second.") { true } }
+        let retry = Task { await host.alerts.showFailure(title: "Rip Failed", message: "Second.") { true } }
         #expect(host.clickDefaultButton())
         #expect(await host.nextSheetEvent() == .ended)
         await retry.value
@@ -68,12 +68,84 @@ struct MainWindowAlertsTests {
         #expect(await host.nextSheetEvent() == .began("Stop Rip?"))
 
         // Another rip has started by the time the question is gone.
-        await host.alerts.showRipFailure("Out of date.") { false }
+        await host.alerts.showFailure(title: "Rip Failed", message: "Out of date.") { false }
         #expect(await host.nextSheetEvent() == .ended)
         #expect(host.alerts.current == nil)
 
         host.close()
         #expect(await host.nextSheetEvent() == nil)
+    }
+
+    /// SwiftUI runs its window through its own delegate, which the check for a rip
+    /// stands in front of.
+    @Test(.timeLimit(.minutes(1)))
+    func theWindowsOwnDelegateStillGetsItsCalls() async {
+        let ownDelegate = OwnWindowDelegate()
+        let window = makeWindow(delegate: ownDelegate)
+        defer { window.close() }
+
+        let interruptionCoordinator = RipInterruptionCoordinator {}
+        let gate = WindowCloseConfirmationGate(interruptionCoordinator: interruptionCoordinator).makeCoordinator()
+        gate.attach(to: window)
+        await RipTestSupport.waitUntil { window.delegate === gate }
+
+        #expect(window.undoManager === ownDelegate.undoManager)
+
+        interruptionCoordinator.isRipActive = { true }
+        window.performClose(nil)
+        #expect(interruptionCoordinator.pendingRequest == .windowClose)
+        #expect(!ownDelegate.hasClosed)
+
+        interruptionCoordinator.isRipActive = { false }
+        window.performClose(nil)
+        #expect(ownDelegate.hasClosed)
+    }
+
+    /// AppKit goes on sending what the window's own delegate wants, so that delegate
+    /// has to last as long as the check stands in front of it.
+    @Test(.timeLimit(.minutes(1)))
+    func theWindowsOwnDelegateLastsUntilItsBackInPlace() async throws {
+        var ownDelegate: OwnWindowDelegate? = OwnWindowDelegate()
+        let window = makeWindow(delegate: ownDelegate)
+        defer { window.close() }
+
+        let gate = WindowCloseConfirmationGate(interruptionCoordinator: RipInterruptionCoordinator {}).makeCoordinator()
+        gate.attach(to: window)
+        await RipTestSupport.waitUntil { window.delegate === gate }
+
+        weak let delegateInUse = ownDelegate
+        ownDelegate = nil
+        let keptDelegate = try #require(delegateInUse)
+
+        gate.detach()
+        #expect(window.delegate === keptDelegate)
+    }
+
+    private func makeWindow(delegate: NSWindowDelegate?) -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.delegate = delegate
+        window.orderFront(nil)
+        return window
+    }
+}
+
+@MainActor
+private final class OwnWindowDelegate: NSObject, NSWindowDelegate {
+    let undoManager = UndoManager()
+    private(set) var hasClosed = false
+
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        undoManager
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        hasClosed = true
     }
 }
 

@@ -44,6 +44,7 @@ SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xc
 Run this against a signed release build whenever changes touch ripping, bundled tools, sandbox access, signing, Sparkle, or app lifecycle behavior.
 
 - Launch SwiftRip from a clean install with no saved output folder bookmark.
+- Confirm "Use SwiftRip Responsibly" appears first, and that **I Understand** goes on to the output folder.
 - Choose an output folder when prompted and confirm Settings shows the same folder.
 - Relaunch SwiftRip and confirm the output folder bookmark is reused without a new prompt.
 - Select a mounted DVD and confirm macOS asks for removable volume access when expected.
@@ -54,6 +55,8 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 - Force a rip failure and confirm the failed output and log are preserved for inspection.
 - Confirm Reveal Output and Reveal Log work after success and failure.
 - Confirm auto-eject runs after a successful rip when enabled, and does not run after failure.
+- Eject a disc that another app has a file open on, and confirm SwiftRip says why it couldn't.
+- Rip a DVD folder on an external drive with auto-eject on, and confirm Eject stays dimmed and the drive stays connected.
 - Confirm the app does not require Homebrew, MacPorts, `/usr/local`, or `/opt/local` runtime libraries.
 
 ## 5. Version the Release
@@ -67,6 +70,7 @@ Run this against a signed release build whenever changes touch ripping, bundled 
 
 Before publishing, and before any tag that triggers publishing:
 
+- The first release after 1.8 is the first with a signed appcast. Before it goes live, try its appcast with 1.8 and with the new version.
 - If Sparkle changed, confirm `Package.resolved` points to the exact official Sparkle release tag commit and that `SwiftRip/Resources/Licenses/Sparkle_LICENSE` matches that commit's `LICENSE`.
 - The publisher (`Scripts/swiftrip-script release-sparkle`) expands the final ZIP after notarization and stops before uploading unless `SwiftRip.app/Contents/Resources` holds `LICENSE` (SwiftRip's MIT notice), `Sparkle_LICENSE`, `HandBrake_COPYING`, and `libdvdcss_COPYING`, each byte-for-byte identical to the copy at the release commit. Publication stays blocked whenever that check cannot run or fails; never publish a ZIP by another route around it.
 
@@ -122,7 +126,7 @@ The expected public artifacts are:
 If a published update should no longer be offered:
 
 - Preserve the released source, tags, and license trail.
-- Remove or replace the bad entry from the published Sparkle appcast.
+- Remove or replace the bad entry from the published Sparkle appcast, then sign it again with Sparkle's `sign_update`. SwiftRip refuses a feed that was changed after it was signed.
 - Mark the GitHub release as a prerelease or add a warning to the release notes if users should avoid it.
 - Publish a fixed build with a higher `CURRENT_PROJECT_VERSION` as soon as practical.
 - Do not silently replace a public binary unless the replacement has the same source, same version, and same intended behavior.

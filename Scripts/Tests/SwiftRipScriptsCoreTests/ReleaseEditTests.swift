@@ -400,6 +400,10 @@ struct ReleaseCheckTests {
 
 /// Publishes appcasts with real git, to a throwaway local remote.
 struct AppcastFeedTests {
+    private static let signedDownload = "<enclosure url=\"example\" sparkle:edSignature=\"example\"/>\n"
+    private static let feedSignature = "<!-- sparkle-signatures:\nedSignature: example\n-->\n"
+    private static let signedFeed = signedDownload + feedSignature
+
     let remote: TemporaryDirectory
     let elsewhere: TemporaryDirectory
     let appcast: URL
@@ -408,7 +412,7 @@ struct AppcastFeedTests {
         remote = try TemporaryDirectory(prefix: "remote")
         elsewhere = try TemporaryDirectory(prefix: "appcast")
         appcast = elsewhere.url.appending(path: "appcast.xml")
-        try appcast.writeText("new")
+        try appcast.writeText(Self.signedFeed)
         try Tool.run("git", ["init", "--quiet", "--bare", "--initial-branch=main"], in: remote.url)
     }
 
@@ -442,7 +446,7 @@ struct AppcastFeedTests {
             #expect(feed == "old")
         }
         for name in AppcastFeeds.fileNames {
-            #expect(try published(name) == "new")
+            #expect(try published(name) == Self.signedFeed)
         }
         #expect(try published("index.html") == "kept")
 
@@ -469,17 +473,23 @@ struct AppcastFeedTests {
         var releases = 0
         try AppcastFeeds.publish(appcast, message: "Publish", to: remote.url.path, environment: settings) { releases += 1 }
         #expect(releases == 1)
-        #expect(try published("appcast.xml") == "new")
+        #expect(try published("appcast.xml") == Self.signedFeed)
         #expect(try tags() == tagsBefore)
     }
 
     enum Obstacle: CaseIterable {
-        case noPagesBranch, tagInItsPlace, folderNamedLikeTheSecondFeed
+        case unsignedFeed, unsignedDownload, noPagesBranch, tagInItsPlace, folderNamedLikeTheSecondFeed
     }
 
     @Test(arguments: Obstacle.allCases)
     func nothingIsReleasedIfItsFeedsCannotBeMade(_ obstacle: Obstacle) throws {
         switch obstacle {
+        case .unsignedFeed:
+            try publishPages(["appcast.xml": "old"])
+            try appcast.writeText(Self.signedDownload)
+        case .unsignedDownload:
+            try publishPages(["appcast.xml": "old"])
+            try appcast.writeText(Self.feedSignature)
         case .noPagesBranch: break
         case .tagInItsPlace: try publishPages(["appcast.xml": "old"], as: "refs/tags/gh-pages")
         case .folderNamedLikeTheSecondFeed: try publishPages(["appcast.xml": "old", "appcast-arm64.xml/kept.txt": "kept"])

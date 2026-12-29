@@ -72,6 +72,71 @@ extension RipTestSupport {
         }
     }
 
+    /// Prints what a test tells it to, and exits when it's told to.
+    final class ScriptedHandBrakeRunner: HandBrakeRunning {
+        private let script = AsyncStream<HandBrakeEvent>.makeStream()
+        private let movie: String
+
+        init(movie: String = "movie") {
+            self.movie = movie
+        }
+
+        func print(_ text: String, to channel: HandBrakeOutputChannel = .standardOutput) {
+            script.continuation.yield(.output(HandBrakeOutput(channel: channel, text: text)))
+        }
+
+        func exit(code: Int32) {
+            script.continuation.yield(.ended(.exited(code: code)))
+            script.continuation.finish()
+        }
+
+        func events(
+            executablePath: String,
+            arguments: [String],
+            stopRequest: RipStopRequest
+        ) -> AsyncStream<HandBrakeEvent> {
+            if let outputURL = RipTestSupport.outputURL(from: arguments) {
+                try? movie.write(to: outputURL, atomically: true, encoding: .utf8)
+            }
+            return script.stream
+        }
+    }
+
+    /// Hands over to the real runner once a test lets it, with a shell in HandBrake's
+    /// place that writes a movie.
+    @MainActor
+    final class HeldHandBrakeRunner: HandBrakeRunning {
+        private(set) var isHolding = false
+        private let gate = AsyncStream<Void>.makeStream()
+
+        func letGo() {
+            gate.continuation.finish()
+        }
+
+        nonisolated func events(
+            executablePath: String,
+            arguments: [String],
+            stopRequest: RipStopRequest
+        ) -> AsyncStream<HandBrakeEvent> {
+            AsyncStream { continuation in
+                Task { @MainActor in
+                    isHolding = true
+                    for await _ in gate.stream {}
+
+                    let moviePath = RipTestSupport.outputURL(from: arguments)?.path ?? ""
+                    for await event in ProcessHandBrakeRunner().events(
+                        executablePath: "/bin/sh",
+                        arguments: ["-c", "echo launched; echo movie > \"$1\"", "sh", moviePath],
+                        stopRequest: stopRequest
+                    ) {
+                        continuation.yield(event)
+                    }
+                    continuation.finish()
+                }
+            }
+        }
+    }
+
     @MainActor
     final class RecordingHandBrakeRunner: HandBrakeRunning {
         private(set) var runCount = 0

@@ -18,18 +18,41 @@ struct BundleIntegrityTests {
         #expect(configuration.presetURL.lastPathComponent == "\(RipConfiguration.presetResourceName).\(RipConfiguration.presetFileExtension)")
     }
 
+    /// The shared rules for Sparkle ask for these settings and no others. With them, Sparkle
+    /// asks before it checks by itself and before it installs anything, and it trusts only a
+    /// feed signed for SwiftRip.
     @Test func appBundleContainsSparkleConfiguration() throws {
         let infoDictionary = try #require(Bundle.main.infoDictionary)
+        let expectedSettings: NSDictionary = [
+            "SUAllowsAutomaticUpdates": false,
+            "SUAllowsPackageUpdates": false,
+            "SUEnableInstallerLauncherService": true,
+            "SUFeedURL": "https://fahlman.github.io/SwiftRip/appcast.xml",
+            "SUPublicEDKey": "sMmU/N+9HqwHhHkwmkXaB7tNNggc7oVVSDand45m760=",
+            "SURequireFeedBundleIdentifier": true,
+            "SURequireSignedFeed": true,
+            "SUVerifyUpdateBeforeExtraction": true
+        ]
 
-        #expect(infoDictionary["SUEnableInstallerLauncherService"] as? Bool == true)
-        #expect(infoDictionary["SUPublicEDKey"] as? String == "sMmU/N+9HqwHhHkwmkXaB7tNNggc7oVVSDand45m760=")
-        #expect(infoDictionary["SUFeedURL"] as? String == "https://fahlman.github.io/SwiftRip/appcast.xml")
+        let sparkleSettings = infoDictionary.filter { $0.key.hasPrefix("SU") } as NSDictionary
+        #expect(sparkleSettings == expectedSettings)
     }
 
     @Test func appBundleDeclaresMacAppCategory() throws {
         let infoDictionary = try #require(Bundle.main.infoDictionary)
 
         #expect(infoDictionary["LSApplicationCategoryType"] as? String == "public.app-category.video")
+    }
+
+    /// A screen test closes any running app that has the tested app's bundle ID, so
+    /// Debug builds have their own. Release builds keep the one people have installed.
+    @Test func onlyDebugBuildsHaveTheirOwnBundleID() {
+        #if DEBUG
+        let expected = "fahlsing.com.SwiftRip.debug"
+        #else
+        let expected = "fahlsing.com.SwiftRip"
+        #endif
+        #expect(Bundle.main.bundleIdentifier == expected)
     }
 
     @Test func bundledToolsAndPresetExist() {

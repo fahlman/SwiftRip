@@ -26,6 +26,8 @@ nonisolated enum HandBrakeOutcome: Equatable, Sendable {
     case stopped(exitCode: Int32)
     /// A stop came first, so it never launched and wrote nothing.
     case stoppedBeforeLaunch
+    /// The disc was gone before it launched, so it wrote nothing.
+    case discGoneBeforeLaunch
     /// It couldn't be launched, so it wrote nothing.
     case launchFailed
 }
@@ -36,8 +38,9 @@ nonisolated enum HandBrakeEvent: Sendable {
 }
 
 protocol HandBrakeRunning: Sendable {
-    /// Runs HandBrake until it exits by itself or `stopRequest` ends it. The
-    /// stream ends with `.ended`, once no HandBrake process is left.
+    /// Runs HandBrake until it exits by itself or `stopRequest` ends it, or doesn't
+    /// launch it if `stopRequest` says so. The stream ends with `.ended`, once no
+    /// HandBrake process is left.
     nonisolated func events(
         executablePath: String,
         arguments: [String],
@@ -123,7 +126,8 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
         outputTasks: inout [Task<Void, Never>],
         eventContinuation: AsyncStream<HandBrakeEvent>.Continuation
     ) async -> HandBrakeOutcome {
-        guard !stopRequest.isRequested else { return .stoppedBeforeLaunch }
+        // Nothing below waits for anything before the launch.
+        if let outcome = stopRequest.outcomeInsteadOfLaunch { return outcome }
 
         return await withCheckedContinuation { processContinuation in
             process.terminationHandler = { exitedProcess in
@@ -165,11 +169,12 @@ struct ProcessHandBrakeRunner: HandBrakeRunning {
     /// HandBrakeCLI doesn't handle this signal, so it can't exit any other way.
     private nonisolated static func outcome(of process: Process, stopRequest: RipStopRequest) -> HandBrakeOutcome {
         let code = process.terminationStatus
-        let wasStopped = stopRequest.isRequested
-            && process.terminationReason == .uncaughtSignal
-            && code == SIGTERM
+        guard process.terminationReason == .uncaughtSignal else { return .exited(code: code) }
+        if stopRequest.isRequested, code == SIGTERM { return .stopped(exitCode: code) }
 
-        return wasStopped ? .stopped(exitCode: code) : .exited(code: code)
+        // A crash gives a signal's number, which could pass for one of HandBrake's own
+        // exit codes. Shells add 128 to tell them apart.
+        return .exited(code: 128 + code)
     }
 
     private nonisolated static func forwardOutput(

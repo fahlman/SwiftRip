@@ -3,15 +3,15 @@
 //  SwiftRip
 //
 
-import AppKit
 import Foundation
 
+/// A drive can take seconds to eject a disc, so this returns only once it has.
 protocol DVDDeviceEjecting: Sendable {
-    @MainActor func ejectDVD(at url: URL) throws
+    func ejectDVD(at url: URL) async throws
 }
 
-struct WorkspaceDVDDeviceEjector: DVDDeviceEjecting {
-    func ejectDVD(at url: URL) throws {
-        try NSWorkspace.shared.unmountAndEjectDevice(at: url)
+struct SystemDVDDeviceEjector: DVDDeviceEjecting {
+    func ejectDVD(at url: URL) async throws {
+        try await FileManager.default.unmountVolume(at: url, options: [.allPartitionsAndEjectDisk, .withoutUI])
     }
 }

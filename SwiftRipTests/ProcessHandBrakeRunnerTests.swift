@@ -72,6 +72,18 @@ struct ProcessHandBrakeRunnerTests {
         #expect(outcome == .stopped(exitCode: SIGTERM))
     }
 
+    /// A signal's number could pass for an exit code: 5 is a crash, but also how
+    /// HandBrake says it can't read the disc. This signal leaves no crash report.
+    @Test func aSignalIsNotTakenForAnExitCode() async {
+        let (outcome, _) = await collect(
+            ProcessHandBrakeRunner(),
+            executablePath: "/bin/sh",
+            arguments: ["-c", "kill -KILL $$"]
+        )
+
+        #expect(outcome == .exited(code: 128 + SIGKILL))
+    }
+
     /// More processes than the Mac has cores, all silent after their first line.
     /// None may hold up reading from the others.
     @Test func silentProcessesDoNotDelayEachOthersOutput() async {
@@ -152,6 +164,29 @@ struct ProcessHandBrakeRunnerTests {
         )
 
         #expect(outcome == .stoppedBeforeLaunch)
+        #expect(outputs.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path))
+    }
+
+    /// The user's own choice to stop is what the rip should end with.
+    @Test(arguments: [false, true])
+    func aDiscGoneBeforeLaunchRunsNothing(isStopRequested: Bool) async {
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let stopRequest = RipStopRequest()
+        stopRequest.discDidGoAway()
+        if isStopRequested {
+            stopRequest.request()
+        }
+
+        let (outcome, outputs) = await collect(
+            ProcessHandBrakeRunner(),
+            executablePath: "/usr/bin/touch",
+            arguments: [fileURL.path],
+            stopRequest: stopRequest
+        )
+
+        #expect(outcome == (isStopRequested ? .stoppedBeforeLaunch : .discGoneBeforeLaunch))
         #expect(outputs.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: fileURL.path))
     }
