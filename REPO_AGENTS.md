@@ -135,9 +135,14 @@ Only when the change touches them, and record each result separately:
   rip's log if a test fails. Then `Scripts/swiftrip-script check-pop-up-menus`
   opens the pop-up menus in Settings the way VoiceOver does. It uses the
   Accessibility permission that GitHub's Mac already gives its shell, and never
-  asks for one. The workflow's SwiftRip is signed for that machine only, without
+  asks for one. It uses and quits only the copy it opened itself (`OwnCopy`), and
+  stops if another Debug copy is open. The workflow's SwiftRip is signed for that machine only, without
   the hardened runtime, and disk images stand in for discs and drives. So it says
   nothing about the released app's signing or a real DVD drive.
+- The tests take out only a disk image they connected themselves. `DiskImage`
+  finds it by its own file, because a name in `/Volumes` or a device can belong
+  to someone else's disk. Never eject by either of those in a test. If an image
+  can't be taken out, its files stay and the test fails.
 - `Scripts/swiftrip-script signed-sandbox-rip-smoke --app PATH`: signed-app preflight for
   changes to ripping, HandBrake arguments, bundled tools, sandbox or volume
   access, or signing. It needs a signed app; the DVD and output paths are

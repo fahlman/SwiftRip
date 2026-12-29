@@ -12,21 +12,20 @@ final class DriveTests: RipTestCase {
     func testEjectsTheDiscOnlyAfterASuccessfulRip() throws {
         let testFolder = try makeTestFolder()
         let moviesFolder = try makeFolder("Movies", in: testFolder)
-        let emptyDVD = try makeFolder("Empty", in: testFolder)
-        _ = try makeFolder("VIDEO_TS", in: emptyDVD)
-        let badDisc = try disconnectAfterTest(.disc(holding: emptyDVD, in: testFolder))
-        let goodDisc = try disconnectAfterTest(.disc(holding: makeDVDFolder(in: testFolder), in: testFolder))
+        let emptyDVD = try makeDVDFolderWithoutMovie(named: "Empty", in: testFolder)
+        let badDisc = try connect(.disc(holding: emptyDVD, in: testFolder))
+        let goodDisc = try connect(.disc(holding: makeDVDFolder(in: testFolder), in: testFolder))
 
         let app = try launchSwiftRip(savingIn: moviesFolder, ripping: badDisc.volume, ejectsDisc: true)
         app.element("ripToolbarButton").click()
         dismissAlert("Rip Failed", saying: ["No movie was found on the DVD."], in: app)
-        XCTAssertTrue(badDisc.isConnected)
+        XCTAssertTrue(try badDisc.isConnected)
         XCTAssertFalse(app.element("ejectToolbarButton").isEnabled)
 
-        chooseDVD(goodDisc.volume, in: app)
+        try chooseDVD(goodDisc.volume, in: app)
         app.element("ripToolbarButton").click()
         waitForStatus("No DVD selected", in: app, timeout: 60)
-        XCTAssertFalse(goodDisc.isConnected)
+        XCTAssertFalse(try goodDisc.isConnected)
         XCTAssertEqual(try contents(of: moviesFolder).count, 1)
     }
 
@@ -34,21 +33,20 @@ final class DriveTests: RipTestCase {
     func testSaysWhyADiscInUseIsNotEjected() throws {
         let testFolder = try makeTestFolder()
         let moviesFolder = try makeFolder("Movies", in: testFolder)
-        let disc = try disconnectAfterTest(.disc(holding: makeDVDFolder(in: testFolder), in: testFolder))
+        let disc = try connect(.disc(holding: makeDVDFolder(in: testFolder), in: testFolder))
         let app = try launchSwiftRip(savingIn: moviesFolder, ripping: disc.volume)
         app.element("ripToolbarButton").click()
         waitForStatus("Rip Complete", in: app, timeout: 60)
 
-        let otherProgram = try disc.startUsing()
+        try disc.startUsing()
         app.element("ejectToolbarButton").click()
         dismissAlert("Could Not Eject DVD", saying: ["The DVD is in use."], in: app)
-        XCTAssertTrue(disc.isConnected)
+        XCTAssertTrue(try disc.isConnected)
 
-        otherProgram.terminate()
-        otherProgram.waitUntilExit()
+        disc.stopUsing()
         app.element("ejectToolbarButton").click()
         waitForStatus("No DVD selected", in: app, timeout: 30)
-        XCTAssertFalse(disc.isConnected)
+        XCTAssertFalse(try disc.isConnected)
     }
 
     @MainActor
@@ -57,7 +55,7 @@ final class DriveTests: RipTestCase {
         let moviesFolder = try makeFolder("Movies", in: testFolder)
         let driveContents = try makeFolder("Drive", in: testFolder)
         let dvdName = try makeDVDFolder(in: driveContents).lastPathComponent
-        let drive = try disconnectAfterTest(.drive(megabytes: 20, holding: driveContents, in: testFolder))
+        let drive = try connect(.drive(megabytes: 20, holding: driveContents, in: testFolder))
         let app = try launchSwiftRip(
             savingIn: moviesFolder,
             ripping: drive.volume.appending(path: dvdName, directoryHint: .isDirectory),
@@ -68,14 +66,14 @@ final class DriveTests: RipTestCase {
         waitForStatus("Rip Complete", in: app, timeout: 60)
 
         XCTAssertFalse(app.element("ejectToolbarButton").isEnabled)
-        XCTAssertTrue(drive.isConnected)
+        XCTAssertTrue(try drive.isConnected)
     }
 
     @MainActor
     func testADiscEjectedElsewhereIsLetGo() throws {
         let testFolder = try makeTestFolder()
         let moviesFolder = try makeFolder("Movies", in: testFolder)
-        let disc = try disconnectAfterTest(.disc(holding: makeDVDFolder(in: testFolder), in: testFolder))
+        let disc = try connect(.disc(holding: makeDVDFolder(in: testFolder), in: testFolder))
         let app = try launchSwiftRip(savingIn: moviesFolder, ripping: disc.volume)
 
         try disc.disconnect()
@@ -105,7 +103,7 @@ final class DriveTests: RipTestCase {
         app.showSettings("Files")
         let location = app.element("outputDirectoryPathControl")
         XCTAssertTrue(location.waitForExistence(timeout: 5))
-        XCTAssertTrue((location.value as? String ?? "").hasPrefix(drive.volume.path))
+        XCTAssertTrue(try (location.value as? String ?? "").hasPrefix(drive.volume.path))
     }
 
     /// The movie is many times as big as the drive.
@@ -134,6 +132,7 @@ final class DriveTests: RipTestCase {
         waitForStatus("Ripping", in: app, timeout: 30)
         // It shows the time left once HandBrake is writing the movie.
         XCTAssertTrue(app.element("ripProgressCaption").waitForExistence(timeout: 60))
+        XCTAssertTrue(try isHandBrakeRunning())
 
         try drive.disconnect(isUnplugged: true)
 
@@ -143,24 +142,20 @@ final class DriveTests: RipTestCase {
     }
 
     /// A drive with an empty folder for movies on it.
+    @MainActor
     private func connectOutputDrive(megabytes: Int, in testFolder: URL) throws -> (DiskImage, moviesFolder: URL) {
         let contents = try makeFolder("Drive", in: testFolder)
         let folderName = try makeFolder("Movies", in: contents).lastPathComponent
-        let drive = try disconnectAfterTest(.drive(megabytes: megabytes, holding: contents, in: testFolder))
-        return (drive, drive.volume.appending(path: folderName, directoryHint: .isDirectory))
+        let drive = try connect(.drive(megabytes: megabytes, holding: contents, in: testFolder))
+        return try (drive, drive.volume.appending(path: folderName, directoryHint: .isDirectory))
     }
 
-    /// Takes the image out again when the test ends, however it ends.
-    private func disconnectAfterTest(_ image: DiskImage) -> DiskImage {
-        let volume = image.volume
-        addTeardownBlock {
-            guard FileManager.default.fileExists(atPath: volume.path) else { return }
-            let detach = Process()
-            detach.executableURL = URL(filePath: "/usr/bin/hdiutil")
-            detach.arguments = ["detach", "-quiet", "-force", volume.path]
-            try detach.run()
-            detach.waitUntilExit()
-        }
+    /// Connects it. It's taken out again when the test ends, however it ends, even if
+    /// connecting it fails halfway.
+    @MainActor
+    private func connect(_ image: DiskImage) throws -> DiskImage {
+        addTeardownBlock { @MainActor in try image.cleanUp() }
+        try image.connect()
         return image
     }
 }

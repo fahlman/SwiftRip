@@ -56,6 +56,7 @@
 		941A80512FC15B6200DA6426 /* Exceptions for "SwiftRipUITests" folder in "SwiftRipTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				DiskImage.swift,
 				TestedApp.swift,
 			);
 			target = 9412AF102FB95040004E17B6 /* SwiftRipTests */;

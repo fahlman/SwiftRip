@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import SwiftRipScriptsCore
+import Synchronization
 
 /// Opens each pop-up menu in Settings through the actions that macOS offers VoiceOver, and
 /// not with the mouse. The screen tests can't do this: XCTest doesn't say which actions a
@@ -12,6 +13,7 @@ struct CheckPopUpMenus {
     Opens a Debug copy of SwiftRip on the screen, and opens and uses each pop-up menu in
     Settings through the actions that VoiceOver gets for it. The copy has settings of its own.
     macOS must already allow this process to use accessibility. It never asks for that.
+    It stops if another Debug copy is open or gets opened, and it quits only its own.
 
     Options:
       --app PATH          Debug SwiftRip.app to open.
@@ -36,17 +38,13 @@ struct CheckPopUpMenus {
         }
     }
 
-    /// Only Debug builds, as in the screen tests, so that this never opens or quits an
-    /// installed SwiftRip.
-    private static let bundleIdentifier = "fahlsing.com.SwiftRip.debug"
-
     let options: Options
 
     func run() throws {
-        guard let app = options.app else {
+        guard let app = options.app?.standardizedFileURL else {
             throw ScriptFailure("ERROR: Missing required value: --app")
         }
-        guard Bundle(url: app)?.bundleIdentifier == Self.bundleIdentifier else {
+        guard Bundle(url: app)?.bundleIdentifier == debugBundleIdentifier else {
             throw ScriptFailure("ERROR: Not a Debug copy of SwiftRip:\n\(app.path)")
         }
         guard AXIsProcessTrusted() else {
@@ -57,31 +55,50 @@ struct CheckPopUpMenus {
             throw ScriptFailure("ERROR: A Debug copy of SwiftRip is already open.")
         }
 
-        // The same switches as in the screen tests.
-        try Tool.run("/usr/bin/open", [
-            "-n",
-            "--env", "SWIFTRIP_APP_SETTINGS_SUITE=CheckPopUpMenus.\(UUID().uuidString)",
-            "--env", "SWIFTRIP_SUPPRESS_USAGE_NOTICE=1",
-            "--env", "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1",
-            app.path,
-            "--args", "-SUEnableAutomaticChecks", "NO", "-AppleLanguages", "(en)"
-        ])
-        guard let swiftRip = waitFor({ Self.openCopies.first }) else {
-            throw ScriptFailure("ERROR: SwiftRip didn't open.")
+        let copy = try OwnCopy(openNewCopy(of: app), openedFrom: app) { Self.openCopies }
+        let result = Result { try useEveryPopUp(in: copy) }
+        guard copy.quit(waitUntil: waitUntil) else {
+            if case .failure(let failure) = result { say("\(failure)") }
+            throw ScriptFailure("ERROR: The SwiftRip that this opened won't quit (process \(copy.processIdentifier)).")
         }
-        defer {
-            swiftRip.terminate()
-            if !waitUntil({ Self.openCopies.isEmpty }) {
-                swiftRip.forceTerminate()
-            }
-        }
+        try result.get()
+    }
 
-        let application = Element(AXUIElementCreateApplication(swiftRip.processIdentifier))
-        try openSettings(of: application)
+    private static var openCopies: [NSRunningApplication] {
+        NSRunningApplication.runningApplications(withBundleIdentifier: debugBundleIdentifier)
+    }
+
+    /// Opens a new copy with the same switches as in the screen tests, and returns the very
+    /// process that macOS opened for this.
+    private func openNewCopy(of app: URL) throws -> NSRunningApplication {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.addsToRecentItems = false
+        configuration.environment = [
+            "SWIFTRIP_APP_SETTINGS_SUITE": "CheckPopUpMenus.\(UUID().uuidString)",
+            "SWIFTRIP_SUPPRESS_USAGE_NOTICE": "1",
+            "SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT": "1"
+        ]
+        configuration.arguments = ["-SUEnableAutomaticChecks", "NO", "-AppleLanguages", "(en)"]
+
+        let answer = OpeningAnswer()
+        NSWorkspace.shared.openApplication(at: app, configuration: configuration) { copy, error in
+            answer.receive(copy, error)
+        }
+        guard let result = waitFor({ answer.result }) else {
+            // Whatever opens after this can't be told from a copy that somebody else opened.
+            throw ScriptFailure("ERROR: macOS didn't open SwiftRip in time. If a Debug copy opens now, quit it by hand.")
+        }
+        return try result.get()
+    }
+
+    private func useEveryPopUp(in copy: OwnCopy<NSRunningApplication>) throws {
+        let application = Element(AXUIElementCreateApplication(copy.processIdentifier))
+        try openSettings(of: application, in: copy)
         var problems: [String] = []
         for (page, identifier) in [("Files", "filenameFormatPicker"), ("Completion", "completionSoundPicker")] {
-            let popUp = try showPopUp(identifier, on: page, of: application)
-            problems += use(popUp, named: identifier, processIdentifier: swiftRip.processIdentifier)
+            let popUp = try showPopUp(identifier, on: page, of: application, in: copy)
+            problems += try use(popUp, named: identifier, in: copy)
         }
         guard problems.isEmpty else {
             throw ScriptFailure("ERROR: " + problems.joined(separator: "\nERROR: "))
@@ -89,11 +106,7 @@ struct CheckPopUpMenus {
         say("Every pop-up menu in Settings opens through each of these actions.")
     }
 
-    private static var openCopies: [NSRunningApplication] {
-        NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
-    }
-
-    private func openSettings(of app: Element) throws {
+    private func openSettings(of app: Element, in copy: OwnCopy<NSRunningApplication>) throws {
         // The first menu is Apple's, and the second is SwiftRip's.
         let settings = waitFor {
             app.children.first { $0.role == "AXMenuBar" }?
@@ -103,10 +116,16 @@ struct CheckPopUpMenus {
         guard let settings else {
             throw ScriptFailure("ERROR: No Settings command in SwiftRip's menu.")
         }
+        try copy.checkThatItIsTheOnlyOne()
         settings.perform("AXPress")
     }
 
-    private func showPopUp(_ identifier: String, on page: String, of app: Element) throws -> Element {
+    private func showPopUp(
+        _ identifier: String,
+        on page: String,
+        of app: Element,
+        in copy: OwnCopy<NSRunningApplication>
+    ) throws -> Element {
         let tab = waitFor {
             app.windowParts.filter { $0.role == "AXToolbar" }.flatMap(\.everything).first {
                 [$0.text("AXTitle"), $0.text("AXDescription")].contains(page) && $0.actions.contains("AXPress")
@@ -115,6 +134,7 @@ struct CheckPopUpMenus {
         guard let tab else {
             throw ScriptFailure("ERROR: No \(page) page in Settings. SwiftRip shows:\n\(app.summary)")
         }
+        try copy.checkThatItIsTheOnlyOne()
         tab.perform("AXPress")
         let popUp = waitFor {
             app.windowParts.first { $0.role == "AXPopUpButton" && $0.text("AXIdentifier") == identifier }
@@ -127,7 +147,7 @@ struct CheckPopUpMenus {
 
     /// Opens the menu through each action that can open one, chooses something else in it, and
     /// says what went wrong.
-    private func use(_ popUp: Element, named name: String, processIdentifier: pid_t) -> [String] {
+    private func use(_ popUp: Element, named name: String, in copy: OwnCopy<NSRunningApplication>) throws -> [String] {
         let actions = popUp.actions
         say("\(name): \(popUp.role ?? "no role"), \"\(popUp.name)\", value \"\(popUp.text("AXValue") ?? "none")\", actions \(actions)")
         let openingActions = ["AXPress", "AXShowMenu"].filter { actions.contains($0) }
@@ -139,11 +159,12 @@ struct CheckPopUpMenus {
         for action in openingActions {
             let listsClosedMenu = !popUp.menuItems.isEmpty
             func isOpen() -> Bool {
-                hasMenuOnScreen(processIdentifier) || (!listsClosedMenu && !popUp.menuItems.isEmpty)
+                hasMenuOnScreen(copy.processIdentifier) || (!listsClosedMenu && !popUp.menuItems.isEmpty)
             }
 
             // The app answers only when the menu closes again, so this can report a timeout
             // for a menu that did open.
+            try copy.checkThatItIsTheOnlyOne()
             let answer = popUp.perform(action)
             guard waitUntil(isOpen) else {
                 problems.append("\(action) didn't open the menu of \(name) (answer \(answer.rawValue)).")
@@ -156,6 +177,7 @@ struct CheckPopUpMenus {
                 continue
             }
             let title = choice.name
+            try copy.checkThatItIsTheOnlyOne()
             choice.perform("AXPress")
             guard waitUntil({ popUp.text("AXValue") == title }), waitUntil({ !isOpen() }) else {
                 problems.append("\(action) opened the menu of \(name), but choosing \"\(title)\" left \"\(popUp.text("AXValue") ?? "none")\".")
@@ -172,6 +194,24 @@ struct CheckPopUpMenus {
             $0["kCGWindowOwnerPID"] as? Int == Int(processIdentifier)
                 && $0["kCGWindowLayer"] as? Int == Int(CGWindowLevelForKey(.popUpMenuWindow))
         }
+    }
+}
+
+/// What macOS says about opening the copy. It says it on a thread of its own.
+private final class OpeningAnswer: Sendable {
+    private let answer = Mutex<Result<NSRunningApplication, any Error>?>(nil)
+
+    var result: Result<NSRunningApplication, any Error>? {
+        answer.withLock { $0 }
+    }
+
+    func receive(_ copy: NSRunningApplication?, _ error: (any Error)?) {
+        let result: Result<NSRunningApplication, any Error> = if let copy {
+            .success(copy)
+        } else {
+            .failure(error ?? ScriptFailure("ERROR: macOS didn't open SwiftRip."))
+        }
+        answer.withLock { $0 = result }
     }
 }
 

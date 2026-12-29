@@ -11,12 +11,19 @@ class RipTestCase: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// An empty folder with a name no other window can have. It goes when the test ends.
+    /// An empty folder with a name no other window can have. It goes when the test ends, but
+    /// not while macOS still has a disk image from it connected.
     func makeTestFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "SwiftRipUITests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        removeAfterTest(folder)
+        addTeardownBlock { @MainActor in
+            let connected = try DiskImage.connectedFiles(in: folder)
+            guard connected.isEmpty else {
+                throw DiskImageFailure("Still connected, so its folder was kept: \(connected.joined(separator: ", "))")
+            }
+            try? FileManager.default.removeItem(at: folder)
+        }
         return folder
     }
 
@@ -84,8 +91,15 @@ class RipTestCase: XCTestCase {
 
     /// Waits for an alert with this title whose message has all these parts, and closes it.
     /// It looks only in the alert, because the main window's status can say the same words.
+    /// Returns all that the alert said.
     @MainActor
-    func dismissAlert(_ title: String, saying parts: [String], in app: XCUIApplication, timeout: TimeInterval = 30) {
+    @discardableResult
+    func dismissAlert(
+        _ title: String,
+        saying parts: [String],
+        in app: XCUIApplication,
+        timeout: TimeInterval = 30
+    ) -> String {
         let alertTitle = app.sheets.staticTexts[title]
         XCTAssertTrue(
             alertTitle.waitForExistence(timeout: timeout),
@@ -95,8 +109,10 @@ class RipTestCase: XCTestCase {
             let text = app.sheets.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", part, part))
             XCTAssertTrue(text.firstMatch.exists, "\(part) isn't in: \(alertText(in: app))")
         }
+        let message = alertText(in: app)
         app.sheets.buttons["OK"].click()
         XCTAssertTrue(alertTitle.waitForNonExistence(timeout: 5))
+        return message
     }
 
     /// Keeps a picture of a window with the results, even if the test passes, so that
@@ -109,16 +125,16 @@ class RipTestCase: XCTestCase {
         add(picture)
     }
 
-    /// Whether the tested app's own HandBrakeCLI is running. An installed SwiftRip has another.
+    /// Whether the tested app's own HandBrakeCLI is running. An installed SwiftRip has another,
+    /// so the whole path has to be the same. If macOS can't list the programs, this fails.
+    ///
+    /// A test that checks that it's gone has to see it running first.
     func isHandBrakeRunning() throws -> Bool {
         let app = Bundle.main.bundleURL.deletingLastPathComponent().appending(path: "SwiftRip.app")
-        let search = Process()
-        search.executableURL = URL(filePath: "/usr/bin/pgrep")
-        search.arguments = ["-f", "\(app.path)/Contents/MacOS/HandBrakeCLI"]
-        search.standardOutput = FileHandle.nullDevice
-        try search.run()
-        search.waitUntilExit()
-        return search.terminationStatus == 0
+        let programs = try runTool("/bin/ps", ["-axww", "-o", "comm="])
+        return String(decoding: programs, as: UTF8.self)
+            .split(separator: "\n")
+            .contains { $0 == "\(app.path)/Contents/MacOS/HandBrakeCLI" }
     }
 
     /// A failure can end a test on the spot, without running its `defer`.
@@ -127,13 +143,8 @@ class RipTestCase: XCTestCase {
     }
 
     /// Stands in for a DVD. HandBrake finds no DVD in it, so it rips the video beside `VIDEO_TS`.
-    func makeDVDFolder(in folder: URL, withLongVideo isLong: Bool = false) throws -> URL {
-        let dvdFolder = folder.appendingPathComponent("DISC", isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: dvdFolder.appendingPathComponent("VIDEO_TS", isDirectory: true),
-            withIntermediateDirectories: true
-        )
-
+    func makeDVDFolder(named name: String = "DISC", in folder: URL, withLongVideo isLong: Bool = false) throws -> URL {
+        let dvdFolder = try makeDVDFolderWithoutMovie(named: name, in: folder)
         let videoURL = dvdFolder.appendingPathComponent("video.y4m")
         if isLong {
             try writeLongVideo(to: videoURL)
@@ -147,6 +158,13 @@ class RipTestCase: XCTestCase {
             }
             try video.write(to: videoURL)
         }
+        return dvdFolder
+    }
+
+    /// SwiftRip takes it for a DVD, but every rip of it fails.
+    func makeDVDFolderWithoutMovie(named name: String = "DISC", in folder: URL) throws -> URL {
+        let dvdFolder = try makeFolder(name, in: folder)
+        _ = try makeFolder("VIDEO_TS", in: dvdFolder)
         return dvdFolder
     }
 
