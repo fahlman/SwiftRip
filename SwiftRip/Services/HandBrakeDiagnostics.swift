@@ -45,7 +45,8 @@ nonisolated struct HandBrakeDiagnostics {
 
         // HandBrake holds back an error that repeats, and prints it once more right before
         // the next one, even if that comes while encoding. If the next one is the same
-        // error again, it's printed too, so skipping one copy misses nothing.
+        // error again, it's printed too. So skipping one copy can only miss an error that
+        // came again within a second.
         let wasHeldBack = text == lastErrorBeforeEncoding
         lastErrorBeforeEncoding = nil
         if !wasHeldBack, text.hasPrefix("ERROR: dvdnav: Read Error") {

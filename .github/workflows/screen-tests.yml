@@ -48,6 +48,13 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/ScreenTests.xcresult" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO
 
+      - name: Open the pop-up menus the way VoiceOver does
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        # GitHub's Mac already allows its shell to use accessibility. If that ever changes, this
+        # fails without opening SwiftRip.
+        run: Scripts/swiftrip-script check-pop-up-menus --app .build/DerivedData/Build/Products/Debug/SwiftRip.app
+
       - name: Show SwiftRip's logs
         if: failure()
         timeout-minutes: 3

@@ -101,8 +101,8 @@ struct SignedSandboxRipSmoke {
         for binary in [executable, handBrake, libdvdcss] {
             try Tool.run("/usr/bin/file", [binary.path])
         }
-        try BinaryChecks.requireNoMacPortsLinks(handBrake, label: "HandBrakeCLI")
-        try BinaryChecks.requireNoMacPortsLinks(libdvdcss, label: "libdvdcss")
+        try BinaryChecks.requireNoPackageManagerLinks(handBrake, label: "HandBrakeCLI")
+        try BinaryChecks.requireNoPackageManagerLinks(libdvdcss, label: "libdvdcss")
 
         say()
         say("Preflight passed.")

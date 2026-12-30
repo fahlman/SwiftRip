@@ -1,39 +1,26 @@
 #!/bin/zsh
+# Puts the pinned package's tools in Artifacts, once they are checked.
+# It stays shell for the reason at the top of Scripts/copy-bundled-tools.zsh, which runs it.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-TOOLS_DIR="$ROOT_DIR/SwiftRip-Tools"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+TOOLS_DIR="$ROOT_DIR"
 DOWNLOAD_DIR="$TOOLS_DIR/Packages"
 ARTIFACTS_ROOT="$TOOLS_DIR/Artifacts"
-TOOLS_ARCH="${SWIFTRIP_TOOLS_ARCH:-arm64}"
 VERIFY_SCRIPT="$SCRIPT_DIR/verify-swiftrip-tools.zsh"
 COMMON_SCRIPT="$SCRIPT_DIR/lib/common.zsh"
 
 # shellcheck source=/dev/null
 source "$COMMON_SCRIPT"
 
-while [[ $# -gt 0 ]]; do
-    case "$1" in
-        --arch)
-            TOOLS_ARCH="${2:-}"
-            shift 2
-            ;;
-        *)
-            echo "Usage: $0 [--arch arm64]"
-            exit 64
-            ;;
-    esac
-done
-
-assert_supported_tools_arch "$TOOLS_ARCH"
-
-MANIFEST_FILE="$(manifest_file_for_arch "$TOOLS_DIR" "$TOOLS_ARCH")"
-if [[ ! -f "$MANIFEST_FILE" ]]; then
-    echo "ERROR: Missing SwiftRip-Tools manifest for $TOOLS_ARCH:"
-    echo "$MANIFEST_FILE"
-    exit 1
+if (( $# )); then
+    echo "Usage: $0" >&2
+    exit 64
 fi
+
+MANIFEST_FILE="$TOOLS_DIR/Manifest/swiftrip-tools.json"
+require_file "$MANIFEST_FILE" "package manifest"
 
 VERSION="$(json_value "$MANIFEST_FILE" version)"
 ARTIFACT_NAME="$(json_value "$MANIFEST_FILE" artifactName)"
@@ -46,43 +33,68 @@ echo "Root:     $ROOT_DIR"
 echo "Manifest: $MANIFEST_FILE"
 echo "Version:  $VERSION"
 echo "Package:  $PACKAGE_PATH"
-echo "Arch:     $TOOLS_ARCH"
 
-mkdir -p "$DOWNLOAD_DIR"
-
-if [[ -f "$PACKAGE_PATH" && "$(sha256_file "$PACKAGE_PATH")" == "$EXPECTED_SHA256" ]]; then
-    echo ""
-    echo "Using existing package: $PACKAGE_PATH"
-else
-    # Only a complete, verified download gets the package's name, so one that was
-    # cut off or damaged is never reused.
-    PARTIAL_PATH="$PACKAGE_PATH.partial"
-
-    echo ""
-    echo "Downloading SwiftRip-Tools package..."
-    curl -fL "$ARTIFACT_URL" -o "$PARTIAL_PATH"
+require_pinned_package() {
+    local package_path="$1"
+    local actual_sha256
 
     echo ""
     echo "Verifying package checksum..."
-    ACTUAL_SHA256="$(sha256_file "$PARTIAL_PATH")"
-    if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
-        echo "ERROR: SwiftRip-Tools package checksum mismatch."
+    actual_sha256="$(sha256_file "$package_path")"
+    if [[ "$actual_sha256" != "$EXPECTED_SHA256" ]]; then
+        echo "ERROR: SwiftRip-Tools package checksum mismatch: $package_path"
         echo "Expected: $EXPECTED_SHA256"
-        echo "Actual:   $ACTUAL_SHA256"
+        echo "Actual:   $actual_sha256"
+        return 1
+    fi
+}
+
+# Everything is prepared here, and takes its final place only once it is checked.
+mkdir -p "$DOWNLOAD_DIR" "$ARTIFACTS_ROOT"
+INSTALLED_DIR="$ARTIFACTS_ROOT/macos-$TOOLS_ARCH"
+STAGING_DIR="$(mktemp -d "$ARTIFACTS_ROOT/fetch.XXXXXX")"
+clean_up() {
+    # Puts the earlier artifacts back if the new ones did not take their place.
+    if [[ -d "$STAGING_DIR/previous" && ! -e "$INSTALLED_DIR" ]]; then
+        mv "$STAGING_DIR/previous" "$INSTALLED_DIR" || return
+    fi
+    rm -rf "$STAGING_DIR"
+}
+trap clean_up EXIT
+
+echo ""
+if [[ -f "$PACKAGE_PATH" ]]; then
+    echo "Using existing package: $PACKAGE_PATH"
+    if ! require_pinned_package "$PACKAGE_PATH"; then
+        echo "It may be a local rebuild. Move it away to download the pinned package."
         exit 1
     fi
-
-    mv -f "$PARTIAL_PATH" "$PACKAGE_PATH"
+else
+    echo "Downloading SwiftRip-Tools package..."
+    # Stops waiting for a server that does not answer, or for a download that stalled, and
+    # tries twice more.
+    if ! curl -fL --connect-timeout 20 --speed-limit 1 --speed-time 20 \
+        --retry 2 --retry-delay 5 --retry-all-errors \
+        "$ARTIFACT_URL" -o "$STAGING_DIR/download"; then
+        echo "ERROR: The package could not be downloaded: $ARTIFACT_URL" >&2
+        exit "$PACKAGE_UNAVAILABLE_STATUS"
+    fi
+    # The exit is needed: zsh skips the clean-up when a failing function ends the script.
+    require_pinned_package "$STAGING_DIR/download" || exit 1
+    mv "$STAGING_DIR/download" "$PACKAGE_PATH"
 fi
 
 echo ""
 echo "Extracting SwiftRip-Tools artifacts..."
-rm -rf "$ARTIFACTS_ROOT/macos-$TOOLS_ARCH"
-mkdir -p "$ARTIFACTS_ROOT"
-tar -xzf "$PACKAGE_PATH" -C "$ARTIFACTS_ROOT"
+tar -xzf "$PACKAGE_PATH" -C "$STAGING_DIR"
 
 echo ""
-SWIFTRIP_TOOLS_ARCH="$TOOLS_ARCH" "$VERIFY_SCRIPT"
+"$VERIFY_SCRIPT" "$STAGING_DIR/macos-$TOOLS_ARCH"
+
+if [[ -e "$INSTALLED_DIR" ]]; then
+    mv "$INSTALLED_DIR" "$STAGING_DIR/previous"
+fi
+mv "$STAGING_DIR/macos-$TOOLS_ARCH" "$INSTALLED_DIR"
 
 echo ""
 echo "SwiftRip-Tools fetch complete."

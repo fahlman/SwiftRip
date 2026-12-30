@@ -5,8 +5,7 @@
 - Bundled `HandBrakeCLI` and `libdvdcss.2.dylib` inside the app.
 - Added the SwiftRip HandBrake preset.
 - Verified the bundled tools run without `/opt/local`, `/usr/local`, Homebrew, or MacPorts runtime dependencies.
-- Added DVD volume detection for mounted discs with a `VIDEO_TS` folder.
-- Added DVD folder normalization when selecting `VIDEO_TS` directly.
+- Added a check that the chosen DVD has a `VIDEO_TS` folder.
 - Added sandbox-friendly DVD input access and output-folder bookmark handling.
 - Added rip progress parsing and display.
 - Added Stop behavior for active rips.
@@ -20,7 +19,7 @@
 - Added Developer ID ZIP release scripts with signing, notarization, stapling, Gatekeeper assessment, and Sparkle appcast generation.
 - Split bundled-tool packaging into the public `SwiftRip-Tools` repository.
 - Added public source-pin repositories for the shipped HandBrake and libdvdcss sources.
-- Added scheduled upstream checks for HandBrake and libdvdcss updates.
+- Added scheduled upstream checks for HandBrake and libdvdcss updates, switched off since December 2026.
 - Added branch and tag protection for release-critical SwiftRip repositories.
 - Verified local app builds, SwiftRip-Tools CI, and GitHub Actions release builds.
 - Published signed, notarized releases with Sparkle updates.

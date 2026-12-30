@@ -11,6 +11,12 @@ SwiftRip support happens through GitHub issues for now. The project is small, so
 - Try a second disc if possible.
 - Check whether the issue also happens after quitting and relaunching SwiftRip.
 
+## A Folder Named `SwiftRip-…` in the Output Folder
+
+During a rip, the unfinished movie is in a folder whose name starts with `SwiftRip-`. When the rip ends, SwiftRip moves the movie to the output folder and removes that folder. If you stop the rip, it deletes both.
+
+SwiftRip leaves the folder alone if it holds anything else, or if a drive was disconnected. The rip log says why. If a movie is still inside, check that it plays before you move or delete it.
+
 ## Useful Issue Details
 
 Please include:

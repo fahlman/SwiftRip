@@ -30,23 +30,16 @@ jobs:
       - name: Test release scripts
         run: xcrun swift test --package-path Scripts
 
-      - name: Fetch bundled tools
-        id: bundled-tools
-        continue-on-error: true
-        run: SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh
+      - name: Fast check
+        # It takes a few minutes. Without a limit, a test that never ends would run for hours.
+        timeout-minutes: 15
+        run: Scripts/swiftrip-script fast-check
 
-      - name: Analyze
+      - name: Show why it failed
+        if: failure()
         run: |
-          if [[ "${{ steps.bundled-tools.outcome }}" == "success" ]]; then
-            xcodebuild analyze -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
-          else
-            SWIFTRIP_SKIP_BUNDLED_TOOLS=1 xcodebuild analyze -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
-          fi
-
-      - name: Run tests
-        run: |
-          if [[ "${{ steps.bundled-tools.outcome }}" == "success" ]]; then
-            SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests
-          else
-            SWIFTRIP_SUPPRESS_FIRST_RUN_OUTPUT_PROMPT=1 SWIFTRIP_SKIP_BUNDLED_TOOLS=1 xcodebuild test -project SwiftRip.xcodeproj -scheme SwiftRip -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:SwiftRipTests -skip-testing:SwiftRipTests/BundleIntegrityTests
-          fi
+          # xcodebuild's own output names the failed tests but not what went wrong.
+          for bundle in ~/Library/Developer/Xcode/DerivedData/SwiftRip-*/Logs/Test/*.xcresult(N); do
+            xcrun xcresulttool get test-results summary --path "$bundle"
+          done
+        shell: zsh {0}

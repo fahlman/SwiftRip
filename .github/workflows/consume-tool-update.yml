@@ -6,15 +6,11 @@ on:
       - swiftrip-tools-updated
 
 permissions:
-  contents: write
-
-concurrency:
-  group: swiftrip-automatic-release
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   consume:
-    name: Update SwiftRip and Create Release Tag
+    name: Propose Tools Update
     if: github.event.action == 'swiftrip-tools-updated'
     runs-on: xcode-27
 
@@ -31,15 +27,25 @@ jobs:
 
       - name: Consume exact SwiftRip-Tools revision
         env:
-          SWIFTRIP_RELEASE_BRANCH: main
+          # A pull request opened with the workflow's own token wouldn't start CI.
+          GH_TOKEN: ${{ secrets.SWIFTRIP_AUTOMATION_TOKEN }}
+          TOOLS_REPOSITORY: ${{ github.event.client_payload.tools_repository }}
+          TOOLS_REVISION: ${{ github.event.client_payload.tools_revision }}
+          PACKAGE_VERSION: ${{ github.event.client_payload.package_version }}
+          HANDBRAKE_VERSION: ${{ github.event.client_payload.handbrake_version }}
+          HANDBRAKE_SOURCE_TAG: ${{ github.event.client_payload.handbrake_source_tag }}
+          HANDBRAKE_SOURCE_COMMIT: ${{ github.event.client_payload.handbrake_source_commit }}
+          LIBDVDCSS_VERSION: ${{ github.event.client_payload.libdvdcss_version }}
+          LIBDVDCSS_SOURCE_TAG: ${{ github.event.client_payload.libdvdcss_source_tag }}
+          LIBDVDCSS_SOURCE_COMMIT: ${{ github.event.client_payload.libdvdcss_source_commit }}
         run: |
           Scripts/swiftrip-script consume-tools-update \
-            --tools-repository "${{ github.event.client_payload.tools_repository }}" \
-            --tools-revision "${{ github.event.client_payload.tools_revision }}" \
-            --package-version "${{ github.event.client_payload.package_version }}" \
-            --handbrake-version "${{ github.event.client_payload.handbrake_version }}" \
-            --handbrake-source-tag "${{ github.event.client_payload.handbrake_source_tag }}" \
-            --handbrake-source-commit "${{ github.event.client_payload.handbrake_source_commit }}" \
-            --libdvdcss-version "${{ github.event.client_payload.libdvdcss_version }}" \
-            --libdvdcss-source-tag "${{ github.event.client_payload.libdvdcss_source_tag }}" \
-            --libdvdcss-source-commit "${{ github.event.client_payload.libdvdcss_source_commit }}"
+            --tools-repository "$TOOLS_REPOSITORY" \
+            --tools-revision "$TOOLS_REVISION" \
+            --package-version "$PACKAGE_VERSION" \
+            --handbrake-version "$HANDBRAKE_VERSION" \
+            --handbrake-source-tag "$HANDBRAKE_SOURCE_TAG" \
+            --handbrake-source-commit "$HANDBRAKE_SOURCE_COMMIT" \
+            --libdvdcss-version "$LIBDVDCSS_VERSION" \
+            --libdvdcss-source-tag "$LIBDVDCSS_SOURCE_TAG" \
+            --libdvdcss-source-commit "$LIBDVDCSS_SOURCE_COMMIT"

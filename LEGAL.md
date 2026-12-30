@@ -8,7 +8,7 @@ SwiftRip.app also bundles third-party components that are not part of SwiftRip's
 - **libdvdcss** is licensed under the GNU General Public License version 2 or (at your option) any later version. HandBrakeCLI loads it at run time from the app bundle; the SwiftRip binary does not link it.
 - **Sparkle** is linked into the SwiftRip app for software updates and is licensed under its own MIT-style license, with its own copyright and notices.
 
-SwiftRip's MIT notice (`LICENSE`), Sparkle's license and notices (`Sparkle_LICENSE`, taken from the pinned Sparkle commit), and the GPL license texts (`HandBrake_COPYING`, `libdvdcss_COPYING`) ship in the app's resources, which the app's **Show Licenses** command opens.
+SwiftRip's MIT notice (`LICENSE`), Sparkle's license and notices (`Sparkle_LICENSE`, taken from the pinned Sparkle commit), the GPL license texts (`HandBrake_COPYING`, `libdvdcss_COPYING`), and the licenses of the libraries inside HandBrakeCLI (`HandBrake_LIBRARY_LICENSES`) ship in the app's resources, which the app's **Show Licenses** command opens.
 
 Releases published before this license change keep the license they shipped with; the MIT License applies to SwiftRip's own code from this change forward.
 
@@ -40,7 +40,8 @@ Before distributing a SwiftRip binary, confirm in the final release ZIP that:
 
 - SwiftRip's MIT copyright and permission notice is included;
 - Sparkle's copyright, permission and other required notices are included;
-- the HandBrakeCLI and libdvdcss license texts are included; and
+- the HandBrakeCLI and libdvdcss license texts are included;
+- the licenses of the libraries inside HandBrakeCLI are included; and
 - the complete corresponding source for the exact bundled HandBrakeCLI and libdvdcss builds, including their build scripts, is available as GPLv2 requires.
 
-Builds made from SwiftRip 1.7's source or earlier include only the two GPL license texts. Later builds bundle all four notices; still check them in the final ZIP before distributing.
+Builds made from SwiftRip 1.7's source or earlier include only the two GPL license texts. SwiftRip 1.8 adds SwiftRip's and Sparkle's, and later builds also list the libraries inside HandBrakeCLI. Still check the notices in the final ZIP before distributing.

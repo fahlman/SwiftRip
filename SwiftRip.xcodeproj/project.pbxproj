@@ -56,6 +56,8 @@
 		941A80512FC15B6200DA6426 /* Exceptions for "SwiftRipUITests" folder in "SwiftRipTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				DiskImage.swift,
+				OpenWindow.swift,
 				TestedApp.swift,
 			);
 			target = 9412AF102FB95040004E17B6 /* SwiftRipTests */;
@@ -318,8 +320,10 @@
 			isa = PBXShellScriptBuildPhase;
 			inputPaths = (
 				"$(SRCROOT)/Scripts/copy-bundled-tools.zsh",
-				"$(SRCROOT)/SwiftRip-Tools/Artifacts/macos-arm64/HandBrakeCLI",
-				"$(SRCROOT)/SwiftRip-Tools/Artifacts/macos-arm64/libdvdcss.2.dylib",
+				"$(SRCROOT)/SwiftRip-Tools/Manifest/swiftrip-tools.json",
+				"$(SRCROOT)/SwiftRip-Tools/Scripts/fetch-swiftrip-tools.zsh",
+				"$(SRCROOT)/SwiftRip-Tools/Scripts/verify-swiftrip-tools.zsh",
+				"$(SRCROOT)/SwiftRip-Tools/Scripts/lib/common.zsh",
 			);
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/HandBrakeCLI",
@@ -634,6 +638,7 @@
 		9412AF2C2FB95040004E17B6 /* Debug configuration for PBXNativeTarget "SwiftRipUITests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SwiftRipUITests/SwiftRipUITests.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
@@ -653,6 +658,7 @@
 		9412AF2D2FB95040004E17B6 /* Release configuration for PBXNativeTarget "SwiftRipUITests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SwiftRipUITests/SwiftRipUITests.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;

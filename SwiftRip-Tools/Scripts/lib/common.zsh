@@ -1,20 +1,11 @@
-require_command() {
-    local command_name="$1"
+# Used by the two scripts in the folder above this one.
 
-    if [[ "$command_name" == /* ]]; then
-        if [[ -x "$command_name" ]]; then
-            return 0
-        fi
+# macOS 27 runs only on Apple silicon, so arm64 is the only architecture.
+TOOLS_ARCH="arm64"
 
-        echo "ERROR: Required command not found: $command_name" >&2
-        exit 1
-    fi
-
-    if ! command -v "$command_name" >/dev/null 2>&1; then
-        echo "ERROR: Required command not found: $command_name" >&2
-        exit 1
-    fi
-}
+# How fetch-swiftrip-tools.zsh exits when the pinned package could not be downloaded.
+# Any other failure means that a package is there but cannot be trusted or used.
+PACKAGE_UNAVAILABLE_STATUS=69
 
 require_file() {
     local file_path="$1"
@@ -45,34 +36,6 @@ require_value() {
         echo "ERROR: Missing required value: $name" >&2
         exit 1
     fi
-}
-
-assert_supported_tools_arch() {
-    local arch="$1"
-    local label="${2:-SwiftRip-Tools}"
-
-    case "$arch" in
-        arm64)
-            ;;
-        *)
-            echo "ERROR: Unsupported $label architecture: $arch" >&2
-            echo "Supported architecture: arm64 (SwiftRip requires macOS 27, which runs only on Apple silicon)." >&2
-            exit 64
-            ;;
-    esac
-}
-
-manifest_file_for_arch() {
-    local tools_dir="$1"
-    local arch="$2"
-
-    assert_supported_tools_arch "$arch"
-
-    case "$arch" in
-        arm64)
-            echo "$tools_dir/Manifest/swiftrip-tools.json"
-            ;;
-    esac
 }
 
 json_value() {
