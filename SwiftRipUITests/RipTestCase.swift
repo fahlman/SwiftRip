@@ -149,16 +149,20 @@ class RipTestCase: XCTestCase {
         if isLong {
             try writeLongVideo(to: videoURL)
         } else {
-            // Twelve seconds of plain gray, because HandBrake skips anything under ten.
-            let pixelCount = 160 * 120
-            let frame = Data("FRAME\n".utf8) + Data(repeating: 128, count: pixelCount * 3 / 2)
-            var video = Data("YUV4MPEG2 W160 H120 F10:1 Ip A1:1 C420jpeg\n".utf8)
-            for _ in 0..<120 {
-                video.append(frame)
-            }
-            try video.write(to: videoURL)
+            try writeShortVideo(to: videoURL, seconds: 12)
         }
         return dvdFolder
+    }
+
+    /// Plain gray. HandBrake skips anything under ten seconds.
+    func writeShortVideo(to url: URL, seconds: Int) throws {
+        let pixelCount = 160 * 120
+        let frame = Data("FRAME\n".utf8) + Data(repeating: 128, count: pixelCount * 3 / 2)
+        var video = Data("YUV4MPEG2 W160 H120 F10:1 Ip A1:1 C420jpeg\n".utf8)
+        for _ in 0..<(seconds * 10) {
+            video.append(frame)
+        }
+        try video.write(to: url)
     }
 
     /// SwiftRip takes it for a DVD, but every rip of it fails.
