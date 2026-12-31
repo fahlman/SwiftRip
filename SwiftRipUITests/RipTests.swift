@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import AVFoundation
 import XCTest
 
 /// Rips of a folder that stands in for a DVD, with the real HandBrakeCLI.
@@ -36,6 +37,27 @@ final class RipTests: RipTestCase {
         XCTAssertEqual(try contents(of: secondFolder), ["Disc.m4v"])
         // Ejecting a folder would take out the drive it's on.
         XCTAssertFalse(app.element("ejectToolbarButton").isEnabled)
+    }
+
+    /// HandBrake takes each video beside `VIDEO_TS` for a title, in the order of their names. No
+    /// menu says which one is the movie, so it has to pick the longest.
+    @MainActor
+    func testRipsTheMovieAndNotTheFirstTitle() async throws {
+        let testFolder = try makeTestFolder()
+        let moviesFolder = try makeFolder("Movies", in: testFolder)
+        let disc = try makeDVDFolderWithoutMovie(in: testFolder)
+        try writeShortVideo(to: disc.appending(path: "1 Trailer.y4m"), seconds: 12)
+        try writeShortVideo(to: disc.appending(path: "2 Movie.y4m"), seconds: 30)
+        try writeShortVideo(to: disc.appending(path: "3 Extra.y4m"), seconds: 12)
+        let app = try launchSwiftRip(savingIn: moviesFolder, ripping: disc)
+
+        app.element("ripToolbarButton").click()
+        waitForStatus("Rip Complete", in: app, timeout: 60)
+
+        XCTAssertEqual(try contents(of: moviesFolder), ["Disc.m4v"])
+        let movie = AVURLAsset(url: moviesFolder.appending(path: "Disc.m4v"))
+        let length = try await movie.load(.duration)
+        XCTAssertEqual(length.seconds, 30, accuracy: 1)
     }
 
     /// The movie grows in a folder of its own, so nobody takes it for a whole one.

@@ -38,6 +38,8 @@ struct StringCatalogTests {
             let translation = try #require(entry.localizations[language], "\(text)").stringUnit
             #expect(translation.state == "translated", "\(text)")
             #expect(!translation.value.isEmpty, "\(text)")
+            // The code has the English text, so the catalog's has to be the same.
+            #expect(language != "en" || translation.value == text, "\(text)")
             // Punctuation saved in the wrong encoding starts like this. A plain "â" is a letter in French.
             #expect(!translation.value.contains("â€") && !translation.value.contains("\u{FFFD}"), "\(text)")
 
